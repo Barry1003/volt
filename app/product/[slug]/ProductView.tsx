@@ -1,0 +1,460 @@
+"use client";
+
+import Image from "next/image";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { Footer, IconButton, MobileActionBar, MobileBar, SiteHeader } from "@/components/chrome";
+import { Icon, IconName } from "@/components/icons";
+import { ProductCard } from "@/components/ProductCard";
+import { Reveal } from "@/components/Reveal";
+import { Spin360 } from "@/components/Spin360";
+import { useCart } from "@/lib/cart";
+import { anatomyImage, careFor, details, getProduct, grades, naira, products } from "@/lib/data";
+
+const STORAGE_LADDER = ["128GB", "256GB", "512GB", "1TB"];
+/** Same photo, framed four ways: full view plus three close-ups. */
+const views = [
+  { scale: 1, origin: "50% 50%" },
+  { scale: 2.2, origin: "22% 18%" },
+  { scale: 2, origin: "78% 35%" },
+  { scale: 1.8, origin: "50% 85%" },
+];
+
+export function ProductView({ slug }: { slug: string }) {
+  const p = getProduct(slug)!;
+  const d = details[slug];
+  const router = useRouter();
+  const { add, count } = useCart();
+
+  const base = p.condition === "NEW" ? p.price - grades[0].delta : p.price;
+  const [grade, setGrade] = useState<(typeof grades)[number]["id"]>(p.condition === "NEW" ? "new" : "excellent");
+  const [color, setColor] = useState(0);
+  const startIdx = Math.max(0, STORAGE_LADDER.indexOf(p.storage));
+  const storages = STORAGE_LADDER.slice(startIdx, startIdx + 3).map((id, k) => ({ id, delta: k * 180_000 }));
+  const [storage, setStorage] = useState(storages[0].id);
+  const [care, setCare] = useState(false);
+  const [qty, setQty] = useState(1);
+  const [view, setView] = useState(0);
+  const [showGrades, setShowGrades] = useState(false);
+  const [hint, setHint] = useState(true);
+
+  const g = grades.find((x) => x.id === grade)!;
+  const sDelta = storages.find((s) => s.id === storage)!.delta;
+  const price = base + g.delta + sDelta;
+  const old = p.old + sDelta;
+  const careFee = careFor(p.kind);
+  const lineTotal = (price + (care ? careFee : 0)) * qty;
+
+  const item = () => ({
+    slug: p.slug,
+    name: p.name,
+    brand: p.brand,
+    kind: p.kind,
+    variant: `${p.colors[color].name} · ${storage}`,
+    grade: g.label,
+    price,
+    image: p.image,
+    care,
+    qty,
+  });
+
+  const related = products.filter((x) => x.slug !== p.slug && x.kind === p.kind).concat(products.filter((x) => x.kind !== p.kind)).slice(0, 4);
+
+  return (
+    <>
+      <SiteHeader />
+      <MobileBar
+        right={
+          <>
+            <IconButton icon="share" label="Share" />
+            <IconButton icon="heart" label="Save" />
+            <IconButton icon="cart" label="Cart" href="/cart" badge={count} />
+          </>
+        }
+      />
+      <main className="mx-auto flex w-full max-w-[1440px] flex-col gap-10 px-4 pb-36 pt-2 md:gap-14 md:px-8 md:pb-20 md:pt-6">
+        <nav aria-label="Breadcrumb" className="hidden items-center gap-2 text-[13px] font-medium text-muted-2 md:flex">
+          <Link href="/" className="hover:text-ink">Explore</Link>/
+          <Link href={`/?cat=${p.kind === "phone" ? "phones" : "laptops"}`} className="hover:text-ink">
+            {p.kind === "phone" ? "Phones" : "Laptops"}
+          </Link>
+          /<span>{p.brand}</span>/<span className="font-bold text-ink">{p.name}</span>
+        </nav>
+
+        <div className="flex flex-col gap-6 lg:flex-row lg:gap-10">
+          {/* Gallery */}
+          <div className="flex min-w-0 flex-1 flex-col gap-3 md:gap-3.5">
+            <div className="relative h-[330px] overflow-hidden rounded-3xl border border-black/[0.06] bg-plate md:h-[620px] md:rounded-[28px]">
+              <Spin360
+                key={p.slug}
+                image={p.image}
+                frames={p.frames}
+                alt={`${p.name} in ${p.colors[color].name}`}
+                zoom={views[view]}
+                priority
+                onDragStateChange={(d) => d && setHint(false)}
+              />
+              <span className="absolute left-3.5 top-3.5 rounded-full border border-black/10 bg-white px-3 py-1.5 font-mono text-[10px] tracking-[0.08em] md:left-6 md:top-6 md:text-[11px]">
+                {g.badge}
+              </span>
+              <div className="absolute right-6 top-6 hidden gap-2 md:flex">
+                <IconButton icon="share" label="Share" className="!bg-white" />
+                <IconButton icon="heart" label="Save" className="!bg-white" />
+              </div>
+              <span
+                className={`pointer-events-none absolute bottom-3.5 right-3.5 flex items-center gap-2 rounded-full border border-black/[0.08] bg-white px-3 py-2 text-xs font-bold transition-opacity duration-500 md:bottom-6 md:left-1/2 md:right-auto md:-translate-x-1/2 md:px-4 md:py-2.5 md:text-[13px] ${hint ? "opacity-100" : "opacity-0"}`}
+              >
+                <Icon name="rotate" size={16} className="animate-[spin_2.4s_linear_infinite]" />
+                <span className="hidden md:inline">Drag to rotate · 360°</span>
+                <span className="md:hidden">Drag to rotate</span>
+              </span>
+            </div>
+            <div className="flex justify-center gap-1.5 md:hidden">
+              {views.map((_, k) => (
+                <button key={k} aria-label={`View ${k + 1}`} onClick={() => setView(k)} className={`h-1.5 rounded-full transition-all ${k === view ? "w-5 bg-ink" : "w-1.5 bg-ink/20"}`} />
+              ))}
+            </div>
+            <div className="hidden gap-3 md:flex">
+              {views.map((v, k) => (
+                <button
+                  key={k}
+                  onClick={() => setView(k)}
+                  aria-label={`Show view ${k + 1}`}
+                  aria-current={k === view}
+                  className={`relative h-28 flex-1 overflow-hidden rounded-2xl bg-plate transition ${k === view ? "ring-2 ring-ink" : "ring-1 ring-black/[0.06] hover:ring-black/20"}`}
+                >
+                  <Image src={p.image} alt="" fill sizes="160px" className="object-contain p-2" style={{ transform: `scale(${v.scale})`, transformOrigin: v.origin }} />
+                </button>
+              ))}
+              <a href="#in-the-box" className="flex h-28 flex-1 flex-col items-center justify-center gap-1.5 rounded-2xl bg-white text-xs font-bold ring-1 ring-black/[0.06]">
+                <Icon name="box" size={22} />
+                In the box
+              </a>
+            </div>
+          </div>
+
+          {/* Buy panel */}
+          <div className="flex w-full flex-col gap-6 lg:w-[516px] lg:shrink-0">
+            <div className="flex flex-col gap-2 md:gap-2.5">
+              <div className="flex items-center gap-2.5">
+                <span className="label">{p.brand}</span>
+                <span className="flex items-center gap-1.5 rounded-full bg-action/25 px-2.5 py-1 text-xs font-bold text-accent">
+                  <span className="h-1.5 w-1.5 rounded-full bg-accent" />
+                  In stock · 4 left
+                </span>
+              </div>
+              <h1 className="font-display text-[28px] font-bold tracking-[-0.03em] md:text-[40px]">{p.name}</h1>
+              <p className="text-sm font-medium text-muted md:text-[15px]">
+                {storage} · {p.colors[color].name} · {p.kind === "phone" ? "Unlocked, works on all networks" : p.specs.split(" · ").slice(0, 2).join(" · ")}
+              </p>
+              <div className="flex flex-wrap items-center gap-3">
+                <span key={price} className="num animate-fade-in font-display text-2xl font-bold md:text-[32px]">
+                  {naira(price)}
+                </span>
+                <span className="num text-sm font-medium text-faint line-through md:text-base">{naira(old)}</span>
+                {old > price && <span className="num rounded-full bg-ink px-2.5 py-1 text-xs font-bold text-white">You save {naira(old - price)}</span>}
+              </div>
+            </div>
+            <hr className="border-black/[0.08]" />
+
+            <fieldset className="flex flex-col gap-3" aria-label="Condition">
+              <div className="flex items-center justify-between">
+                <span className="text-[15px] font-bold">Condition</span>
+                <button type="button" onClick={() => setShowGrades((v) => !v)} className="text-[13px] font-bold text-accent">
+                  {showGrades ? "Hide grade guide" : "What the grades mean"}
+                </button>
+              </div>
+              <div className="grid grid-cols-3 gap-2 md:gap-2.5">
+                {grades.map((x) => (
+                  <button key={x.id} type="button" aria-pressed={grade === x.id} onClick={() => setGrade(x.id)} className="option flex flex-col gap-1 p-3 md:p-3.5">
+                    <span className="text-sm font-bold">{x.label}</span>
+                    <span className="num font-display text-[13px] font-semibold md:text-[15px]">{naira(base + x.delta + sDelta)}</span>
+                    <span className="hidden text-xs font-medium leading-[17px] text-muted md:block">{x.note}</span>
+                  </button>
+                ))}
+              </div>
+              <p className="text-[13px] font-medium text-muted md:hidden">
+                {g.note}. {g.warranty}.
+              </p>
+              {showGrades && (
+                <div className="animate-fade-up rounded-2xl bg-white p-4 text-[13px] font-medium leading-5 text-ink-2 ring-1 ring-black/[0.06]">
+                  Every device passes our 40-point lab check. <b>Brand new</b> is sealed with the maker’s warranty. <b>Excellent</b> looks
+                  new and keeps 90% or more battery health. <b>Good</b> has light marks you’ll only see up close and 85% or more battery
+                  health. Used devices carry our own 6-month warranty.
+                </div>
+              )}
+            </fieldset>
+
+            <fieldset className="flex flex-col gap-3">
+              <legend className="mb-3 text-[15px] font-bold">
+                Colour <span className="font-medium text-muted">· {p.colors[color].name}</span>
+              </legend>
+              <div className="flex gap-3" role="radiogroup" aria-label="Colour">
+                {p.colors.map((c, k) => (
+                  <button
+                    key={c.name}
+                    type="button"
+                    role="radio"
+                    aria-checked={k === color}
+                    aria-label={c.name}
+                    onClick={() => setColor(k)}
+                    className={`grid h-11 w-11 place-items-center rounded-full border transition ${k === color ? "border-2 border-ink" : "border-black/10 hover:border-black/30"}`}
+                  >
+                    <span className="h-[30px] w-[30px] rounded-full border border-black/10" style={{ background: c.hex }} />
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+
+            <fieldset className="flex flex-col gap-3">
+              <legend className="mb-3 text-[15px] font-bold">Storage</legend>
+              <div className="grid grid-cols-3 gap-2 md:gap-2.5">
+                {storages.map((s, k) => (
+                  <button key={s.id} type="button" aria-pressed={storage === s.id} onClick={() => setStorage(s.id)} className="option flex flex-col items-center gap-0.5 py-3">
+                    <span className="text-[15px] font-bold">{s.id}</span>
+                    <span className="num text-xs font-medium text-muted">{k === 0 ? "Included" : `+ ${naira(s.delta)}`}</span>
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+
+            <label className={`flex cursor-pointer gap-3.5 rounded-2xl border bg-white p-4 transition ${care ? "border-ink ring-1 ring-ink" : "border-black/10 hover:border-black/25"}`}>
+              <input type="checkbox" checked={care} onChange={(e) => setCare(e.target.checked)} className="peer sr-only" />
+              <span className={`mt-0.5 grid h-[22px] w-[22px] shrink-0 place-items-center rounded-[7px] border-[1.5px] transition ${care ? "border-action bg-action" : "border-black/25"}`}>
+                {care && <Icon name="check" size={14} strokeWidth={2.6} />}
+              </span>
+              <span className="flex flex-1 flex-col gap-1">
+                <span className="flex justify-between text-[15px] font-bold">
+                  Add Volt Care <span className="num">+ {naira(careFee)}</span>
+                </span>
+                <span className="text-[13px] font-medium leading-[19px] text-muted">
+                  12 months of cover for {p.kind === "phone" ? "cracked screens and battery faults" : "screen, keyboard and battery faults"}, fixed in our own repair lab.
+                </span>
+              </span>
+            </label>
+
+            <div className="hidden flex-col gap-2.5 md:flex">
+              <div className="flex gap-2.5">
+                <Stepper qty={qty} setQty={setQty} />
+                <button onClick={() => add(item())} className="btn btn-primary flex-1 py-[17px] text-base">
+                  <span className="num">Add to cart · {naira(lineTotal)}</span>
+                </button>
+              </div>
+              <button
+                onClick={() => {
+                  add(item(), { silent: true });
+                  router.push("/checkout");
+                }}
+                className="btn btn-outline py-4 text-[15px]"
+              >
+                Buy now and pay at checkout
+              </button>
+            </div>
+
+            <div className="overflow-hidden rounded-2xl border border-black/[0.08] bg-white">
+              <Row icon="truck" title="Delivered tomorrow if you order by 6pm" sub="₦3,500 · free over ₦500,000" />
+              <Row icon="store" title="Pick up from our store today" sub="Free · ready in 2 hours" border />
+            </div>
+
+            <div className="grid grid-cols-3 gap-2 md:gap-2.5">
+              {(
+                [
+                  ["shield", g.id === "new" ? "1-year warranty" : "6-month warranty"],
+                  ["ret", "7-day returns"],
+                  ["lab", "40-point lab check"],
+                ] as [IconName, string][]
+              ).map(([icon, t]) => (
+                <div key={t} className="flex flex-col gap-2 rounded-2xl border border-black/[0.06] bg-white p-3 md:p-3.5">
+                  <Icon name={icon} size={20} />
+                  <span className="text-xs font-bold md:text-[13px]">{t}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <Anatomy image={anatomyImage[p.slug] ?? p.image} items={d.anatomy} name={p.name} kind={p.kind} />
+
+        <div className="grid gap-4 md:gap-6 lg:grid-cols-3">
+          <Panel title="Condition report">
+            <p className="-mt-2 mb-1 text-sm font-medium text-muted">Checked by our lab on 26 Nov 2026</p>
+            <Table
+              rows={[
+                [p.kind === "phone" ? "Battery health" : "Battery", g.id === "new" ? "100%, sealed" : g.id === "excellent" ? "92%" : "86%"],
+                ["Screen", g.id === "good" ? "Two faint scratches, no dead pixels" : "No scratches or dead pixels"],
+                ["Body", g.id === "new" ? "Sealed in box" : g.id === "excellent" ? "Two hairline marks on the frame" : "Light marks on the corners"],
+                [p.kind === "phone" ? "Face ID, cameras, speakers" : "Keyboard, trackpad, speakers", "All working"],
+                [p.kind === "phone" ? "Network" : "Charger", p.kind === "phone" ? "Unlocked, any SIM" : "Original, included"],
+              ]}
+            />
+          </Panel>
+          <Panel title="Specifications" delay={100}>
+            <Table rows={d.specs} />
+          </Panel>
+          <Panel title="In the box" id="in-the-box" delay={200}>
+            <ul className="flex flex-col gap-3">
+              {d.box.map((b) => (
+                <li key={b} className="flex items-center gap-3 text-[15px] font-medium">
+                  <span className="grid h-5 w-5 place-items-center rounded-full bg-action">
+                    <Icon name="check" size={12} strokeWidth={2.6} />
+                  </span>
+                  {b}
+                </li>
+              ))}
+            </ul>
+          </Panel>
+        </div>
+
+        <section className="flex flex-col gap-4 md:gap-5">
+          <div className="flex items-center justify-between">
+            <h2 className="font-display text-xl font-bold tracking-[-0.02em] md:text-[28px]">You might also like</h2>
+            <Link href={`/?cat=${p.kind === "phone" ? "phones" : "laptops"}`} className="text-sm font-bold text-accent">
+              See all {p.kind === "phone" ? "phones" : "laptops"} →
+            </Link>
+          </div>
+          <div className="no-scrollbar -mx-4 flex snap-x gap-4 overflow-x-auto px-4 md:mx-0 md:grid md:grid-cols-4 md:gap-6 md:overflow-visible md:px-0">
+            {related.map((r) => (
+              <div key={r.slug} className="w-[171px] shrink-0 snap-start md:w-auto">
+                <ProductCard product={r} />
+              </div>
+            ))}
+          </div>
+        </section>
+      </main>
+      <Footer />
+
+      <MobileActionBar>
+        <div className="flex items-center gap-3">
+          <div className="flex flex-col">
+            <span className="num font-display text-lg font-bold">{naira(lineTotal)}</span>
+            <span className="text-xs font-medium text-muted">
+              {g.label} · {storage}
+            </span>
+          </div>
+          <button onClick={() => add(item())} className="btn btn-primary flex-1 py-[15px] text-base">
+            Add to cart
+          </button>
+        </div>
+      </MobileActionBar>
+    </>
+  );
+}
+
+function Stepper({ qty, setQty }: { qty: number; setQty: (n: number) => void }) {
+  return (
+    <div className="flex items-center rounded-full border border-black/[0.12] bg-white px-1">
+      <button aria-label="Decrease quantity" disabled={qty <= 1} onClick={() => setQty(Math.max(1, qty - 1))} className="grid h-11 w-11 place-items-center rounded-full disabled:text-faint">
+        <Icon name="minus" size={16} strokeWidth={2} />
+      </button>
+      <span className="num w-7 text-center font-display font-semibold" aria-live="polite">
+        {qty}
+      </span>
+      <button aria-label="Increase quantity" disabled={qty >= 9} onClick={() => setQty(Math.min(9, qty + 1))} className="grid h-11 w-11 place-items-center rounded-full disabled:text-faint">
+        <Icon name="plus" size={16} strokeWidth={2} />
+      </button>
+    </div>
+  );
+}
+
+function Row({ icon, title, sub, border }: { icon: IconName; title: string; sub: string; border?: boolean }) {
+  return (
+    <div className={`flex items-center gap-3.5 px-4 py-3.5 ${border ? "border-t border-black/[0.08]" : ""}`}>
+      <Icon name={icon} size={20} />
+      <div className="flex flex-col gap-0.5">
+        <span className="text-sm font-bold">{title}</span>
+        <span className="text-[13px] font-medium text-muted">{sub}</span>
+      </div>
+    </div>
+  );
+}
+
+function Panel({ title, id, delay = 0, children }: { title: string; id?: string; delay?: number; children: React.ReactNode }) {
+  return (
+    <Reveal as="section" id={id} delay={delay} className="card flex scroll-mt-24 flex-col gap-4 px-5 py-6 md:px-7 md:py-7">
+      <h2 className="font-display text-xl font-semibold tracking-[-0.02em] md:text-[22px]">{title}</h2>
+      {children}
+    </Reveal>
+  );
+}
+
+function Table({ rows }: { rows: [string, string][] }) {
+  return (
+    <dl className="flex flex-col">
+      {rows.map(([k, v]) => (
+        <div key={k} className="flex justify-between gap-6 border-t border-black/[0.07] py-3">
+          <dt className="text-[15px] font-medium text-muted">{k}</dt>
+          <dd className="text-right text-[15px] font-bold">{v}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function Anatomy({ image, items, name, kind }: { image: string; items: [string, string][]; name: string; kind: string }) {
+  const left = items.slice(0, 3);
+  const right = items.slice(3);
+  const w = kind === "phone" ? 380 : 560;
+  return (
+    <section className="relative overflow-hidden rounded-[28px] border border-black/[0.06] bg-white px-4 pb-6 pt-8 md:rounded-[32px] md:px-10 md:pb-12 md:pt-11">
+      <div className="flex flex-col items-center gap-2.5 text-center">
+        <p className="label !text-accent">Anatomy</p>
+        <h2 className="font-display text-[22px] font-bold leading-tight tracking-[-0.02em] md:text-[34px]">Every part checked before it reaches you</h2>
+      </div>
+      <div className="relative mt-6 flex items-center justify-center md:mt-10">
+        <div aria-hidden className="absolute h-[320px] w-[420px] rounded-full bg-[radial-gradient(closest-side,rgba(201,255,60,.35),transparent)] md:h-[440px] md:w-[620px]" />
+        {/* desktop callouts */}
+        <ul className="hidden flex-1 flex-col items-end gap-16 lg:flex">
+          {left.map(([k, v], i) => (
+            <Callout key={k} k={k} v={v} side="left" delay={i * 120} />
+          ))}
+        </ul>
+        <div className="relative h-[260px] w-full max-w-[300px] shrink-0 md:h-[440px]" style={{ maxWidth: w }}>
+          <Image src={image} alt={name} fill sizes="560px" className="animate-[float_6s_ease-in-out_infinite] object-contain drop-shadow-[0_30px_40px_rgba(0,0,0,0.15)]" />
+        </div>
+        <ul className="hidden flex-1 flex-col gap-16 lg:flex">
+          {right.map(([k, v], i) => (
+            <Callout key={k} k={k} v={v} side="right" delay={120 + i * 120} />
+          ))}
+        </ul>
+      </div>
+      {/* phone and tablet grid */}
+      <ul className="relative mt-6 grid grid-cols-2 gap-2 lg:hidden">
+        {items.map(([k, v]) => (
+          <li key={k} className="rounded-xl bg-ground px-3 py-2.5">
+            <p className="font-mono text-[10px] tracking-[0.12em] text-accent uppercase">{k}</p>
+            <p className="text-sm font-bold">{v}</p>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function Callout({ k, v, side, delay }: { k: string; v: string; side: "left" | "right"; delay: number }) {
+  const label = (
+    <div className="shrink-0 rounded-[14px] bg-ground px-4 py-3">
+      <p className="font-mono text-[10px] tracking-[0.14em] text-accent uppercase">{k}</p>
+      <p className="text-[15px] font-bold">{v}</p>
+    </div>
+  );
+  const line = <span className={`draw h-px w-16 bg-ink/25 xl:w-28 ${side === "left" ? "origin-left" : "origin-right"}`} />;
+  const dot = <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-ink ring-[3px] ring-action" />;
+  return (
+    <Reveal as="li" delay={delay} className="flex items-center gap-3">
+      {side === "left" ? (
+        <>
+          {label}
+          {line}
+          {dot}
+        </>
+      ) : (
+        <>
+          {dot}
+          {line}
+          {label}
+        </>
+      )}
+    </Reveal>
+  );
+}
