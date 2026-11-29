@@ -61,6 +61,8 @@ export default function CheckoutPage() {
       email: form.email.trim(),
       phone: form.phone.trim(),
       area: speed === "pickup" ? STORE_ADDRESS : form.area.trim(),
+      street: speed === "pickup" ? STORE_ADDRESS : form.street.trim(),
+      placedAt: new Date().toISOString(),
       speed,
       method,
       items,

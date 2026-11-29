@@ -134,7 +134,9 @@ export default function OrderPage() {
         </section>
 
         <div className="flex w-full flex-col gap-3 md:flex-row">
-          <button className="btn btn-primary flex-1 py-4 text-base">Track this order</button>
+          <Link href={`/order/${o.id}/track`} className="btn btn-primary flex-1 py-4 text-base">
+            {pickup ? "See pickup status" : "Track this order"}
+          </Link>
           <Link href="/" className="btn btn-outline flex-1 py-4 text-base">
             Continue shopping
           </Link>
