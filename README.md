@@ -1,36 +1,35 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# volt. — gadget store web app
 
-## Getting Started
+Next.js 16 + React 19 + Tailwind CSS 4. Built from the Figma file "Gadget Store – Explore Page".
 
-First, run the development server:
+## Run it
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open http://localhost:3000. No extra packages are needed. Icons and animations are written by hand, so there's nothing beyond what `create-next-app` installed.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Pages
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Route | Screen |
+| --- | --- |
+| `/` | Explore: dark-to-light hero carousel, filters, product grid, repair promo |
+| `/product/[slug]` | Product page: gallery, condition, colour, storage, Volt Care, anatomy, specs |
+| `/cart` | Cart with quantity, Volt Care and free-delivery progress |
+| `/checkout` | Contact, delivery speed, address, payment (with validation) |
+| `/checkout/processing` | Payment confirmation, then redirects to the order |
+| `/order/[id]` | Order confirmed with delivery timeline |
+| `/repairs` | Repair booking: device, problem, drop-off, time slot |
+| `/repairs/booked/[id]` | Repair booked, with an Add to calendar (.ics) download |
 
-## Learn More
+## Where things live
 
-To learn more about Next.js, take a look at the following resources:
+- `lib/data.ts`: products, prices, colours, spec sheets, repair prices. **Edit this to change the stock.**
+- `lib/cart.tsx`: cart and last order, saved in the browser (localStorage).
+- `components/`: header, footer, product card, hero carousel, cart drawer, explore page.
+- `public/products/`: product photos (transparent WebP).
+- `app/globals.css`: design tokens (colours, fonts, animations).
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+This is a front-end prototype: there is no backend, payments are simulated and the order lives in the browser.

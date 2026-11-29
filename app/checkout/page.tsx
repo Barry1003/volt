@@ -1,0 +1,325 @@
+"use client";
+
+import Image from "next/image";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { Logo, MobileActionBar, MobileBar } from "@/components/chrome";
+import { Icon, IconName } from "@/components/icons";
+import { Order, useCart } from "@/lib/cart";
+import { careFor, DELIVERY_FEE, EXPRESS_FEE, FREE_DELIVERY_FROM, naira, STORE_ADDRESS } from "@/lib/data";
+import { addDays, shortDate } from "@/lib/dates";
+
+type Form = { name: string; phone: string; email: string; street: string; area: string; city: string; state: string; note: string };
+const STATES = ["Lagos", "Ogun", "Oyo", "FCT Abuja", "Rivers", "Kano", "Enugu", "Delta"];
+
+export default function CheckoutPage() {
+  const { items, subtotal, ready, saveOrder } = useCart();
+  const router = useRouter();
+  const [form, setForm] = useState<Form>({ name: "", phone: "", email: "", street: "", area: "", city: "Lagos", state: "Lagos", note: "" });
+  const [errors, setErrors] = useState<Partial<Record<keyof Form, string>>>({});
+  const [speed, setSpeed] = useState<Order["speed"]>("standard");
+  const [method, setMethod] = useState<Order["method"]>("card");
+  const [summaryOpen, setSummaryOpen] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
+  const [tomorrow, setTomorrow] = useState("");
+
+  useEffect(() => setTomorrow(shortDate(addDays(new Date(), 1))), []);
+
+  const baseDelivery = subtotal >= FREE_DELIVERY_FROM ? 0 : DELIVERY_FEE;
+  const delivery = speed === "express" ? EXPRESS_FEE : speed === "pickup" ? 0 : baseDelivery;
+  const total = subtotal + delivery;
+  const set = (k: keyof Form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+    setForm((f) => ({ ...f, [k]: e.target.value }));
+    if (errors[k]) setErrors((x) => ({ ...x, [k]: undefined }));
+  };
+
+  const validate = () => {
+    const e: Partial<Record<keyof Form, string>> = {};
+    if (form.name.trim().length < 2) e.name = "Enter your full name.";
+    if (form.phone.replace(/\D/g, "").length < 10) e.phone = "Enter an 11-digit phone number, like 0803 412 5590.";
+    if (!/^\S+@\S+\.\S+$/.test(form.email)) e.email = "Enter an email address, like name@gmail.com.";
+    if (speed !== "pickup") {
+      if (!form.street.trim()) e.street = "Enter your street address.";
+      if (!form.area.trim()) e.area = "Enter your area, like Yaba.";
+    }
+    return e;
+  };
+
+  const placeOrder = (ev: React.FormEvent) => {
+    ev.preventDefault();
+    const e = validate();
+    setErrors(e);
+    const first = Object.keys(e)[0];
+    if (first) {
+      formRef.current?.querySelector<HTMLElement>(`[name="${first}"]`)?.focus();
+      return;
+    }
+    const order: Order = {
+      id: `VLT-${Math.floor(10000 + Math.random() * 89999)}`,
+      name: form.name.trim(),
+      email: form.email.trim(),
+      phone: form.phone.trim(),
+      area: speed === "pickup" ? STORE_ADDRESS : form.area.trim(),
+      speed,
+      method,
+      items,
+      subtotal,
+      delivery,
+      total,
+    };
+    saveOrder(order);
+    router.push("/checkout/processing");
+  };
+
+  if (ready && items.length === 0) {
+    return (
+      <main className="flex min-h-screen flex-col items-center justify-center gap-3 px-6 text-center">
+        <h1 className="font-display text-2xl font-bold">There’s nothing to check out</h1>
+        <p className="font-medium text-muted">Add a phone or laptop to your cart first.</p>
+        <Link href="/" className="btn btn-primary mt-2 px-6 py-3.5 text-sm">
+          Browse gadgets
+        </Link>
+      </main>
+    );
+  }
+
+  const summary = (
+    <div className="flex flex-col gap-4">
+      {items.map((i) => (
+        <div key={i.id} className="flex items-center gap-3.5">
+          <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-plate">
+            <Image src={i.image} alt="" fill sizes="64px" className="object-contain p-1.5" />
+          </div>
+          <div className="flex min-w-0 flex-1 flex-col">
+            <span className="truncate text-sm font-bold">
+              {i.qty > 1 ? `${i.qty} × ` : ""}
+              {i.name}
+            </span>
+            <span className="truncate text-xs font-medium text-muted">
+              {i.grade} · {i.variant}
+              {i.care ? " · + Volt Care" : ""}
+            </span>
+          </div>
+          <span className="num text-sm font-bold">{naira((i.price + (i.care ? careFor(i.kind) : 0)) * i.qty)}</span>
+        </div>
+      ))}
+      <dl className="flex flex-col gap-2.5 border-t border-black/[0.08] pt-4 text-[15px]">
+        <div className="flex justify-between">
+          <dt className="font-medium text-muted">Subtotal</dt>
+          <dd className="num font-bold">{naira(subtotal)}</dd>
+        </div>
+        <div className="flex justify-between">
+          <dt className="font-medium text-muted">Delivery · {speed === "standard" ? "Standard" : speed === "express" ? "Express" : "Pickup"}</dt>
+          <dd className={`num font-bold ${delivery ? "" : "text-accent"}`}>{delivery ? naira(delivery) : "Free"}</dd>
+        </div>
+      </dl>
+    </div>
+  );
+
+  return (
+    <>
+      <header className="sticky top-0 z-40 hidden border-b border-black/[0.06] bg-ground/85 backdrop-blur-xl md:block">
+        <div className="mx-auto flex h-[72px] max-w-[1440px] items-center justify-between px-8">
+          <Link href="/cart" className="flex items-center gap-1.5 text-sm font-bold">
+            <Icon name="left" size={16} strokeWidth={2} /> Back to cart
+          </Link>
+          <Logo />
+          <span className="flex items-center gap-1.5 text-sm font-bold text-accent">
+            <Icon name="lock" size={16} /> Secure checkout
+          </span>
+        </div>
+      </header>
+      <MobileBar
+        title="Checkout"
+        right={
+          <span className="flex items-center gap-1 text-[13px] font-bold text-accent">
+            <Icon name="lock" size={14} /> Secure
+          </span>
+        }
+      />
+
+      <form ref={formRef} onSubmit={placeOrder} noValidate className="mx-auto flex w-full max-w-[1200px] flex-1 flex-col gap-4 px-4 pb-40 pt-2 lg:flex-row lg:items-start lg:gap-10 lg:px-8 lg:pb-24 lg:pt-10">
+        {/* mobile summary toggle */}
+        <button
+          type="button"
+          onClick={() => setSummaryOpen((v) => !v)}
+          aria-expanded={summaryOpen}
+          className="card flex flex-col gap-4 px-4 py-3.5 text-left lg:hidden"
+        >
+          <span className="flex w-full items-center gap-2.5">
+            <span className="flex-1 text-[15px] font-bold">
+              Your order · {items.length} {items.length === 1 ? "item" : "items"}
+            </span>
+            <span className="num text-[15px] font-bold">{naira(total)}</span>
+            <Icon name="down" size={18} className={`text-muted transition-transform ${summaryOpen ? "rotate-180" : ""}`} />
+          </span>
+          {summaryOpen && <span className="block w-full animate-fade-up">{summary}</span>}
+        </button>
+
+        <div className="flex min-w-0 flex-1 flex-col gap-4 md:gap-5">
+          <h1 className="hidden font-display text-[40px] font-bold tracking-[-0.03em] lg:block">Checkout</h1>
+
+          <Section n={1} title="Contact">
+            <div className="grid gap-3.5 md:grid-cols-2">
+              <Field label="Full name" name="name" value={form.name} onChange={set("name")} error={errors.name} autoComplete="name" placeholder="Adaeze Okafor" />
+              <Field label="Phone number" name="phone" type="tel" inputMode="tel" value={form.phone} onChange={set("phone")} error={errors.phone} autoComplete="tel" placeholder="0803 412 5590" />
+            </div>
+            <Field label="Email for your receipt" name="email" type="email" inputMode="email" value={form.email} onChange={set("email")} error={errors.email} autoComplete="email" placeholder="you@gmail.com" />
+          </Section>
+
+          <Section n={2} title="Delivery speed">
+            <div className="flex flex-col gap-2.5" role="radiogroup" aria-label="Delivery speed">
+              <Choice icon="truck" on={speed === "standard"} onClick={() => setSpeed("standard")} title="Standard · tomorrow" sub={`Arrives by 6pm${tomorrow ? `, ${tomorrow}` : ""}`} price={baseDelivery ? naira(baseDelivery) : "Free"} />
+              <Choice icon="bolt" on={speed === "express"} onClick={() => setSpeed("express")} title="Express · today" sub="Order by 12pm, arrives within 4 hours" price={naira(EXPRESS_FEE)} />
+              <Choice icon="store" on={speed === "pickup"} onClick={() => setSpeed("pickup")} title="Pick up from our store" sub={`Ready in 2 hours, ${STORE_ADDRESS}`} price="Free" />
+            </div>
+          </Section>
+
+          {speed !== "pickup" && (
+            <Section n={3} title="Delivery address">
+              <Field label="Street address" name="street" value={form.street} onChange={set("street")} error={errors.street} autoComplete="street-address" placeholder="14 Herbert Macaulay Way" />
+              <div className="grid grid-cols-2 gap-3.5 md:grid-cols-3">
+                <Field label="Area" name="area" value={form.area} onChange={set("area")} error={errors.area} placeholder="Yaba" />
+                <Field label="City" name="city" value={form.city} onChange={set("city")} className="hidden md:flex" />
+                <label className="flex flex-col gap-1.5">
+                  <span className="text-[13px] font-bold">State</span>
+                  <span className="relative">
+                    <select name="state" value={form.state} onChange={set("state")} className="input appearance-none pr-10">
+                      {STATES.map((s) => (
+                        <option key={s}>{s}</option>
+                      ))}
+                    </select>
+                    <Icon name="down" size={18} className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-muted" />
+                  </span>
+                </label>
+              </div>
+              <Field label="Landmark or delivery note (optional)" name="note" value={form.note} onChange={set("note")} placeholder="Opposite the filling station, gate is blue" />
+            </Section>
+          )}
+
+          <Section n={speed === "pickup" ? 3 : 4} title="Payment">
+            <div className="grid gap-2.5 md:grid-cols-3" role="radiogroup" aria-label="Payment method">
+              <Choice icon="card" on={method === "card"} onClick={() => setMethod("card")} title="Card" sub="Visa, Mastercard, Verve" tile />
+              <Choice icon="bank" on={method === "transfer"} onClick={() => setMethod("transfer")} title="Bank transfer" sub="Pay to a one-time account" tile />
+              <Choice icon="cash" on={method === "cod"} onClick={() => setMethod("cod")} title="Pay on delivery" sub="Cash or transfer at the door" tile />
+            </div>
+            <p className="flex items-start gap-2.5 rounded-[14px] bg-ground px-3.5 py-3 text-[13px] font-medium leading-[19px] text-ink-2">
+              <Icon name="lock" size={16} className="mt-0.5 shrink-0" />
+              {method === "card"
+                ? "You’ll enter your card details on the secure payment screen after you place the order. We never store them."
+                : method === "transfer"
+                  ? "After you place the order we’ll show a one-time account number. Your order is confirmed as soon as the transfer lands."
+                  : "Pay the rider by cash or transfer when your order arrives. Please check the device before paying."}
+            </p>
+          </Section>
+        </div>
+
+        <aside className="card hidden w-[440px] shrink-0 flex-col gap-[18px] px-7 py-7 lg:sticky lg:top-[100px] lg:flex">
+          <h2 className="font-display text-[22px] font-semibold tracking-[-0.02em]">Your order</h2>
+          {summary}
+          <div className="flex items-center justify-between border-t border-black/[0.08] pt-4">
+            <span className="text-[17px] font-bold">Total to pay</span>
+            <span className="num font-display text-[28px] font-bold">{naira(total)}</span>
+          </div>
+          <button type="submit" className="btn btn-primary py-[18px] text-base">
+            <span className="num">Place order · {naira(total)}</span>
+          </button>
+          <p className="text-center text-xs font-medium leading-[18px] text-muted">By placing your order you agree to our 7-day returns and warranty terms.</p>
+        </aside>
+
+        <MobileActionBar>
+          <button type="submit" className="btn btn-primary w-full py-4 text-base">
+            <span className="num">Place order · {naira(total)}</span>
+          </button>
+          <p className="mt-2 text-center text-xs font-medium text-muted">7-day returns · 6-month warranty</p>
+        </MobileActionBar>
+      </form>
+    </>
+  );
+}
+
+function Section({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
+  return (
+    <section className="card flex flex-col gap-4 px-4 py-5 md:gap-[18px] md:px-7 md:py-7">
+      <h2 className="flex items-center gap-3">
+        <span className="grid h-6 min-w-6 place-items-center rounded-full bg-ink px-1.5 text-xs font-bold text-white">{n}</span>
+        <span className="font-display text-lg font-semibold tracking-[-0.02em] md:text-xl">{title}</span>
+      </h2>
+      {children}
+    </section>
+  );
+}
+
+function Field({
+  label,
+  error,
+  className = "",
+  ...props
+}: { label: string; error?: string; className?: string } & React.InputHTMLAttributes<HTMLInputElement>) {
+  const id = `f-${props.name}`;
+  return (
+    <div className={`flex flex-col gap-1.5 ${className}`}>
+      <label htmlFor={id} className="text-[13px] font-bold">
+        {label}
+      </label>
+      <input id={id} className="input" aria-invalid={!!error} aria-describedby={error ? `${id}-err` : undefined} {...props} />
+      {error && (
+        <p id={`${id}-err`} className="text-[13px] font-medium text-[#c2410c]">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function Choice({
+  icon,
+  on,
+  onClick,
+  title,
+  sub,
+  price,
+  tile,
+}: {
+  icon: IconName;
+  on: boolean;
+  onClick: () => void;
+  title: string;
+  sub: string;
+  price?: string;
+  tile?: boolean;
+}) {
+  const radio = (
+    <span className={`grid h-[22px] w-[22px] shrink-0 place-items-center rounded-full border-[1.5px] transition ${on ? "border-ink" : "border-black/25"}`}>
+      <span className={`h-2.5 w-2.5 rounded-full bg-ink transition-transform ${on ? "scale-100" : "scale-0"}`} />
+    </span>
+  );
+  return (
+    <button type="button" role="radio" aria-checked={on} onClick={onClick} className={`option flex gap-3.5 px-4 py-4 ${tile ? "md:flex-col md:gap-2" : "items-center"}`}>
+      {tile ? (
+        <>
+          <span className="flex items-center gap-3.5 md:w-full md:justify-between">
+            <span className="md:hidden">{radio}</span>
+            <Icon name={icon} size={22} />
+            <span className="hidden md:block">{radio}</span>
+          </span>
+          <span className="flex flex-col gap-0.5">
+            <span className="text-[15px] font-bold">{title}</span>
+            <span className="text-[13px] font-medium text-muted">{sub}</span>
+          </span>
+        </>
+      ) : (
+        <>
+          {radio}
+          <Icon name={icon} size={20} />
+          <span className="flex flex-1 flex-col gap-0.5">
+            <span className="text-[15px] font-bold">{title}</span>
+            <span className="text-[13px] font-medium text-muted">{sub}</span>
+          </span>
+          {price && <span className={`num text-[15px] font-bold ${price === "Free" ? "text-accent" : ""}`}>{price}</span>}
+        </>
+      )}
+    </button>
+  );
+}

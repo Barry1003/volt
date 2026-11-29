@@ -1,0 +1,150 @@
+"use client";
+
+import Image from "next/image";
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { useEffect, useState } from "react";
+import { Footer, SiteHeader } from "@/components/chrome";
+import { Icon } from "@/components/icons";
+import { useCart } from "@/lib/cart";
+import { careFor, naira } from "@/lib/data";
+import { addDays, clock, dayLabel } from "@/lib/dates";
+
+export default function OrderPage() {
+  const { id } = useParams<{ id: string }>();
+  const { order, ready } = useCart();
+  const [copied, setCopied] = useState(false);
+  const [now, setNow] = useState<Date | null>(null);
+  useEffect(() => setNow(new Date()), []);
+
+  if (!ready) return <main className="min-h-screen" />;
+  const o = order && order.id === id ? order : null;
+  if (!o) {
+    return (
+      <main className="flex min-h-screen flex-col items-center justify-center gap-3 px-6 text-center">
+        <h1 className="font-display text-2xl font-bold">We couldn’t find order {id}</h1>
+        <p className="font-medium text-muted">Check the order number in your receipt email, or call us on 0700 VOLT NG.</p>
+        <Link href="/" className="btn btn-primary mt-2 px-6 py-3.5 text-sm">
+          Back to the shop
+        </Link>
+      </main>
+    );
+  }
+
+  const first = o.name.split(" ")[0];
+  const pickup = o.speed === "pickup";
+  const express = o.speed === "express";
+  const t = now ?? new Date();
+  const arrive = pickup ? "Ready for pickup in 2 hours" : express ? "Arriving today within 4 hours" : "Arriving tomorrow by 6pm";
+  const steps = pickup
+    ? [
+        ["Order placed", `Today, ${clock(t)}`, "done"],
+        ["Lab check and packing", "Within the hour", "now"],
+        ["Ready at the store", "In about 2 hours", "next"],
+        ["Picked up", "Bring your order number", "next"],
+      ]
+    : [
+        ["Order placed", `Today, ${clock(t)}`, "done"],
+        ["Lab check and packing", express ? "Within the hour" : "Today, by 4pm", "now"],
+        ["Out for delivery", express ? "Today" : `${dayLabel(addDays(t, 1))}, morning`, "next"],
+        ["Delivered", express ? "Within 4 hours" : `${dayLabel(addDays(t, 1))}, by 6pm`, "next"],
+      ];
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(o.id);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1600);
+    } catch {
+      /* clipboard blocked: ignore */
+    }
+  };
+
+  return (
+    <>
+      <SiteHeader />
+      <main className="mx-auto flex w-full max-w-[760px] flex-1 flex-col items-center gap-5 px-4 pb-16 pt-10 md:gap-6 md:pb-28 md:pt-16">
+        <span className="grid h-14 w-14 animate-scale-in place-items-center rounded-full bg-action md:h-[72px] md:w-[72px]">
+          <Icon name="check" size={30} strokeWidth={2.6} />
+        </span>
+        <h1 className="animate-fade-up font-display text-[30px] font-bold tracking-[-0.03em] md:text-5xl">Order confirmed</h1>
+        <p className="max-w-[600px] animate-fade-up text-center text-[15px] font-medium leading-[23px] text-ink-2 [animation-delay:80ms] md:text-[17px] md:leading-[27px]">
+          Thanks, {first}. A receipt is on its way to {o.email}. We’ll text {o.phone} when your order {pickup ? "is ready" : "leaves our store"}.
+        </p>
+        <button onClick={copy} className="flex items-center gap-2.5 rounded-full border border-black/10 bg-white py-2.5 pl-4 pr-3 transition hover:border-black/25" aria-label="Copy order number">
+          <span className="font-mono text-[11px] tracking-[0.14em] text-muted-2">ORDER</span>
+          <span className="font-mono text-[15px] tracking-[0.04em]">{o.id}</span>
+          <span className="text-xs font-bold text-accent">{copied ? "Copied" : <Icon name="copy" size={16} className="text-muted" />}</span>
+        </button>
+
+        <section className="card w-full animate-fade-up px-5 py-5 [animation-delay:160ms] md:px-8 md:py-7">
+          <div className="mb-4 flex flex-col gap-1 md:mb-5 md:flex-row md:items-center md:justify-between">
+            <h2 className="font-display text-lg font-semibold tracking-[-0.02em] md:text-[22px]">{arrive}</h2>
+            <span className="text-sm font-medium text-muted">
+              {pickup ? "Pickup" : express ? "Express delivery" : "Standard delivery"} · {o.area}
+            </span>
+          </div>
+          <ol>
+            {steps.map(([a, b, st], k) => (
+              <li key={a} className="flex gap-4">
+                <span className="flex flex-col items-center">
+                  <span
+                    className={`grid h-[22px] w-[22px] place-items-center rounded-full ${st === "done" ? "bg-ink text-white" : st === "now" ? "bg-action" : "border-[1.5px] border-black/20 bg-white"}`}
+                  >
+                    {st === "done" && <Icon name="check" size={12} strokeWidth={2.6} />}
+                    {st === "now" && <span className="h-2 w-2 animate-ping rounded-full bg-accent-line" />}
+                  </span>
+                  {k < steps.length - 1 && <span className={`w-0.5 flex-1 ${st === "done" ? "bg-ink/60" : "bg-black/[0.12]"}`} style={{ minHeight: 32 }} />}
+                </span>
+                <span className="flex flex-col gap-0.5 pb-4">
+                  <span className={`text-[15px] font-bold ${st === "next" ? "text-muted-2" : ""}`}>{a}</span>
+                  <span className="text-[13px] font-medium text-muted">{b}</span>
+                </span>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        <section className="card flex w-full animate-fade-up flex-col gap-3.5 px-5 py-5 [animation-delay:240ms] md:px-8 md:py-6">
+          {o.items.map((i) => (
+            <div key={i.id} className="flex items-center gap-3.5">
+              <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-plate">
+                <Image src={i.image} alt="" fill sizes="64px" className="object-contain p-1.5" />
+              </div>
+              <div className="flex min-w-0 flex-1 flex-col">
+                <span className="truncate text-[15px] font-bold">
+                  {i.qty > 1 ? `${i.qty} × ` : ""}
+                  {i.name}
+                </span>
+                <span className="truncate text-[13px] font-medium text-muted">
+                  {i.grade} · {i.variant}
+                  {i.care ? " · Volt Care included" : ""}
+                </span>
+              </div>
+              <span className="num text-[15px] font-bold">{naira((i.price + (i.care ? careFor(i.kind) : 0)) * i.qty)}</span>
+            </div>
+          ))}
+          <div className="flex items-center justify-between border-t border-black/[0.08] pt-3.5">
+            <span className="text-[15px] font-medium text-muted">
+              {o.method === "card" ? "Paid by card" : o.method === "transfer" ? "Paid by bank transfer" : "Pay on delivery"}
+              {o.delivery ? ` · delivery ${naira(o.delivery)}` : ""}
+            </span>
+            <span className="num font-display text-[22px] font-bold">{naira(o.total)}</span>
+          </div>
+        </section>
+
+        <div className="flex w-full flex-col gap-3 md:flex-row">
+          <button className="btn btn-primary flex-1 py-4 text-base">Track this order</button>
+          <Link href="/" className="btn btn-outline flex-1 py-4 text-base">
+            Continue shopping
+          </Link>
+        </div>
+        <Link href="/repairs" className="card flex w-full items-center gap-3 px-4 py-3.5 text-sm font-medium text-ink-2 transition hover:border-black/20">
+          <Icon name="wrench" size={18} />
+          Your old phone acting up? Bring it along {pickup ? "when you pick up" : "to our store"} and we’ll check it for free.
+        </Link>
+      </main>
+      <Footer />
+    </>
+  );
+}
