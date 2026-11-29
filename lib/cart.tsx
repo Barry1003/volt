@@ -23,6 +23,8 @@ export type Order = {
   email: string;
   phone: string;
   area: string;
+  street?: string;
+  placedAt?: string;
   speed: "standard" | "express" | "pickup";
   method: "card" | "transfer" | "cod";
   items: CartItem[];
