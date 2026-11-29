@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useCart } from "@/lib/cart";
 import { conditionLabel, naira, Product } from "@/lib/data";
 import { Icon } from "./icons";
@@ -24,8 +24,19 @@ export function ConditionBadge({ condition, className = "" }: { condition: Produ
 export function ProductCard({ product, priority = false }: { product: Product; priority?: boolean }) {
   const { add } = useCart();
   const [color, setColor] = useState(0);
-  const [spin, setSpin] = useState(false);
+  const [spin, setSpin] = useState(0);
   const [liked, setLiked] = useState(false);
+  const [tilt, setTilt] = useState({ x: 0, y: 0, on: false });
+  const photo = useRef<HTMLDivElement>(null);
+
+  // Desktop: the device turns towards the pointer
+  const onMove = (e: React.PointerEvent) => {
+    if (e.pointerType !== "mouse" || !photo.current) return;
+    const r = photo.current.getBoundingClientRect();
+    const px = (e.clientX - r.left) / r.width - 0.5;
+    const py = (e.clientY - r.top) / r.height - 0.5;
+    setTilt({ y: px * 26, x: -py * 14, on: true });
+  };
 
   const addToCart = () =>
     add({
@@ -43,21 +54,38 @@ export function ProductCard({ product, priority = false }: { product: Product; p
   return (
     <article className="group relative flex flex-col overflow-hidden rounded-[20px] border border-black/[0.06] bg-white transition duration-300 ease-[cubic-bezier(.2,.8,.2,1)] hover:-translate-y-0.5 hover:border-accent-line/60 hover:shadow-[0_18px_40px_-12px_rgba(0,0,0,0.12)] md:rounded-3xl">
       {/* Photo */}
-      <div className="relative h-[150px] overflow-hidden bg-plate md:h-[250px]">
+      <div
+        ref={photo}
+        onPointerMove={onMove}
+        onPointerLeave={() => setTilt({ x: 0, y: 0, on: false })}
+        className="relative h-[150px] overflow-hidden bg-plate md:h-[250px]"
+        style={{ perspective: 900 }}
+      >
         <button
           type="button"
-          onClick={() => setSpin((s) => !s)}
+          onClick={() => setSpin((s) => s + 1)}
           aria-label={`Rotate ${product.name}`}
           className="absolute inset-0 z-10 md:pointer-events-none"
         >
-          <Image
-            src={product.image}
-            alt={`${product.name} in ${product.colors[color].name}`}
-            fill
-            priority={priority}
-            sizes="(min-width: 1024px) 340px, (min-width: 768px) 30vw, 45vw"
-            className={`object-contain p-[9%] transition-transform duration-500 ease-[cubic-bezier(.2,.8,.2,1)] group-hover:scale-[1.07] group-hover:-rotate-2 ${spin ? "scale-[1.08] -rotate-3" : ""}`}
-          />
+          <span
+            key={spin}
+            className="absolute inset-0 block [transform-style:preserve-3d]"
+            style={{
+              transform: tilt.on ? `rotateX(${tilt.x}deg) rotateY(${tilt.y}deg) scale(1.07)` : undefined,
+              transition: "transform 400ms cubic-bezier(.2,.8,.2,1)",
+              animation: spin > 0 ? "turn 1.1s cubic-bezier(.2,.8,.2,1) both" : undefined,
+            }}
+          >
+            <Image
+              src={product.image}
+              alt={`${product.name} in ${product.colors[color].name}`}
+              fill
+              priority={priority}
+              draggable={false}
+              sizes="(min-width: 1024px) 340px, (min-width: 768px) 30vw, 45vw"
+              className="object-contain p-[9%] drop-shadow-[0_14px_18px_rgba(0,0,0,0.12)]"
+            />
+          </span>
         </button>
         <ConditionBadge condition={product.condition} className="pointer-events-none absolute left-2.5 top-2.5 z-20 md:left-4 md:top-4" />
         <button
@@ -70,10 +98,10 @@ export function ProductCard({ product, priority = false }: { product: Product; p
           <Icon name="heart" size={15} />
         </button>
         <span
-          className={`pointer-events-none absolute bottom-2.5 left-2.5 z-20 flex items-center gap-1.5 rounded-full bg-black/55 px-2.5 py-1 font-mono text-[10px] tracking-[0.06em] text-white transition duration-300 md:bottom-4 md:left-4 md:translate-y-2 md:opacity-0 md:group-hover:translate-y-0 md:group-hover:opacity-100 ${spin ? "" : "max-md:opacity-80"}`}
+          className={`pointer-events-none absolute bottom-2.5 left-2.5 z-20 flex items-center gap-1.5 rounded-full bg-black/55 px-2.5 py-1 font-mono text-[10px] tracking-[0.06em] text-white transition duration-300 md:bottom-4 md:left-4 md:translate-y-2 md:opacity-0 md:group-hover:translate-y-0 md:group-hover:opacity-100`}
         >
           <Icon name="rotate" size={11} className="text-action" />
-          <span className="md:hidden">{spin ? "DRAG TO SPIN" : "TAP · 360°"}</span>
+          <span className="md:hidden">TAP TO TURN</span>
           <span className="hidden md:inline">360° VIEW</span>
         </span>
       </div>

@@ -15,6 +15,8 @@ export type Product = {
   storage: string;
   colors: Color[];
   image: string;
+  /** Optional 360° photo set (24–36 shots around the device, in order). Turns the viewer into a true 360. */
+  frames?: string[];
 };
 
 export const products: Product[] = [

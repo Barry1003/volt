@@ -3,10 +3,12 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Footer, IconButton, MobileActionBar, MobileBar, SiteHeader } from "@/components/chrome";
 import { Icon, IconName } from "@/components/icons";
 import { ProductCard } from "@/components/ProductCard";
+import { Reveal } from "@/components/Reveal";
+import { Spin360 } from "@/components/Spin360";
 import { useCart } from "@/lib/cart";
 import { anatomyImage, careFor, details, getProduct, grades, naira, products } from "@/lib/data";
 
@@ -35,7 +37,7 @@ export function ProductView({ slug }: { slug: string }) {
   const [qty, setQty] = useState(1);
   const [view, setView] = useState(0);
   const [showGrades, setShowGrades] = useState(false);
-  const drag = useRef<number | null>(null);
+  const [hint, setHint] = useState(true);
 
   const g = grades.find((x) => x.id === grade)!;
   const sDelta = storages.find((s) => s.id === storage)!.delta;
@@ -83,25 +85,15 @@ export function ProductView({ slug }: { slug: string }) {
         <div className="flex flex-col gap-6 lg:flex-row lg:gap-10">
           {/* Gallery */}
           <div className="flex min-w-0 flex-1 flex-col gap-3 md:gap-3.5">
-            <div
-              className="relative h-[330px] cursor-grab touch-pan-y select-none overflow-hidden rounded-3xl border border-black/[0.06] bg-plate active:cursor-grabbing md:h-[620px] md:rounded-[28px]"
-              onPointerDown={(e) => (drag.current = e.clientX)}
-              onPointerUp={(e) => {
-                if (drag.current == null) return;
-                const dx = e.clientX - drag.current;
-                if (Math.abs(dx) > 30) setView((v) => (v + (dx < 0 ? 1 : -1) + views.length) % views.length);
-                drag.current = null;
-              }}
-            >
-              <Image
-                src={p.image}
+            <div className="relative h-[330px] overflow-hidden rounded-3xl border border-black/[0.06] bg-plate md:h-[620px] md:rounded-[28px]">
+              <Spin360
+                key={p.slug}
+                image={p.image}
+                frames={p.frames}
                 alt={`${p.name} in ${p.colors[color].name}`}
-                fill
+                zoom={views[view]}
                 priority
-                draggable={false}
-                sizes="(min-width: 1024px) 60vw, 100vw"
-                className="object-contain p-[8%] transition-transform duration-500 ease-[cubic-bezier(.2,.8,.2,1)]"
-                style={{ transform: `scale(${views[view].scale})`, transformOrigin: views[view].origin }}
+                onDragStateChange={(d) => d && setHint(false)}
               />
               <span className="absolute left-3.5 top-3.5 rounded-full border border-black/10 bg-white px-3 py-1.5 font-mono text-[10px] tracking-[0.08em] md:left-6 md:top-6 md:text-[11px]">
                 {g.badge}
@@ -110,10 +102,12 @@ export function ProductView({ slug }: { slug: string }) {
                 <IconButton icon="share" label="Share" className="!bg-white" />
                 <IconButton icon="heart" label="Save" className="!bg-white" />
               </div>
-              <span className="absolute bottom-3.5 right-3.5 flex items-center gap-2 rounded-full border border-black/[0.08] bg-white px-3 py-2 text-xs font-bold md:bottom-6 md:left-1/2 md:right-auto md:-translate-x-1/2 md:px-4 md:py-2.5 md:text-[13px]">
-                <Icon name="rotate" size={16} />
+              <span
+                className={`pointer-events-none absolute bottom-3.5 right-3.5 flex items-center gap-2 rounded-full border border-black/[0.08] bg-white px-3 py-2 text-xs font-bold transition-opacity duration-500 md:bottom-6 md:left-1/2 md:right-auto md:-translate-x-1/2 md:px-4 md:py-2.5 md:text-[13px] ${hint ? "opacity-100" : "opacity-0"}`}
+              >
+                <Icon name="rotate" size={16} className="animate-[spin_2.4s_linear_infinite]" />
                 <span className="hidden md:inline">Drag to rotate · 360°</span>
-                <span className="md:hidden">360°</span>
+                <span className="md:hidden">Drag to rotate</span>
               </span>
             </div>
             <div className="flex justify-center gap-1.5 md:hidden">
@@ -295,10 +289,10 @@ export function ProductView({ slug }: { slug: string }) {
               ]}
             />
           </Panel>
-          <Panel title="Specifications">
+          <Panel title="Specifications" delay={100}>
             <Table rows={d.specs} />
           </Panel>
-          <Panel title="In the box" id="in-the-box">
+          <Panel title="In the box" id="in-the-box" delay={200}>
             <ul className="flex flex-col gap-3">
               {d.box.map((b) => (
                 <li key={b} className="flex items-center gap-3 text-[15px] font-medium">
@@ -375,12 +369,12 @@ function Row({ icon, title, sub, border }: { icon: IconName; title: string; sub:
   );
 }
 
-function Panel({ title, id, children }: { title: string; id?: string; children: React.ReactNode }) {
+function Panel({ title, id, delay = 0, children }: { title: string; id?: string; delay?: number; children: React.ReactNode }) {
   return (
-    <section id={id} className="card flex scroll-mt-24 flex-col gap-4 px-5 py-6 md:px-7 md:py-7">
+    <Reveal as="section" id={id} delay={delay} className="card flex scroll-mt-24 flex-col gap-4 px-5 py-6 md:px-7 md:py-7">
       <h2 className="font-display text-xl font-semibold tracking-[-0.02em] md:text-[22px]">{title}</h2>
       {children}
-    </section>
+    </Reveal>
   );
 }
 
@@ -411,16 +405,16 @@ function Anatomy({ image, items, name, kind }: { image: string; items: [string, 
         <div aria-hidden className="absolute h-[320px] w-[420px] rounded-full bg-[radial-gradient(closest-side,rgba(201,255,60,.35),transparent)] md:h-[440px] md:w-[620px]" />
         {/* desktop callouts */}
         <ul className="hidden flex-1 flex-col items-end gap-16 lg:flex">
-          {left.map(([k, v]) => (
-            <Callout key={k} k={k} v={v} side="left" />
+          {left.map(([k, v], i) => (
+            <Callout key={k} k={k} v={v} side="left" delay={i * 120} />
           ))}
         </ul>
         <div className="relative h-[260px] w-full max-w-[300px] shrink-0 md:h-[440px]" style={{ maxWidth: w }}>
-          <Image src={image} alt={name} fill sizes="560px" className="object-contain drop-shadow-[0_30px_40px_rgba(0,0,0,0.15)]" />
+          <Image src={image} alt={name} fill sizes="560px" className="animate-[float_6s_ease-in-out_infinite] object-contain drop-shadow-[0_30px_40px_rgba(0,0,0,0.15)]" />
         </div>
         <ul className="hidden flex-1 flex-col gap-16 lg:flex">
-          {right.map(([k, v]) => (
-            <Callout key={k} k={k} v={v} side="right" />
+          {right.map(([k, v], i) => (
+            <Callout key={k} k={k} v={v} side="right" delay={120 + i * 120} />
           ))}
         </ul>
       </div>
@@ -437,17 +431,17 @@ function Anatomy({ image, items, name, kind }: { image: string; items: [string, 
   );
 }
 
-function Callout({ k, v, side }: { k: string; v: string; side: "left" | "right" }) {
+function Callout({ k, v, side, delay }: { k: string; v: string; side: "left" | "right"; delay: number }) {
   const label = (
     <div className="shrink-0 rounded-[14px] bg-ground px-4 py-3">
       <p className="font-mono text-[10px] tracking-[0.14em] text-accent uppercase">{k}</p>
       <p className="text-[15px] font-bold">{v}</p>
     </div>
   );
-  const line = <span className="h-px w-16 bg-ink/25 xl:w-28" />;
+  const line = <span className={`draw h-px w-16 bg-ink/25 xl:w-28 ${side === "left" ? "origin-left" : "origin-right"}`} />;
   const dot = <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-ink ring-[3px] ring-action" />;
   return (
-    <li className="flex items-center gap-3">
+    <Reveal as="li" delay={delay} className="flex items-center gap-3">
       {side === "left" ? (
         <>
           {label}
@@ -461,6 +455,6 @@ function Callout({ k, v, side }: { k: string; v: string; side: "left" | "right" 
           {label}
         </>
       )}
-    </li>
+    </Reveal>
   );
 }

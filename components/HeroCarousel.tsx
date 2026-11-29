@@ -105,7 +105,7 @@ export function HeroCarousel() {
                 className="absolute top-[70px] h-[430px] transition-all duration-[1200ms] ease-[cubic-bezier(.2,.8,.2,1)]"
                 style={{ left: `calc(45% - ${w / 2}px)`, width: w, transform: on ? "none" : "scale(.82)", opacity: on ? 1 : 0 }}
               >
-                <Image src={s.image} alt={s.name} fill priority={idx === 0} sizes="560px" className="object-contain drop-shadow-[0_30px_40px_rgba(0,0,0,0.18)]" />
+                <Image src={s.image} alt={s.name} fill priority={idx === 0} sizes="560px" className={`object-contain drop-shadow-[0_30px_40px_rgba(0,0,0,0.18)] ${on ? "animate-[float_6s_ease-in-out_1.2s_infinite]" : ""}`} />
               </div>
 
               <ul className="absolute top-[110px] flex flex-col gap-9" style={{ left: 48, width: `calc(45% - ${w / 2}px - 48px + 56px)` }}>
