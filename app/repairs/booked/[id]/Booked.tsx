@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
-import { Footer, SiteHeader } from "@/components/chrome";
+import { Footer, HelpLink, MobileTabBar, SiteHeader } from "@/components/chrome";
 import { Icon, IconName } from "@/components/icons";
 import { naira, STORE_ADDRESS } from "@/lib/data";
 import { atTime, shortDate, weekday } from "@/lib/dates";
@@ -121,8 +121,10 @@ export function Booked() {
             Back to the shop
           </Link>
         </div>
+        <HelpLink orderId={id} kind="repair" />
       </main>
       <Footer />
+      <MobileTabBar />
     </>
   );
 }

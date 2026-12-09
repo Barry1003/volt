@@ -259,12 +259,22 @@ model PromoCode {
   @@map("promo_code")
 }
 
-/// One row (id 1): what delivery costs. Missing until staff first save Settings; the shop uses DEFAULT_FEES until then.
+/// One row (id 1): what delivery costs and how customers reach the store. Missing until staff first save Settings;
+/// the shop uses DEFAULT_FEES and DEFAULT_CONTACT until then.
 model StoreSettings {
   id               Int      @id @default(1)
-  standardFee      Int      @map("standard_fee")
-  expressFee       Int      @map("express_fee")
-  freeDeliveryFrom Int      @map("free_delivery_from")
+  standardFee      Int      @default(3500) @map("standard_fee")
+  expressFee       Int      @default(5000) @map("express_fee")
+  freeDeliveryFrom Int      @default(500000) @map("free_delivery_from")
+  /// Phone numbers in +234 form; socials as bare handles
+  whatsapp         String?
+  phone            String?
+  email            String?
+  address          String?
+  instagram        String?
+  x                String?
+  tiktok           String?
+  facebook         String?
   updatedAt        DateTime @default(now()) @updatedAt @map("updated_at")
   byUserId         String?  @map("by_user_id")
   by               User?    @relation(fields: [byUserId], references: [id], onDelete: SetNull, map: "store_settings_by_user_id_user_id_fk")

@@ -2,14 +2,14 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { Footer, MobileActionBar, MobileBar, SiteHeader } from "@/components/chrome";
+import { Footer, MobileActionBar, MobileBar, MobileTabBar, SiteHeader } from "@/components/chrome";
 import { ChargeBar } from "@/components/ChargeBar";
 import { Icon } from "@/components/icons";
 import { RollingNumber } from "@/components/RollingNumber";
 import { CartItem, useCart } from "@/lib/cart";
 import { deliveryFee, plural } from "@/lib/cart-math";
 import { discountFor } from "@/lib/promo";
-import { useFees } from "@/lib/fees";
+import { useFees } from "@/lib/store-info";
 import { PromoBox } from "@/components/PromoBox";
 import { careFor, naira, warrantyFor } from "@/lib/data";
 import { useWishlist } from "@/lib/wishlist";
@@ -31,7 +31,7 @@ export default function CartPage() {
     <>
       <SiteHeader />
       <MobileBar title="Your cart" right={<span className="num text-sm font-medium text-muted-2">{plural(count, "item")}</span>} />
-      <main className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col gap-5 px-4 pb-40 pt-2 md:gap-7 md:px-8 md:pb-24 md:pt-8">
+      <main className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col gap-5 px-4 pb-56 pt-2 md:gap-7 md:px-8 md:pb-24 md:pt-8">
         <div className="hidden items-end justify-between md:flex">
           <h1 className="flex items-baseline gap-3.5 font-display text-[40px] font-bold tracking-[-0.03em]">
             Your cart <span className="num font-sans text-base font-medium tracking-normal text-muted-2">{plural(count, "item")}</span>
@@ -113,13 +113,14 @@ export default function CartPage() {
         <Footer />
       </div>
       {ready && items.length > 0 && (
-        <MobileActionBar>
+        <MobileActionBar aboveTabs>
           <Link href="/checkout" className="btn btn-primary w-full py-4 text-base">
             <span className="num">Check out · {naira(total)}</span>
           </Link>
           <p className="mt-2 text-center text-xs font-medium text-muted">Card · Bank transfer · Pay on delivery</p>
         </MobileActionBar>
       )}
+      <MobileTabBar />
     </>
   );
 }

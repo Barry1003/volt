@@ -1,7 +1,7 @@
 "use client";
 
 import { naira } from "@/lib/data";
-import { useFees } from "@/lib/fees";
+import { useFees } from "@/lib/store-info";
 
 /** Free-delivery progress that fills like a battery charging and turns volt lime once unlocked. */
 export function ChargeBar({ subtotal, className = "" }: { subtotal: number; className?: string }) {

@@ -2,7 +2,7 @@ import { z } from "zod";
 import { accountsEnabled, getDb } from "@/db";
 import { deliveryFee, MAX_QTY, totals } from "@/lib/cart-math";
 import { getProduct } from "@/lib/data";
-import { getFees } from "@/lib/fees-server";
+import { getFees } from "@/lib/store-server";
 import { currentUser, json, off } from "@/lib/session-server";
 import { redeemPromo } from "@/lib/promo-server";
 import { reserveUnits } from "@/lib/stock";

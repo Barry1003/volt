@@ -289,6 +289,11 @@ export async function seedSample(db: DB) {
       { code: "DETTY5K", kind: "amount", value: 5_000, minSubtotal: 0, uses: 41, endsAt: ago(24), createdAt: ago(500) },
     ],
   });
+  // Sample contacts so the footer and WhatsApp help links show locally; fees stay at their defaults.
+  await db.storeSettings.createMany({
+    skipDuplicates: true,
+    data: [{ id: 1, whatsapp: "+2348000008658", phone: "+2348000008658", email: "hello@volt.test", address: "21 Ikorodu Road, Yaba, Lagos", instagram: "volt.lagos", x: "voltlagos" }],
+  });
 }
 
 /** A made-up IMEI with a valid check digit, so the sample units pass the same checks as real ones. */

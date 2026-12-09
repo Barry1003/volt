@@ -10,7 +10,7 @@ import { ProductCard } from "@/components/ProductCard";
 import { RollingNumber } from "@/components/RollingNumber";
 import { Spin360 } from "@/components/Spin360";
 import { useCart } from "@/lib/cart";
-import { useFees } from "@/lib/fees";
+import { useFees } from "@/lib/store-info";
 import { anatomyImage, careFor, conditionLabel, details, getProduct, grades, gradesFor, naira, products, storagesFor } from "@/lib/data";
 import { conditionTag } from "@/components/ProductCard";
 import { flyToCart } from "@/lib/motion";
@@ -364,7 +364,7 @@ export function ProductView({ slug, stock, onSale = true }: { slug: string; stoc
           </div>
         </section>
       </main>
-      <Footer />
+      <Footer room="action" />
 
       <MobileActionBar>
         <div className="flex items-center gap-3">

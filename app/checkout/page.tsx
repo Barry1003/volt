@@ -14,7 +14,7 @@ import { shortDate } from "@/lib/dates";
 import { EXPRESS_CUTOFF_HOUR, expressOpen, LAGOS, relDay, standardDeliveryDay } from "@/lib/delivery";
 import { makeId } from "@/lib/ids";
 import { discountFor } from "@/lib/promo";
-import { setFees, useFees } from "@/lib/fees";
+import { setFees, useFees } from "@/lib/store-info";
 import { submitOrder, type SoldOutLine } from "@/lib/sync";
 import { useNow } from "@/lib/persisted";
 import { isEmail, isNigerianPhone } from "@/lib/validate";

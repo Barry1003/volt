@@ -1,7 +1,8 @@
 import { getDb } from "@/db";
 import { PageHead } from "@/components/console/PageHead";
-import { AddStaffForm, FeesForm, TeamRow, type TeamMember } from "@/components/console/SettingsForms";
-import { getFees } from "@/lib/fees-server";
+import { AddStaffForm, ContactForm, FeesForm, TeamRow, type TeamMember } from "@/components/console/SettingsForms";
+import { getStoreInfo } from "@/lib/store-server";
+import { contactDraft } from "@/lib/store";
 import { staffState } from "@/lib/staff";
 import { localPhone } from "@/lib/validate";
 
@@ -9,8 +10,8 @@ export default async function ConsoleSettings() {
   const me = await staffState();
   if (me.state !== "staff") return null;
   const db = await getDb();
-  const [fees, staff] = await Promise.all([
-    getFees(),
+  const [{ fees, contact }, staff] = await Promise.all([
+    getStoreInfo(),
     db.user.findMany({ where: { role: "staff" }, select: { id: true, name: true, phoneNumber: true }, orderBy: { createdAt: "asc" } }),
   ]);
   const team: TeamMember[] = staff
@@ -19,7 +20,7 @@ export default async function ConsoleSettings() {
 
   return (
     <>
-      <PageHead title="Settings" sub="Delivery fees and who can open the console" />
+      <PageHead title="Settings" sub="Delivery fees, contact details and who can open the console" />
       <main className="flex max-w-3xl flex-col gap-6 px-4 py-4 lg:px-8">
         <section aria-labelledby="fees-h" className="card flex flex-col gap-4 px-4 py-4 lg:px-5 lg:py-5">
           <div className="flex flex-col gap-0.5">
@@ -29,6 +30,16 @@ export default async function ConsoleSettings() {
             <p className="text-[13px] text-muted">Pickup from the store is always free. Orders already placed keep the fee they were charged.</p>
           </div>
           <FeesForm fees={fees} />
+        </section>
+
+        <section aria-labelledby="contact-h" className="card flex flex-col gap-4 px-4 py-4 lg:px-5 lg:py-5">
+          <div className="flex flex-col gap-0.5">
+            <h2 id="contact-h" className="text-[17px] font-bold">
+              Contact and socials
+            </h2>
+            <p className="text-[13px] text-muted">Shown in the shop’s footer. Complaints open a WhatsApp chat with the number here.</p>
+          </div>
+          <ContactForm draft={contactDraft(contact)} />
         </section>
 
         <section aria-labelledby="team-h" className="card flex flex-col">

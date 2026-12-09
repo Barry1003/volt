@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { MobileBar, SiteHeader } from "@/components/chrome";
+import { HelpLink, MobileBar, SiteHeader } from "@/components/chrome";
 import { DeliveryMap } from "@/components/DeliveryMap";
 import { Icon, IconName } from "@/components/icons";
 import { Order, useCart } from "@/lib/cart";
@@ -292,9 +292,7 @@ export default function TrackPage() {
             <span className="text-xs font-medium text-muted">{o.method === "cod" ? "Pay the rider on delivery" : "Paid"}</span>
           </span>
         </div>
-        <Link href="/repairs" className="flex min-h-11 items-center gap-2 text-[13px] font-bold text-ink-2">
-          <Icon name="wrench" size={14} /> Problem with the order? Talk to us
-        </Link>
+        <HelpLink orderId={o.id} inCard />
       </section>
     </div>
   );
