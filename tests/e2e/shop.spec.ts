@@ -120,7 +120,8 @@ test("orders and saved items follow the account to another device", async ({ bro
       await page.getByLabel("Full name").fill(name);
       await page.getByRole("button", { name: "Save and continue" }).click();
     }
-    await expect(page).toHaveURL(/\/$/);
+    // the sign-in URL itself ends in "next=/", so wait for the home page's own path
+    await page.waitForURL((u) => u.pathname === "/");
   };
 
   // Device one: sign in, save a phone, place an order.
@@ -147,4 +148,60 @@ test("orders and saved items follow the account to another device", async ({ bro
   await expect(two.getByText("1 saved product")).toBeVisible();
   await two.goto(`/order/${orderId}`);
   await expect(two.getByRole("heading", { name: "Order confirmed" })).toBeVisible();
+});
+
+test("staff move an order through the console; customers can't open it", async ({ page }) => {
+  // Signed out: sent to sign in first.
+  await page.goto("/console");
+  await expect(page).toHaveURL(/\/sign-in\?next=%2Fconsole/);
+
+  // A customer account sees the lock screen, not the console.
+  const customer = `082${String(Date.now()).slice(-8)}`;
+  await page.getByLabel("Phone number").fill(customer);
+  await page.getByRole("button", { name: "Text me a code" }).click();
+  await page.getByLabel("6-digit code").fill("123456");
+  await page.getByLabel("Full name").fill("Ola Customer");
+  await page.getByRole("button", { name: "Save and continue" }).click();
+  await page.goto("/console");
+  await expect(page.getByRole("heading", { name: /isn’t staff/ })).toBeVisible();
+  await page.goto("/account");
+  await page.getByRole("button", { name: "Sign out" }).click();
+
+  // 0800 000 0000 is staff on the local database.
+  await page.goto("/sign-in?next=/console/orders");
+  await page.getByLabel("Phone number").fill("0800 000 0000");
+  await page.getByRole("button", { name: "Text me a code" }).click();
+  await page.getByLabel("6-digit code").fill("123456");
+  const name = page.getByLabel("Full name");
+  if (await name.waitFor({ timeout: 3000 }).then(() => true).catch(() => false)) {
+    await name.fill("Sola Adebayo");
+    await page.getByRole("button", { name: "Save and continue" }).click();
+  }
+  await expect(page).toHaveURL(/\/console\/orders$/);
+
+  // Place a fresh order as a guest in another tab, so this test owns it.
+  const shop = await page.context().browser()!.newPage({ baseURL: page.url().split("/console")[0] });
+  await shop.goto("/product/iphone-13");
+  await visible(shop, /^Add to cart/).click();
+  await shop.goto("/checkout");
+  await shop.fill("[name=name]", "Console Test");
+  await shop.fill("[name=phone]", "0803 412 5590");
+  await shop.fill("[name=email]", "console@example.com");
+  await shop.fill("[name=street]", "1 Test Street");
+  await shop.fill("[name=area]", "Yaba");
+  await visible(shop, /^Place order/).click();
+  await shop.waitForURL(/\/order\/VLT-/, { timeout: 15_000 });
+  const id = shop.url().split("/order/")[1];
+  await shop.close();
+
+  await page.goto(`/console/orders?open=${id}`);
+  const drawer = page.getByRole("dialog", { name: id });
+  await expect(drawer.getByText("Console Test")).toBeVisible();
+  await drawer.getByRole("button", { name: "Start lab check" }).click();
+  await expect(drawer.getByRole("button", { name: "Mark as packed" })).toBeVisible();
+  // The history records who moved it.
+  await expect(drawer.getByText(/· Sola Adebayo$/)).toBeVisible();
+
+  await page.goto("/console/orders?status=lab_check");
+  await expect(page.getByText(id).filter({ visible: true }).first()).toBeVisible();
 });
