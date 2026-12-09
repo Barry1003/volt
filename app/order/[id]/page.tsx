@@ -3,22 +3,23 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Footer, SiteHeader } from "@/components/chrome";
 import { Icon } from "@/components/icons";
 import { useCart } from "@/lib/cart";
 import { careFor, naira } from "@/lib/data";
-import { addDays, clock, dayLabel } from "@/lib/dates";
+import { clock } from "@/lib/dates";
+import { capitalise, LAGOS, relDay, standardDeliveryDay } from "@/lib/delivery";
+import { useNow } from "@/lib/persisted";
 
 export default function OrderPage() {
   const { id } = useParams<{ id: string }>();
-  const { order, ready } = useCart();
+  const { getOrder, ready } = useCart();
   const [copied, setCopied] = useState(false);
-  const [now, setNow] = useState<Date | null>(null);
-  useEffect(() => setNow(new Date()), []);
+  const now = useNow();
 
-  if (!ready) return <main className="min-h-screen" />;
-  const o = order && order.id === id ? order : null;
+  if (!ready || !now) return <main className="min-h-screen" />;
+  const o = getOrder(id);
   if (!o) {
     return (
       <main className="flex min-h-screen flex-col items-center justify-center gap-3 px-6 text-center">
@@ -34,20 +35,31 @@ export default function OrderPage() {
   const first = o.name.split(" ")[0];
   const pickup = o.speed === "pickup";
   const express = o.speed === "express";
-  const t = now ?? new Date();
-  const arrive = pickup ? "Ready for pickup in 2 hours" : express ? "Arriving today within 4 hours" : "Arriving tomorrow by 6pm";
+  // Every time is worked out from when the order was placed, not from when this page opened.
+  const placed = o.placedAt ? new Date(o.placedAt) : now;
+  const at = (hours: number) => new Date(placed.getTime() + hours * 3_600_000);
+  const when = (d: Date) => `${capitalise(relDay(d, now))}, ${clock(d)}`;
+  const outOfLagos = !pickup && (o.state ?? LAGOS) !== LAGOS;
+  const delivery = standardDeliveryDay(placed);
+  const arrive = pickup
+    ? `Ready for pickup ${relDay(at(2), now) === "today" ? `today at about ${clock(at(2))}` : `from ${when(at(2))}`}`
+    : express
+      ? `Arriving ${relDay(at(4), now)} by ${clock(at(4))}`
+      : outOfLagos
+        ? "Arriving in 2 to 4 days"
+        : `Arriving ${relDay(delivery, now)} by 6pm`;
   const steps = pickup
     ? [
-        ["Order placed", `Today, ${clock(t)}`, "done"],
-        ["Lab check and packing", "Within the hour", "now"],
-        ["Ready at the store", "In about 2 hours", "next"],
+        ["Order placed", when(placed), "done"],
+        ["Lab check and packing", `By ${clock(at(1))}`, now < at(1) ? "now" : "done"],
+        ["Ready at the store", `From ${clock(at(2))}`, now < at(1) ? "next" : now < at(2) ? "now" : "done"],
         ["Picked up", "Bring your order number", "next"],
       ]
     : [
-        ["Order placed", `Today, ${clock(t)}`, "done"],
-        ["Lab check and packing", express ? "Within the hour" : "Today, by 4pm", "now"],
-        ["Out for delivery", express ? "Today" : `${dayLabel(addDays(t, 1))}, morning`, "next"],
-        ["Delivered", express ? "Within 4 hours" : `${dayLabel(addDays(t, 1))}, by 6pm`, "next"],
+        ["Order placed", when(placed), "done"],
+        ["Lab check and packing", express ? `By ${clock(at(1))}` : `By ${clock(at(3))}`, now < at(express ? 1 : 3) ? "now" : "done"],
+        ["Out for delivery", express ? `By ${clock(at(1))}` : outOfLagos ? "With the courier" : `${capitalise(relDay(delivery, now))}, morning`, now < at(express ? 1 : 3) ? "next" : "now"],
+        ["Delivered", express ? `By ${clock(at(4))}` : outOfLagos ? "In 2 to 4 days" : `${capitalise(relDay(delivery, now))}, by 6pm`, "next"],
       ];
 
   const copy = async () => {
@@ -72,7 +84,7 @@ export default function OrderPage() {
           Thanks, {first}. A receipt is on its way to {o.email}. We’ll text {o.phone} when your order {pickup ? "is ready" : "leaves our store"}.
         </p>
         <button onClick={copy} className="flex items-center gap-2.5 rounded-full border border-black/10 bg-white py-2.5 pl-4 pr-3 transition hover:border-black/25" aria-label="Copy order number">
-          <span className="font-mono text-[11px] tracking-[0.14em] text-muted-2">ORDER</span>
+          <span className="font-mono text-xs tracking-[0.14em] text-muted-2">ORDER</span>
           <span className="font-mono text-[15px] tracking-[0.04em]">{o.id}</span>
           <span className="text-xs font-bold text-accent">{copied ? "Copied" : <Icon name="copy" size={16} className="text-muted" />}</span>
         </button>
@@ -126,7 +138,7 @@ export default function OrderPage() {
           ))}
           <div className="flex items-center justify-between border-t border-black/[0.08] pt-3.5">
             <span className="text-[15px] font-medium text-muted">
-              {o.method === "card" ? "Paid by card" : o.method === "transfer" ? "Paid by bank transfer" : "Pay on delivery"}
+              {o.method === "card" ? "Card" : o.method === "transfer" ? "Bank transfer" : "Pay on delivery"}
               {o.delivery ? ` · delivery ${naira(o.delivery)}` : ""}
             </span>
             <span className="num font-display text-[22px] font-bold">{naira(o.total)}</span>

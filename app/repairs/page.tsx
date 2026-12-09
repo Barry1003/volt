@@ -2,11 +2,15 @@
 
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Footer, MobileActionBar, MobileBar, SiteHeader } from "@/components/chrome";
 import { Icon, IconName } from "@/components/icons";
 import { fullSlots, naira, repairModels, repairProblems, repairSlots, STORE_ADDRESS } from "@/lib/data";
 import { addDays, atTime, clock, shortDate, weekday } from "@/lib/dates";
+import { makeId } from "@/lib/ids";
+import { useNow } from "@/lib/persisted";
+import { repairStore } from "@/lib/repairs";
+import { isNigerianPhone } from "@/lib/validate";
 
 type Device = "phone" | "laptop" | "tablet";
 
@@ -16,30 +20,24 @@ export default function RepairsPage() {
   const [model, setModel] = useState("iPhone 13 Pro");
   const [problem, setProblem] = useState<string>("screen");
   const [method, setMethod] = useState<"walkin" | "pickup">("walkin");
-  const [now, setNow] = useState<Date | null>(null);
-  const [day, setDay] = useState(0);
-  const [slot, setSlot] = useState<string | null>(null);
-
-  useEffect(() => setNow(new Date()), []);
+  const now = useNow();
+  const [dayChoice, setDay] = useState(0);
+  const [slotChoice, setSlot] = useState<string | null>(null);
+  const [contact, setContact] = useState({ name: "", phone: "", address: "" });
+  const [errors, setErrors] = useState<Partial<Record<keyof typeof contact, string>>>({});
+  const formRef = useRef<HTMLDivElement>(null);
 
   const days = useMemo(() => (now ? Array.from({ length: 5 }, (_, k) => addDays(now, k)) : []), [now]);
-  const isOpen = (s: string) => {
-    if (fullSlots.has(s) && day === 0) return false;
-    if (!now || day !== 0) return true;
+  const isOpenOn = (d: number, s: string) => {
+    if (fullSlots.has(s) && d === 0) return false;
+    if (!now || d !== 0) return true;
     return atTime(now, s).getTime() - now.getTime() > 45 * 60 * 1000;
   };
-  // pick the first bookable slot whenever the day changes
-  useEffect(() => {
-    if (!now) return;
-    const open = repairSlots.filter((s) => isOpen(s));
-    if (!slot || !open.includes(slot)) setSlot(open[0] ?? null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [day, now]);
-  useEffect(() => {
-    if (!now) return;
-    if (day === 0 && repairSlots.every((s) => !isOpen(s))) setDay(1);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [now]);
+  // Today with no times left moves to tomorrow; a taken or passed time moves to the first open one.
+  const day = dayChoice === 0 && now && repairSlots.every((s) => !isOpenOn(0, s)) ? 1 : dayChoice;
+  const isOpen = (s: string) => isOpenOn(day, s);
+  const openSlots = repairSlots.filter(isOpen);
+  const slot = now ? (slotChoice && openSlots.includes(slotChoice) ? slotChoice : (openSlots[0] ?? null)) : null;
 
   const p = repairProblems.find((x) => x.id === problem)!;
   const pickupFee = method === "pickup" ? 3_000 : 0;
@@ -48,11 +46,43 @@ export default function RepairsPage() {
   const readyBy = when && slot && p.hours ? clock(new Date(atTime(when, slot).getTime() + p.hours * 3600_000)) : null;
   const canBook = !!when && !!slot;
 
+  const setField = (k: keyof typeof contact) => (e: React.ChangeEvent<HTMLInputElement>) => {
+    setContact((c) => ({ ...c, [k]: e.target.value }));
+    if (errors[k]) setErrors((x) => ({ ...x, [k]: undefined }));
+  };
+
   const book = () => {
     if (!when || !slot) return;
-    const id = `REP-${Math.floor(1000 + Math.random() * 8999)}`;
-    const q = new URLSearchParams({ device: model, problem: p.label, price: String(p.price), method, day: when.toISOString(), slot, ready: readyBy ?? "" });
-    router.push(`/repairs/booked/${id}?${q}`);
+    const e: typeof errors = {};
+    if (contact.name.trim().length < 2) e.name = "Enter your name.";
+    if (!isNigerianPhone(contact.phone)) e.phone = "Enter an 11-digit phone number, like 0803 412 5590.";
+    if (method === "pickup" && contact.address.trim().length < 5) e.address = "Enter the address the rider should collect from.";
+    setErrors(e);
+    const first = Object.keys(e)[0];
+    if (first) {
+      formRef.current?.querySelector<HTMLElement>(`[name="${first}"]`)?.focus();
+      return;
+    }
+    const id = makeId("REP");
+    const pad = (n: number) => String(n).padStart(2, "0");
+    repairStore.set((prev) => [
+      {
+        id,
+        name: contact.name.trim(),
+        phone: contact.phone.trim(),
+        device: model,
+        problem: p.label,
+        price: p.price ? p.price + pickupFee : 0,
+        method,
+        address: method === "pickup" ? contact.address.trim() : undefined,
+        day: `${when.getFullYear()}-${pad(when.getMonth() + 1)}-${pad(when.getDate())}`,
+        slot,
+        ready: readyBy ?? "",
+        bookedAt: new Date().toISOString(),
+      },
+      ...prev,
+    ]);
+    router.push(`/repairs/booked/${id}`);
   };
 
   const bookLabel = canBook ? `Book for ${dayName}, ${slot}` : "Pick a time";
@@ -66,7 +96,7 @@ export default function RepairsPage() {
         <section className="flex flex-col gap-4 lg:flex-row">
           <div className="relative flex min-h-[220px] flex-1 overflow-hidden rounded-3xl bg-action p-5 md:min-h-[340px] md:rounded-[28px] md:p-11">
             <div className="relative z-10 flex max-w-[58%] flex-col gap-3 md:max-w-[460px] md:gap-4">
-              <span className="font-mono text-[10px] tracking-[0.2em] text-on-action md:text-xs">REPAIR LAB</span>
+              <span className="font-mono text-xs tracking-[0.2em] text-on-action md:text-xs">REPAIR LAB</span>
               <h1 className="font-display text-[22px] font-bold leading-[1.15] tracking-[-0.03em] text-on-action md:text-[46px] md:leading-[1.1]">
                 Fixed properly, usually the same day.
               </h1>
@@ -75,7 +105,7 @@ export default function RepairsPage() {
               </p>
               <div className="flex flex-col gap-1.5 md:hidden">
                 {["2–4 hours", "90-day warranty", "Pay after the fix"].map((c) => (
-                  <span key={c} className="w-fit rounded-full bg-on-action px-2 py-0.5 text-[11px] font-bold text-action">
+                  <span key={c} className="w-fit rounded-full bg-on-action px-2 py-0.5 text-xs font-bold text-action">
                     {c}
                   </span>
                 ))}
@@ -209,6 +239,18 @@ export default function RepairsPage() {
               </div>
               {day === 0 && <p className="text-[13px] font-medium text-muted">Crossed-out times are full or have passed. Walk-ins are still welcome if you can wait.</p>}
             </Step>
+
+            <Step n={5} title="Your details">
+              <div ref={formRef} className="flex flex-col gap-3.5">
+                <div className="grid gap-3.5 md:grid-cols-2">
+                  <RField label="Full name" name="name" value={contact.name} onChange={setField("name")} error={errors.name} autoComplete="name" placeholder="Adaeze Okafor" />
+                  <RField label="Phone number for updates" name="phone" type="tel" inputMode="tel" value={contact.phone} onChange={setField("phone")} error={errors.phone} autoComplete="tel" placeholder="0803 412 5590" />
+                </div>
+                {method === "pickup" && (
+                  <RField label="Pickup address" name="address" value={contact.address} onChange={setField("address")} error={errors.address} autoComplete="street-address" placeholder="14 Herbert Macaulay Way, Yaba" />
+                )}
+              </div>
+            </Step>
           </div>
 
           <aside className="card hidden w-[440px] shrink-0 flex-col gap-4 px-7 py-7 lg:sticky lg:top-[100px] lg:flex">
@@ -278,6 +320,23 @@ export default function RepairsPage() {
         </button>
       </MobileActionBar>
     </>
+  );
+}
+
+function RField({ label, error, ...props }: { label: string; error?: string } & React.InputHTMLAttributes<HTMLInputElement>) {
+  const id = `r-${props.name}`;
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={id} className="text-[13px] font-bold">
+        {label}
+      </label>
+      <input id={id} className="input" aria-invalid={!!error} aria-describedby={error ? `${id}-err` : undefined} {...props} />
+      {error && (
+        <p id={`${id}-err`} className="text-[13px] font-medium text-[#c2410c]">
+          {error}
+        </p>
+      )}
+    </div>
   );
 }
 

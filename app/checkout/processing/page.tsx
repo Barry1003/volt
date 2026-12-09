@@ -23,7 +23,7 @@ export default function ProcessingPage() {
     return () => clearTimeout(t);
   }, [ready, order, clear, router]);
 
-  const method = order?.method === "transfer" ? "Bank transfer" : order?.method === "cod" ? "Pay on delivery" : "Card ending 4417";
+  const method = order?.method === "transfer" ? "Bank transfer" : order?.method === "cod" ? "Pay on delivery" : "Card";
 
   return (
     <main className="flex min-h-screen flex-col items-center justify-center gap-4 px-8 text-center" aria-live="polite">

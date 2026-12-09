@@ -5,7 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useCart } from "@/lib/cart";
-import { getProduct, heroSlides, naira } from "@/lib/data";
+import { defaultGrade, getProduct, heroSlides, naira } from "@/lib/data";
+import { useReducedMotion } from "@/lib/persisted";
 import { Icon } from "./icons";
 
 const SLIDE_MS = 4500;
@@ -14,26 +15,37 @@ const deviceW: Record<string, number> = { "macbook-pro-14-m3": 560, "iphone-15-p
 const stagger = [0, 22, 0, 44];
 
 export function HeroCarousel() {
-  const [lit, setLit] = useState(false);
+  const [introDone, setIntroDone] = useState(false);
   const [i, setI] = useState(0);
   const [paused, setPaused] = useState(false);
+  // Autoplay stops for good once someone picks a slide, and never runs with reduced motion.
+  const [stopped, setStopped] = useState(false);
+  const reduced = useReducedMotion();
+  const lit = introDone || reduced;
   const touchX = useRef<number | null>(null);
   const router = useRouter();
   const { add } = useCart();
   const n = heroSlides.length;
 
   useEffect(() => {
-    const t = setTimeout(() => setLit(true), 900);
+    const t = setTimeout(() => setIntroDone(true), 900);
     return () => clearTimeout(t);
   }, []);
 
   useEffect(() => {
-    if (!lit || paused) return;
+    if (!lit || paused || stopped || reduced) return;
     const t = setTimeout(() => setI((v) => (v + 1) % n), SLIDE_MS);
     return () => clearTimeout(t);
-  }, [lit, paused, i, n]);
+  }, [lit, paused, stopped, reduced, i, n]);
 
-  const go = (d: number) => setI((v) => (v + d + n) % n);
+  const go = (d: number) => {
+    setStopped(true);
+    setI((v) => (v + d + n) % n);
+  };
+  const show = (idx: number) => {
+    setStopped(true);
+    setI(idx);
+  };
 
   const buyNow = (slug: string) => {
     const p = getProduct(slug);
@@ -45,7 +57,7 @@ export function HeroCarousel() {
         brand: p.brand,
         kind: p.kind,
         variant: `${p.colors[0].name} · ${p.storage}`,
-        grade: p.condition === "NEW" ? "Brand new" : "Excellent",
+        grade: defaultGrade(p.condition),
         price: p.price,
         image: p.image,
         care: false,
@@ -90,6 +102,7 @@ export function HeroCarousel() {
           <div
             key={s.slug}
             aria-hidden={!on}
+            inert={!on}
             className={`absolute inset-0 transition-opacity duration-700 ${on ? "opacity-100" : "pointer-events-none opacity-0"}`}
           >
             {/* glow */}
@@ -121,7 +134,7 @@ export function HeroCarousel() {
                     }}
                   >
                     <div className="shrink-0 rounded-[14px] border border-black/[0.08] bg-white/70 px-3.5 py-2.5 backdrop-blur">
-                      <p className="font-mono text-[10px] tracking-[0.14em] text-accent uppercase">{k}</p>
+                      <p className="font-mono text-xs tracking-[0.14em] text-accent uppercase">{k}</p>
                       <p className="text-[15px] font-semibold">{v}</p>
                     </div>
                     <span className="h-px flex-1 bg-gradient-to-r from-black/5 to-accent-line" />
@@ -134,7 +147,7 @@ export function HeroCarousel() {
                 className="absolute right-16 top-1/2 flex w-[340px] flex-col gap-[18px] transition-all duration-700 ease-[cubic-bezier(.2,.8,.2,1)]"
                 style={{ opacity: on ? 1 : 0, transform: `translateY(-56%) translateX(${on ? 0 : 24}px)`, transitionDelay: on ? "450ms" : "0ms" }}
               >
-                <span className="flex w-fit items-center gap-2 rounded-full border border-accent-line/50 bg-action/20 px-3 py-1.5 font-mono text-[11px] tracking-[0.08em] text-accent uppercase">
+                <span className="flex w-fit items-center gap-2 rounded-full border border-accent-line/50 bg-action/20 px-3 py-1.5 font-mono text-xs tracking-[0.08em] text-accent uppercase">
                   <span className="h-1.5 w-1.5 rounded-full bg-accent" />
                   {s.eyebrow}
                 </span>
@@ -161,7 +174,7 @@ export function HeroCarousel() {
 
             {/* ---------- Mobile layout ---------- */}
             <div className="flex h-full flex-col px-4 pb-10 pt-4 lg:hidden">
-              <span className="flex w-fit items-center gap-1.5 rounded-full border border-accent-line/50 bg-action/20 px-2.5 py-1 font-mono text-[10px] tracking-[0.08em] text-accent uppercase">
+              <span className="flex w-fit items-center gap-1.5 rounded-full border border-accent-line/50 bg-action/20 px-2.5 py-1 font-mono text-xs tracking-[0.08em] text-accent uppercase">
                 <span className="h-1.5 w-1.5 rounded-full bg-accent" />
                 {s.eyebrow.split(" · ")[0]}
               </span>
@@ -178,7 +191,7 @@ export function HeroCarousel() {
                     className="rounded-[14px] border border-black/[0.08] bg-white/70 px-3 py-2 transition-all duration-500"
                     style={{ opacity: on ? 1 : 0, transform: on ? "none" : "translateY(8px)", transitionDelay: on ? `${500 + si * 80}ms` : "0ms" }}
                   >
-                    <p className="flex items-center gap-1.5 font-mono text-[9px] tracking-[0.12em] text-accent uppercase">
+                    <p className="flex items-center gap-1.5 font-mono text-xs tracking-[0.12em] text-accent uppercase">
                       <span className="h-1.5 w-1.5 rounded-full bg-accent-line" />
                       {k}
                     </p>
@@ -201,19 +214,19 @@ export function HeroCarousel() {
       {/* Controls */}
       <div className={`absolute bottom-6 left-12 hidden items-center gap-5 transition-opacity duration-700 lg:flex ${lit ? "opacity-100" : "opacity-30"}`}>
         {heroSlides.map((s, idx) => (
-          <button key={s.slug} onClick={() => setI(idx)} className="flex w-[150px] flex-col gap-2 text-left" aria-label={`Show ${s.name}`}>
+          <button key={s.slug} onClick={() => show(idx)} className="flex w-[150px] flex-col gap-2 text-left" aria-label={`Show ${s.name}`}>
             <span className="relative h-0.5 w-full overflow-hidden rounded bg-black/10">
               {lit && idx < i && <span className="absolute inset-0 bg-accent-line" />}
               {lit && idx === i && (
                 <span
                   key={`${i}-${paused}`}
                   className="absolute inset-0 origin-left bg-accent-line"
-                  style={{ animation: `progress ${SLIDE_MS}ms linear forwards`, animationPlayState: paused ? "paused" : "running" }}
+                  style={stopped || reduced ? undefined : { animation: `progress ${SLIDE_MS}ms linear forwards`, animationPlayState: paused ? "paused" : "running" }}
                 />
               )}
             </span>
             <span className="flex gap-2 text-[13px] font-semibold">
-              <span className={`font-mono text-[11px] ${lit && idx === i ? "text-accent" : "text-faint"}`}>0{idx + 1}</span>
+              <span className={`font-mono text-xs ${lit && idx === i ? "text-accent" : "text-faint"}`}>0{idx + 1}</span>
               <span className={lit && idx === i ? "text-ink" : "text-faint"}>{s.name}</span>
             </span>
           </button>
@@ -231,7 +244,7 @@ export function HeroCarousel() {
         {heroSlides.map((s, idx) => (
           <button
             key={s.slug}
-            onClick={() => setI(idx)}
+            onClick={() => show(idx)}
             aria-label={`Show ${s.name}`}
             className={`h-1 rounded-full transition-all duration-300 ${lit && idx === i ? "w-9 bg-accent-line" : "w-3.5 bg-black/20"}`}
           />
@@ -243,7 +256,7 @@ export function HeroCarousel() {
         aria-hidden
         className={`pointer-events-none absolute inset-0 grid place-items-center bg-hero-dark transition-opacity duration-[1200ms] ease-[cubic-bezier(.2,.8,.2,1)] ${lit ? "opacity-0" : "opacity-100"}`}
       >
-        <span className="font-mono text-[11px] tracking-[0.4em] text-white/55 lg:text-[13px]">TRENDING THIS WEEK</span>
+        <span className="font-mono text-xs tracking-[0.4em] text-white/55 lg:text-[13px]">TRENDING THIS WEEK</span>
       </div>
     </section>
   );

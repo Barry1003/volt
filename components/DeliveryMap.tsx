@@ -68,19 +68,21 @@ export function DeliveryMap({
   // Camera target: follow the rider, or wherever the user panned to.
   const target = follow ? (showRider ? rider : HOME) : pan;
   const camRef = useRef(cam);
+  const tx = target.x;
+  const ty = target.y;
   useEffect(() => {
     let raf = 0;
     const tick = () => {
       const c = camRef.current;
-      const n = { x: c.x + (target.x - c.x) * 0.12, y: c.y + (target.y - c.y) * 0.12, z: c.z + (zoom - c.z) * 0.15 };
-      const settled = Math.abs(n.x - target.x) < 0.3 && Math.abs(n.y - target.y) < 0.3 && Math.abs(n.z - zoom) < 0.002;
-      camRef.current = settled ? { ...target, z: zoom } : n;
+      const n = { x: c.x + (tx - c.x) * 0.12, y: c.y + (ty - c.y) * 0.12, z: c.z + (zoom - c.z) * 0.15 };
+      const settled = Math.abs(n.x - tx) < 0.3 && Math.abs(n.y - ty) < 0.3 && Math.abs(n.z - zoom) < 0.002;
+      camRef.current = settled ? { x: tx, y: ty, z: zoom } : n;
       setCam(camRef.current);
       if (!settled) raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [target.x, target.y, zoom]);
+  }, [tx, ty, zoom]);
 
   // Fit the whole route at zoom 1 whatever the box shape, then zoom in from there.
   const aspect = size.w / size.h;

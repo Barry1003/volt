@@ -3,12 +3,13 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { conditionLabel, Condition, naira, nairaShort, Product, products } from "@/lib/data";
-import { Footer, MobileTabBar, SiteHeader } from "./chrome";
+import { useWishlist } from "@/lib/wishlist";
+import { Footer, MobileTabBar, SEARCH_EVENT, SiteHeader } from "./chrome";
 import { HeroCarousel } from "./HeroCarousel";
 import { Icon, IconName } from "./icons";
-import { ProductCard, ProductCardSkeleton } from "./ProductCard";
+import { ProductCard } from "./ProductCard";
 
 const categories: { id: string; label: string; icon?: IconName }[] = [
   { id: "all", label: "All" },
@@ -19,6 +20,9 @@ const categories: { id: string; label: string; icon?: IconName }[] = [
   { id: "deals", label: "Deals", icon: "tag" },
   { id: "repair", label: "Repair", icon: "wrench" },
 ];
+
+const titles: Record<string, string> = { phones: "Phones", laptops: "Laptops", audio: "Audio", wearables: "Wearables", deals: "Deals", saved: "Saved" };
+const PAGE = 6;
 
 const PRICE_MIN = 250_000;
 const PRICE_MAX = 2_500_000;
@@ -48,13 +52,23 @@ export function Explore() {
   const [f, setF] = useState<Filters>(emptyFilters);
   const [sort, setSort] = useState("popular");
   const [sheet, setSheet] = useState(false);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [shown, setShown] = useState(6);
-  const searchRef = useRef<HTMLInputElement>(null);
+  const [page, setPage] = useState({ key: "", n: PAGE });
+  const mobileSearch = useRef<HTMLInputElement>(null);
+  const deskSearch = useRef<HTMLInputElement>(null);
+  const { slugs: saved } = useWishlist();
 
+  // Two search boxes share one query; focus whichever is on screen.
+  const focusSearch = useCallback(() => {
+    const el = [mobileSearch.current, deskSearch.current].find((x) => x && x.offsetParent !== null);
+    el?.focus();
+  }, []);
   useEffect(() => {
-    if (params.get("focus") === "search") searchRef.current?.focus();
-  }, [params]);
+    if (params.get("focus") === "search") focusSearch();
+  }, [params, focusSearch]);
+  useEffect(() => {
+    window.addEventListener(SEARCH_EVENT, focusSearch);
+    return () => window.removeEventListener(SEARCH_EVENT, focusSearch);
+  }, [focusSearch]);
 
   const setCat = (id: string) => {
     if (id === "repair") return router.push("/repairs");
@@ -67,6 +81,7 @@ export function Explore() {
       if (cat === "laptops" && p.kind !== "laptop") return false;
       if (cat === "audio" || cat === "wearables") return false;
       if (cat === "deals" && (p.old - p.price) / p.old < 0.12) return false;
+      if (cat === "saved" && !saved.includes(p.slug)) return false;
       if (q && !`${p.brand} ${p.name} ${p.specs}`.toLowerCase().includes(q.toLowerCase())) return false;
       if (f.brands.length && !f.brands.includes(p.brand)) return false;
       if (p.price < f.min || p.price > f.max) return false;
@@ -78,7 +93,7 @@ export function Explore() {
     if (sort === "high") l = [...l].sort((a, b) => b.price - a.price);
     if (sort === "saving") l = [...l].sort((a, b) => b.old - b.price - (a.old - a.price));
     return l;
-  }, [cat, q, f, sort]);
+  }, [cat, q, f, sort, saved]);
 
   const activeChips: { label: string; clear: () => void }[] = [
     ...f.brands.map((b) => ({ label: b, clear: () => setF((x) => ({ ...x, brands: x.brands.filter((y) => y !== b) })) })),
@@ -89,14 +104,11 @@ export function Explore() {
       : []),
   ];
 
+  // "Load more" starts over whenever the list itself changes.
+  const listKey = JSON.stringify([cat, q, f, sort]);
+  const shown = page.key === listKey ? page.n : PAGE;
   const visible = list.slice(0, shown);
-  const loadMore = () => {
-    setLoadingMore(true);
-    setTimeout(() => {
-      setShown((s) => s + 6);
-      setLoadingMore(false);
-    }, 700);
-  };
+  const loadMore = () => setPage({ key: listKey, n: shown + PAGE });
 
   return (
     <>
@@ -106,7 +118,8 @@ export function Explore() {
         <label className="flex items-center gap-2.5 rounded-full border border-black/[0.08] bg-white/70 py-2 pl-4 pr-2 md:hidden">
           <Icon name="search" size={18} className="text-muted-2" />
           <input
-            ref={searchRef}
+            ref={mobileSearch}
+            aria-label="Search phones and laptops"
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="Search phones, laptops…"
@@ -125,17 +138,18 @@ export function Explore() {
             <div className="flex flex-col gap-1.5">
               <p className="label !text-accent hidden md:block">Explore</p>
               <h1 className="flex items-baseline gap-3 font-display text-[26px] font-bold tracking-[-0.03em] md:text-[40px]">
-                {cat === "phones" ? "Phones" : cat === "laptops" ? "Laptops" : cat === "deals" ? "Deals" : "All gadgets"}
+                {titles[cat] ?? "All gadgets"}
                 <span className="num font-sans text-[13px] font-medium tracking-normal text-muted-2 md:text-[15px]">
-                  {list.length} products
+                  {list.length} {list.length === 1 ? "product" : "products"}
                 </span>
               </h1>
             </div>
             <div className="hidden items-center gap-3 md:flex">
-              <label className="hidden items-center gap-2 rounded-full border border-black/[0.08] bg-white/70 px-4 py-2.5 lg:flex">
+              <label className="hidden items-center gap-2 rounded-full border border-black/[0.08] bg-white/70 px-4 py-2.5 md:flex">
                 <Icon name="search" size={16} className="text-muted-2" />
                 <input
-                  ref={searchRef}
+                  ref={deskSearch}
+                  aria-label="Search this list"
                   value={q}
                   onChange={(e) => setQ(e.target.value)}
                   placeholder="Search this list"
@@ -159,7 +173,7 @@ export function Explore() {
               <Icon name="sliders" size={16} />
               Filters
               {activeChips.length > 0 && (
-                <span className="grid h-5 min-w-5 place-items-center rounded-full bg-action px-1 text-[11px] text-on-action">{activeChips.length}</span>
+                <span className="grid h-5 min-w-5 place-items-center rounded-full bg-action px-1 text-xs text-on-action">{activeChips.length}</span>
               )}
             </button>
             <SortSelect sort={sort} setSort={setSort} grow />
@@ -205,7 +219,6 @@ export function Explore() {
                 {visible.map((p, idx) => (
                   <Fragmented key={p.slug} p={p} idx={idx} />
                 ))}
-                {loadingMore && Array.from({ length: 3 }).map((_, k) => <ProductCardSkeleton key={k} />)}
               </div>
             )}
 
@@ -260,7 +273,7 @@ function RepairPromo({ className }: { className: string }) {
         className="group relative flex h-[150px] flex-1 overflow-hidden rounded-[22px] bg-action p-5 md:h-[240px] md:rounded-3xl md:p-9"
       >
         <div className="relative z-10 flex flex-col gap-2.5 md:gap-3.5">
-          <span className="font-mono text-[10px] tracking-[0.2em] text-on-action/70 md:text-xs">REPAIR LAB</span>
+          <span className="font-mono text-xs tracking-[0.2em] text-on-action/70 md:text-xs">REPAIR LAB</span>
           <span className="font-display text-xl font-bold leading-[1.15] tracking-[-0.03em] text-on-action md:text-[34px]">
             Cracked screen?
             <br />
@@ -298,17 +311,21 @@ function RepairPromo({ className }: { className: string }) {
 
 function EmptyResults({ cat, reset }: { cat: string; reset: () => void }) {
   const soon = cat === "audio" || cat === "wearables";
+  const savedView = cat === "saved";
+  const icon: IconName = soon ? (cat === "audio" ? "audio" : "watch") : savedView ? "heart" : "search";
+  const title = soon ? `${titles[cat]} are coming soon` : savedView ? "Nothing saved yet" : "Nothing matches those filters";
+  const body = soon
+    ? "We’re stocking headphones and watches next. Phones and laptops are in stock now."
+    : savedView
+      ? "Tap the heart on any phone or laptop to keep it here."
+      : "Try removing a filter or widening the price range.";
   return (
     <div className="card flex flex-col items-center gap-3 px-6 py-16 text-center">
       <span className="grid h-14 w-14 place-items-center rounded-full bg-ground">
-        <Icon name={soon ? (cat === "audio" ? "audio" : "watch") : "search"} size={24} />
+        <Icon name={icon} size={24} />
       </span>
-      <h2 className="font-display text-xl font-semibold">
-        {soon ? `${cat === "audio" ? "Audio" : "Wearables"} are coming soon` : "Nothing matches those filters"}
-      </h2>
-      <p className="max-w-sm text-[15px] font-medium text-muted">
-        {soon ? "We’re stocking headphones and watches next. Phones and laptops are in stock now." : "Try removing a filter or widening the price range."}
-      </p>
+      <h2 className="font-display text-xl font-semibold">{title}</h2>
+      <p className="max-w-sm text-[15px] font-medium text-muted">{body}</p>
       <button onClick={reset} className="btn btn-primary mt-2 px-6 py-3.5 text-sm">
         Show all gadgets
       </button>
@@ -360,7 +377,7 @@ function FilterControls({ f, setF, chips = false }: { f: Filters; setF: React.Di
                   {on && <Icon name="check" size={12} strokeWidth={2.6} />}
                 </span>
                 <span className={`flex-1 text-sm ${on ? "font-bold" : "font-medium text-ink-2"}`}>{b}</span>
-                <span className="num font-mono text-[11px] text-muted-2">{products.filter((p) => p.brand === b).length}</span>
+                <span className="num font-mono text-xs text-muted-2">{products.filter((p) => p.brand === b).length}</span>
               </label>
             );
           })
@@ -401,7 +418,7 @@ function FilterControls({ f, setF, chips = false }: { f: Filters; setF: React.Di
             ] as const
           ).map(([l, v]) => (
             <div key={l} className="flex flex-1 flex-col gap-0.5 rounded-xl border border-black/[0.08] bg-black/[0.02] px-3 py-2">
-              <span className="text-[11px] font-medium text-muted-2">{l}</span>
+              <span className="text-xs font-medium text-muted-2">{l}</span>
               <span className="num text-sm font-bold">{chips ? naira(v) : nairaShort(v)}</span>
             </div>
           ))}

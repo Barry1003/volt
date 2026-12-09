@@ -2,28 +2,32 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useState } from "react";
 import { Footer, MobileActionBar, MobileBar, SiteHeader } from "@/components/chrome";
 import { Icon } from "@/components/icons";
 import { CartItem, useCart } from "@/lib/cart";
-import { careFor, DELIVERY_FEE, FREE_DELIVERY_FROM, naira } from "@/lib/data";
+import { deliveryFee, plural } from "@/lib/cart-math";
+import { careFor, FREE_DELIVERY_FROM, naira, warrantyFor } from "@/lib/data";
+import { useWishlist } from "@/lib/wishlist";
 
 export default function CartPage() {
   const { items, count, itemsTotal, careTotal, subtotal, ready, setQty, remove, toggleCare } = useCart();
-  const [code, setCode] = useState("");
-  const [codeMsg, setCodeMsg] = useState<string | null>(null);
-  const delivery = subtotal >= FREE_DELIVERY_FROM ? 0 : DELIVERY_FEE;
+  const { toggle: save } = useWishlist();
+  const saveForLater = (id: string, slug: string) => {
+    save(slug, true);
+    remove(id);
+  };
+  const delivery = deliveryFee(subtotal);
   const total = subtotal + delivery;
   const laptopWithoutCare = items.find((i) => i.kind === "laptop" && !i.care);
 
   return (
     <>
       <SiteHeader />
-      <MobileBar title="Your cart" right={<span className="num text-sm font-medium text-muted-2">{count} items</span>} />
+      <MobileBar title="Your cart" right={<span className="num text-sm font-medium text-muted-2">{plural(count, "item")}</span>} />
       <main className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col gap-5 px-4 pb-40 pt-2 md:gap-7 md:px-8 md:pb-24 md:pt-8">
         <div className="hidden items-end justify-between md:flex">
           <h1 className="flex items-baseline gap-3.5 font-display text-[40px] font-bold tracking-[-0.03em]">
-            Your cart <span className="num font-sans text-base font-medium tracking-normal text-muted-2">{count} items</span>
+            Your cart <span className="num font-sans text-base font-medium tracking-normal text-muted-2">{plural(count, "item")}</span>
           </h1>
           <Link href="/" className="flex items-center gap-1.5 text-sm font-bold text-accent">
             <Icon name="left" size={16} strokeWidth={2} /> Continue shopping
@@ -48,7 +52,7 @@ export default function CartPage() {
             <div className="flex min-w-0 flex-1 flex-col gap-3.5 md:gap-4">
               <DeliveryProgress subtotal={subtotal} />
               {items.map((i) => (
-                <Line key={i.id} item={i} setQty={setQty} remove={remove} toggleCare={toggleCare} />
+                <Line key={i.id} item={i} setQty={setQty} remove={remove} toggleCare={toggleCare} saveForLater={saveForLater} />
               ))}
               {laptopWithoutCare && (
                 <div className="card flex items-center gap-4 px-4 py-4 md:px-5">
@@ -73,22 +77,6 @@ export default function CartPage() {
                 {careTotal > 0 && <SumRow k="Volt Care" v={naira(careTotal)} />}
                 <SumRow k="Delivery" v={delivery ? naira(delivery) : "Free"} accent={!delivery} />
               </dl>
-              <form
-                className="flex flex-col gap-2"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  setCodeMsg(code.trim() ? `“${code.trim()}” isn’t a valid code. Check the spelling and try again.` : "Enter a code first.");
-                }}
-              >
-                <label htmlFor="promo" className="text-[13px] font-bold">
-                  Promo code
-                </label>
-                <div className="flex gap-2">
-                  <input id="promo" value={code} onChange={(e) => setCode(e.target.value)} placeholder="Enter code" className="input" aria-invalid={!!codeMsg} />
-                  <button className="btn btn-outline rounded-[14px] px-5 text-[15px]">Apply</button>
-                </div>
-                {codeMsg && <p className="text-[13px] font-medium text-[#c2410c]">{codeMsg}</p>}
-              </form>
               <div className="flex items-center justify-between border-t border-black/[0.08] pt-4">
                 <span className="text-[17px] font-bold">Total</span>
                 <span className="num font-display text-[22px] font-bold md:text-[28px]">{naira(total)}</span>
@@ -160,11 +148,13 @@ function Line({
   setQty,
   remove,
   toggleCare,
+  saveForLater,
 }: {
   item: CartItem;
   setQty: (id: string, n: number) => void;
   remove: (id: string) => void;
   toggleCare: (id: string, on: boolean) => void;
+  saveForLater: (id: string, slug: string) => void;
 }) {
   return (
     <div className="animate-fade-up overflow-hidden rounded-[20px] border border-black/[0.06] bg-white md:rounded-3xl">
@@ -183,14 +173,16 @@ function Line({
           </span>
           <div className="hidden gap-2 md:flex">
             <span className="rounded-full bg-ground px-2.5 py-1 text-xs font-bold">{i.grade}</span>
-            <span className="rounded-full bg-ground px-2.5 py-1 text-xs font-bold">{i.grade === "Brand new" ? "1-year" : "6-month"} warranty</span>
+            <span className="rounded-full bg-ground px-2.5 py-1 text-xs font-bold">{warrantyFor(i.grade)}</span>
           </div>
           <span className="num font-display text-base font-bold md:hidden">{naira(i.price)}</span>
           <div className="mt-auto flex items-center justify-between gap-3 pt-1 md:justify-start md:gap-5">
             <div className="md:hidden">
               <Stepper item={i} setQty={setQty} />
             </div>
-            <button className="hidden text-[13px] font-bold md:block">Save for later</button>
+            <button onClick={() => saveForLater(i.id, i.slug)} className="hidden text-[13px] font-bold md:block">
+              Move to saved
+            </button>
             <button onClick={() => remove(i.id)} className="text-[13px] font-bold text-muted" aria-label={`Remove ${i.name}`}>
               <span className="hidden md:inline">Remove</span>
               <Icon name="trash" size={18} className="md:hidden" />

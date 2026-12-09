@@ -82,7 +82,7 @@ body {
 @layer components {
 .label {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--color-muted-2);

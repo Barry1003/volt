@@ -3,12 +3,17 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Logo, MobileActionBar, MobileBar } from "@/components/chrome";
 import { Icon, IconName } from "@/components/icons";
 import { Order, useCart } from "@/lib/cart";
-import { careFor, DELIVERY_FEE, EXPRESS_FEE, FREE_DELIVERY_FROM, naira, STORE_ADDRESS } from "@/lib/data";
-import { addDays, shortDate } from "@/lib/dates";
+import { deliveryFee, plural } from "@/lib/cart-math";
+import { careFor, EXPRESS_FEE, naira, STORE_ADDRESS } from "@/lib/data";
+import { shortDate } from "@/lib/dates";
+import { EXPRESS_CUTOFF_HOUR, expressOpen, LAGOS, relDay, standardDeliveryDay } from "@/lib/delivery";
+import { makeId } from "@/lib/ids";
+import { useNow } from "@/lib/persisted";
+import { isEmail, isNigerianPhone } from "@/lib/validate";
 
 type Form = { name: string; phone: string; email: string; street: string; area: string; city: string; state: string; note: string };
 const STATES = ["Lagos", "Ogun", "Oyo", "FCT Abuja", "Rivers", "Kano", "Enugu", "Delta"];
@@ -18,16 +23,21 @@ export default function CheckoutPage() {
   const router = useRouter();
   const [form, setForm] = useState<Form>({ name: "", phone: "", email: "", street: "", area: "", city: "Lagos", state: "Lagos", note: "" });
   const [errors, setErrors] = useState<Partial<Record<keyof Form, string>>>({});
-  const [speed, setSpeed] = useState<Order["speed"]>("standard");
+  const [speedChoice, setSpeed] = useState<Order["speed"]>("standard");
   const [method, setMethod] = useState<Order["method"]>("card");
   const [summaryOpen, setSummaryOpen] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
-  const [tomorrow, setTomorrow] = useState("");
+  const now = useNow();
 
-  useEffect(() => setTomorrow(shortDate(addDays(new Date(), 1))), []);
-
-  const baseDelivery = subtotal >= FREE_DELIVERY_FROM ? 0 : DELIVERY_FEE;
-  const delivery = speed === "express" ? EXPRESS_FEE : speed === "pickup" ? 0 : baseDelivery;
+  const inLagos = form.state === LAGOS;
+  const expressOk = now ? expressOpen(now, form.state) : inLagos;
+  // Express falls back to standard when it is past noon or the address is outside Lagos.
+  const speed: Order["speed"] = speedChoice === "express" && !expressOk ? "standard" : speedChoice;
+  const baseDelivery = deliveryFee(subtotal, "standard");
+  const delivery = deliveryFee(subtotal, speed);
+  const standardDay = now ? standardDeliveryDay(now) : null;
+  const standardTitle = !inLagos ? "Standard · 2 to 4 days" : standardDay && now ? `Standard · ${relDay(standardDay, now)}` : "Standard";
+  const standardSub = !inLagos ? `Delivery to ${form.state} by courier` : standardDay ? `Arrives by 6pm, ${shortDate(standardDay)}` : "Arrives by 6pm";
   const total = subtotal + delivery;
   const set = (k: keyof Form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     setForm((f) => ({ ...f, [k]: e.target.value }));
@@ -37,8 +47,8 @@ export default function CheckoutPage() {
   const validate = () => {
     const e: Partial<Record<keyof Form, string>> = {};
     if (form.name.trim().length < 2) e.name = "Enter your full name.";
-    if (form.phone.replace(/\D/g, "").length < 10) e.phone = "Enter an 11-digit phone number, like 0803 412 5590.";
-    if (!/^\S+@\S+\.\S+$/.test(form.email)) e.email = "Enter an email address, like name@gmail.com.";
+    if (!isNigerianPhone(form.phone)) e.phone = "Enter an 11-digit phone number, like 0803 412 5590.";
+    if (!isEmail(form.email)) e.email = "Enter an email address, like name@gmail.com.";
     if (speed !== "pickup") {
       if (!form.street.trim()) e.street = "Enter your street address.";
       if (!form.area.trim()) e.area = "Enter your area, like Yaba.";
@@ -56,12 +66,13 @@ export default function CheckoutPage() {
       return;
     }
     const order: Order = {
-      id: `VLT-${Math.floor(10000 + Math.random() * 89999)}`,
+      id: makeId("VLT"),
       name: form.name.trim(),
       email: form.email.trim(),
       phone: form.phone.trim(),
       area: speed === "pickup" ? STORE_ADDRESS : form.area.trim(),
       street: speed === "pickup" ? STORE_ADDRESS : form.street.trim(),
+      state: speed === "pickup" ? LAGOS : form.state,
       placedAt: new Date().toISOString(),
       speed,
       method,
@@ -143,21 +154,24 @@ export default function CheckoutPage() {
 
       <form ref={formRef} onSubmit={placeOrder} noValidate className="mx-auto flex w-full max-w-[1200px] flex-1 flex-col gap-4 px-4 pb-40 pt-2 lg:flex-row lg:items-start lg:gap-10 lg:px-8 lg:pb-24 lg:pt-10">
         {/* mobile summary toggle */}
-        <button
-          type="button"
-          onClick={() => setSummaryOpen((v) => !v)}
-          aria-expanded={summaryOpen}
-          className="card flex flex-col gap-4 px-4 py-3.5 text-left lg:hidden"
-        >
-          <span className="flex w-full items-center gap-2.5">
-            <span className="flex-1 text-[15px] font-bold">
-              Your order · {items.length} {items.length === 1 ? "item" : "items"}
-            </span>
+        <div className="card flex flex-col gap-4 px-4 py-3.5 lg:hidden">
+          <button
+            type="button"
+            onClick={() => setSummaryOpen((v) => !v)}
+            aria-expanded={summaryOpen}
+            aria-controls="order-summary"
+            className="flex min-h-11 w-full items-center gap-2.5 text-left"
+          >
+            <span className="flex-1 text-[15px] font-bold">Your order · {plural(items.length, "item")}</span>
             <span className="num text-[15px] font-bold">{naira(total)}</span>
             <Icon name="down" size={18} className={`text-muted transition-transform ${summaryOpen ? "rotate-180" : ""}`} />
-          </span>
-          {summaryOpen && <span className="block w-full animate-fade-up">{summary}</span>}
-        </button>
+          </button>
+          {summaryOpen && (
+            <div id="order-summary" className="animate-fade-up">
+              {summary}
+            </div>
+          )}
+        </div>
 
         <div className="flex min-w-0 flex-1 flex-col gap-4 md:gap-5">
           <h1 className="hidden font-display text-[40px] font-bold tracking-[-0.03em] lg:block">Checkout</h1>
@@ -172,8 +186,16 @@ export default function CheckoutPage() {
 
           <Section n={2} title="Delivery speed">
             <div className="flex flex-col gap-2.5" role="radiogroup" aria-label="Delivery speed">
-              <Choice icon="truck" on={speed === "standard"} onClick={() => setSpeed("standard")} title="Standard · tomorrow" sub={`Arrives by 6pm${tomorrow ? `, ${tomorrow}` : ""}`} price={baseDelivery ? naira(baseDelivery) : "Free"} />
-              <Choice icon="bolt" on={speed === "express"} onClick={() => setSpeed("express")} title="Express · today" sub="Order by 12pm, arrives within 4 hours" price={naira(EXPRESS_FEE)} />
+              <Choice icon="truck" on={speed === "standard"} onClick={() => setSpeed("standard")} title={standardTitle} sub={standardSub} price={baseDelivery ? naira(baseDelivery) : "Free"} />
+              <Choice
+                icon="bolt"
+                on={speed === "express"}
+                disabled={!expressOk}
+                onClick={() => setSpeed("express")}
+                title="Express · today"
+                sub={!inLagos ? "Lagos addresses only" : expressOk ? "Arrives within 4 hours" : `Order before ${EXPRESS_CUTOFF_HOUR}pm for same-day delivery`}
+                price={naira(EXPRESS_FEE)}
+              />
               <Choice icon="store" on={speed === "pickup"} onClick={() => setSpeed("pickup")} title="Pick up from our store" sub={`Ready in 2 hours, ${STORE_ADDRESS}`} price="Free" />
             </div>
           </Section>
@@ -234,7 +256,7 @@ export default function CheckoutPage() {
           <button type="submit" className="btn btn-primary w-full py-4 text-base">
             <span className="num">Place order · {naira(total)}</span>
           </button>
-          <p className="mt-2 text-center text-xs font-medium text-muted">7-day returns · 6-month warranty</p>
+          <p className="mt-2 text-center text-xs font-medium text-muted">7-day returns · warranty on every device</p>
         </MobileActionBar>
       </form>
     </>
@@ -283,9 +305,11 @@ function Choice({
   sub,
   price,
   tile,
+  disabled,
 }: {
   icon: IconName;
   on: boolean;
+  disabled?: boolean;
   onClick: () => void;
   title: string;
   sub: string;
@@ -298,7 +322,7 @@ function Choice({
     </span>
   );
   return (
-    <button type="button" role="radio" aria-checked={on} onClick={onClick} className={`option flex gap-3.5 px-4 py-4 ${tile ? "md:flex-col md:gap-2" : "items-center"}`}>
+    <button type="button" role="radio" aria-checked={on} disabled={disabled} onClick={onClick} className={`option flex gap-3.5 px-4 py-4 disabled:cursor-not-allowed disabled:opacity-50 ${tile ? "md:flex-col md:gap-2" : "items-center"}`}>
       {tile ? (
         <>
           <span className="flex items-center gap-3.5 md:w-full md:justify-between">
