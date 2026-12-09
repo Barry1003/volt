@@ -4,14 +4,19 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { Logo, MobileBar } from "@/components/chrome";
-import { Icon } from "@/components/icons";
-import { CODE_LENGTH, RESEND_AFTER_S, safeNext, sendCode, updateName, verifyCode } from "@/lib/auth";
+import { Icon, type IconName } from "@/components/icons";
+import { CODE_LENGTH, RESEND_AFTER_S, safeNext, sendCode, signInWithGoogle, updateName, verifyCode } from "@/lib/auth";
 import { isNigerianPhone, localPhone, toE164 } from "@/lib/validate";
 
 type Step = "phone" | "code" | "name";
 
-/** demoCode: shown as a hint while texts aren't switched on. enabled: false when the site has no database yet. */
-export function SignInForm(props: { demoCode?: string; enabled: boolean }) {
+type Props = { demoCode?: string; enabled: boolean; google: boolean };
+
+/**
+ * demoCode: shown as a hint while texts aren't switched on. enabled: false when the site has no database yet.
+ * google: whether "Continue with Google" is offered (both Google keys set).
+ */
+export function SignInForm(props: Props) {
   return (
     <Suspense fallback={<main className="min-h-screen" />}>
       <SignIn {...props} />
@@ -19,9 +24,12 @@ export function SignInForm(props: { demoCode?: string; enabled: boolean }) {
   );
 }
 
-function SignIn({ demoCode, enabled }: { demoCode?: string; enabled: boolean }) {
+function SignIn({ demoCode, enabled, google }: Props) {
   const router = useRouter();
-  const next = safeNext(useSearchParams().get("next"));
+  const params = useSearchParams();
+  const next = safeNext(params.get("next"));
+  const [googleBusy, setGoogleBusy] = useState(false);
+  const [googleError, setGoogleError] = useState(params.get("error") === "google" ? "Google sign-in didn’t finish. Try again, or use your phone number." : "");
   const [step, setStep] = useState<Step>("phone");
   const [phone, setPhone] = useState("");
   const [code, setCode] = useState("");
@@ -89,10 +97,23 @@ function SignIn({ demoCode, enabled }: { demoCode?: string; enabled: boolean }) 
     else saveName();
   };
 
-  const heading = step === "phone" ? "Sign in or create an account" : step === "code" ? "Enter the code we texted you" : "What should we call you?";
+  const withGoogle = async () => {
+    setGoogleError("");
+    setGoogleBusy(true);
+    const r = await signInWithGoogle(next);
+    // On success the browser is already on its way to Google.
+    if (!r.ok) {
+      setGoogleBusy(false);
+      setGoogleError(r.error);
+    }
+  };
+
+  const heading = step === "phone" ? "Sign in to volt." : step === "code" ? "Enter the code we texted you" : "What should we call you?";
   const sub =
     step === "phone"
-      ? "We’ll text you a 6-digit code. No password to remember."
+      ? google
+        ? "New here? The same steps make your account. No password to remember."
+        : "We’ll text you a 6-digit code. No password to remember."
       : step === "code"
         ? `Sent to ${localPhone(toE164(phone))}.`
         : "This goes on your orders and repair tickets.";
@@ -100,120 +121,186 @@ function SignIn({ demoCode, enabled }: { demoCode?: string; enabled: boolean }) 
   return (
     <>
       <MobileBar />
-      <main className="flex min-h-[calc(100vh-68px)] flex-col items-center px-4 pb-16 pt-6 md:min-h-screen md:justify-center md:pt-0">
-        <div className="mb-10 hidden md:block">
-          <Logo />
-        </div>
-        <form onSubmit={submit} noValidate className="card flex w-full max-w-[420px] flex-col gap-5 px-5 py-6 md:px-8 md:py-8">
-          {/* keyed by step so each step arrives with the same short rise */}
-          <div key={step} className="animate-fade-up flex flex-col gap-1.5">
-            <h1 className="font-display text-[26px] font-bold leading-tight tracking-[-0.02em]">{heading}</h1>
-            <p className="text-[15px] font-medium text-ink-2">{sub}</p>
+      <div className="flex min-h-[calc(100vh-68px)] flex-1 md:min-h-screen">
+        {/* the form: a plain column on the paper, one primary action per step */}
+        <main className="flex flex-1 flex-col bg-surface px-4 pb-10 pt-6 md:px-12 md:py-8 lg:px-16">
+          <div className="hidden items-center justify-between md:flex">
+            <Logo />
+            <Link href="/" className="flex min-h-11 items-center gap-1.5 text-sm font-semibold text-ink-2 hover:text-ink">
+              Keep shopping <Icon name="right" size={14} strokeWidth={2} />
+            </Link>
           </div>
 
-          {!enabled && (
-            <p className="rounded-[10px] border border-line px-3.5 py-3 text-[13px] font-medium text-ink-2">
-              Accounts aren’t switched on yet. You can still shop, check out and book repairs without one.
-            </p>
-          )}
-
-          {step === "phone" && (
-            <Field label="Phone number" error={error}>
-              <input
-                id="f-phone"
-                name="phone"
-                type="tel"
-                inputMode="tel"
-                autoComplete="tel-national"
-                placeholder="0803 412 5590"
-                className="input"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                aria-invalid={!!error}
-                aria-describedby={error ? "f-err" : undefined}
-                autoFocus
-              />
-            </Field>
-          )}
-
-          {step === "code" && (
-            <Field label="6-digit code" error={error} htmlFor="f-code">
-              <input
-                ref={codeRef}
-                id="f-code"
-                name="code"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                pattern="\d*"
-                maxLength={CODE_LENGTH}
-                placeholder="••••••"
-                className="input text-center font-mono text-[22px] tracking-[0.5em]"
-                value={code}
-                onChange={(e) => {
-                  const v = e.target.value.replace(/\D/g, "").slice(0, CODE_LENGTH);
-                  setCode(v);
-                  if (v.length === CODE_LENGTH) confirm(v);
-                }}
-                aria-invalid={!!error}
-                aria-describedby={error ? "f-err" : demoCode ? "f-demo" : undefined}
-              />
-              {demoCode && (
-                <p id="f-demo" className="text-[13px] font-medium text-muted">
-                  Texts aren’t switched on yet. Use {demoCode} for now.
-                </p>
-              )}
-            </Field>
-          )}
-
-          {step === "name" && (
-            <Field label="Full name" error={error} htmlFor="f-name">
-              <input
-                id="f-name"
-                name="name"
-                autoComplete="name"
-                placeholder="Adaeze Okafor"
-                className="input"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                aria-invalid={!!error}
-                aria-describedby={error ? "f-err" : undefined}
-                autoFocus
-              />
-            </Field>
-          )}
-
-          <button type="submit" disabled={busy || !enabled} className="btn btn-primary w-full py-4 text-base disabled:opacity-70">
-            {busy ? "One moment…" : step === "phone" ? "Text me a code" : step === "code" ? "Sign in" : "Save and continue"}
-          </button>
-
-          {step === "code" && (
-            <div className="flex items-center justify-between text-[13px] font-semibold">
-              <button
-                type="button"
-                className="min-h-11 text-ink-2"
-                onClick={() => {
-                  setStep("phone");
-                  setError("");
-                }}
-              >
-                Change number
-              </button>
-              <button type="button" className="num min-h-11 disabled:text-muted-2" disabled={resendIn > 0 || busy} onClick={requestCode}>
-                {resendIn > 0 ? `New code in ${resendIn}s` : "Send a new code"}
-              </button>
+          <form onSubmit={submit} noValidate className="mx-auto flex w-full max-w-[400px] flex-1 flex-col gap-6 pt-6 md:justify-center md:py-10 md:pt-10">
+            {/* keyed by step so each step arrives with the same short rise */}
+            <div key={step} className="animate-fade-up flex flex-col gap-2">
+              <h1 className="font-display text-[30px] font-bold leading-[1.1] tracking-[-0.03em] md:text-[36px]">{heading}</h1>
+              <p className="text-[15px] text-ink-2">{sub}</p>
             </div>
-          )}
-        </form>
 
-        <p className="mt-6 flex max-w-[420px] items-start gap-2 text-center text-[13px] font-medium text-muted">
-          <Icon name="lock" size={14} className="mt-0.5 shrink-0" />
-          Signing in keeps your orders, saved items and repair tickets on every device.
-        </p>
-        <Link href="/" className="mt-3 min-h-11 text-[13px] font-semibold text-ink-2">
-          Keep shopping without an account
-        </Link>
-      </main>
+            {!enabled && (
+              <p className="rounded-[10px] border border-line px-3.5 py-3 text-[13px] font-medium text-ink-2">
+                Accounts aren’t switched on yet. You can still shop, check out and book repairs without one.
+              </p>
+            )}
+
+            {step === "phone" && google && (
+              <div className="flex flex-col gap-4">
+                <button
+                  type="button"
+                  onClick={withGoogle}
+                  disabled={googleBusy || busy}
+                  className="btn btn-outline w-full gap-3 py-3.5 text-[15px] disabled:opacity-60"
+                >
+                  <GoogleMark />
+                  {googleBusy ? "Opening Google…" : "Continue with Google"}
+                </button>
+                {googleError && (
+                  <p role="alert" className="text-[13px] font-medium text-danger">
+                    {googleError}
+                  </p>
+                )}
+                <p className="flex items-center gap-3 text-[13px] font-semibold text-muted" aria-hidden>
+                  <span className="h-px flex-1 bg-line" />
+                  or use your phone number
+                  <span className="h-px flex-1 bg-line" />
+                </p>
+              </div>
+            )}
+
+            {step === "phone" && (
+              <Field label="Phone number" error={error}>
+                <input
+                  id="f-phone"
+                  name="phone"
+                  type="tel"
+                  inputMode="tel"
+                  autoComplete="tel-national"
+                  placeholder="0803 412 5590"
+                  className="input"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  aria-invalid={!!error}
+                  aria-describedby={error ? "f-err" : undefined}
+                  autoFocus={!google}
+                />
+              </Field>
+            )}
+
+            {step === "code" && (
+              <Field label="6-digit code" error={error} htmlFor="f-code">
+                <input
+                  ref={codeRef}
+                  id="f-code"
+                  name="code"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  pattern="\d*"
+                  maxLength={CODE_LENGTH}
+                  placeholder="••••••"
+                  className="input text-center font-mono text-[22px] tracking-[0.5em]"
+                  value={code}
+                  onChange={(e) => {
+                    const v = e.target.value.replace(/\D/g, "").slice(0, CODE_LENGTH);
+                    setCode(v);
+                    if (v.length === CODE_LENGTH) confirm(v);
+                  }}
+                  aria-invalid={!!error}
+                  aria-describedby={error ? "f-err" : demoCode ? "f-demo" : undefined}
+                />
+                {demoCode && (
+                  <p id="f-demo" className="text-[13px] font-medium text-muted">
+                    Texts aren’t switched on yet. Use {demoCode} for now.
+                  </p>
+                )}
+              </Field>
+            )}
+
+            {step === "name" && (
+              <Field label="Full name" error={error} htmlFor="f-name">
+                <input
+                  id="f-name"
+                  name="name"
+                  autoComplete="name"
+                  placeholder="Adaeze Okafor"
+                  className="input"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  aria-invalid={!!error}
+                  aria-describedby={error ? "f-err" : undefined}
+                  autoFocus
+                />
+              </Field>
+            )}
+
+            <div className="flex flex-col gap-2">
+              <button type="submit" disabled={busy || !enabled} className="btn btn-primary w-full py-4 text-base disabled:opacity-70">
+                {busy ? "One moment…" : step === "phone" ? "Text me a code" : step === "code" ? "Sign in" : "Save and continue"}
+              </button>
+
+              {step === "code" && (
+                <div className="flex items-center justify-between text-[13px] font-semibold">
+                  <button
+                    type="button"
+                    className="min-h-11 text-ink-2"
+                    onClick={() => {
+                      setStep("phone");
+                      setError("");
+                    }}
+                  >
+                    Change number
+                  </button>
+                  <button type="button" className="num min-h-11 disabled:text-muted-2" disabled={resendIn > 0 || busy} onClick={requestCode}>
+                    {resendIn > 0 ? `New code in ${resendIn}s` : "Send a new code"}
+                  </button>
+                </div>
+              )}
+            </div>
+          </form>
+
+          <p className="mx-auto mt-10 flex w-full max-w-[400px] items-start gap-2 text-[13px] text-muted md:mt-0">
+            <Icon name="lock" size={14} className="mt-0.5 shrink-0" />
+            We only use your number or Google account to sign you in and to text you about orders.
+          </p>
+        </main>
+
+        {/* what an account keeps, beside the form on larger screens */}
+        <aside className="hidden w-[44%] max-w-[640px] flex-col justify-center border-l border-line bg-ground px-12 lg:flex xl:px-16">
+          <h2 className="font-display text-[22px] font-bold tracking-[-0.02em]">One account, every device</h2>
+          <ul className="mt-6 flex flex-col divide-y divide-line border-y border-line">
+            {PERKS.map((p) => (
+              <li key={p.title} className="flex items-start gap-4 py-5">
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[10px] border border-line bg-surface">
+                  <Icon name={p.icon} size={18} />
+                </span>
+                <span className="flex flex-col gap-0.5">
+                  <span className="text-[15px] font-bold">{p.title}</span>
+                  <span className="text-[15px] text-ink-2">{p.sub}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </aside>
+      </div>
     </>
+  );
+}
+
+const PERKS: { icon: IconName; title: string; sub: string }[] = [
+  { icon: "box", title: "Orders and tracking", sub: "Follow a delivery from the lab to your door, from any phone." },
+  { icon: "heart", title: "Saved phones and laptops", sub: "Your shortlist stays put when you switch devices." },
+  { icon: "wrench", title: "Repair tickets", sub: "Quotes, approvals and pickup times in one place." },
+];
+
+/** Google's "G", as Google asks it to appear on sign-in buttons. */
+function GoogleMark() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden>
+      <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
+      <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
+      <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
+      <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
+    </svg>
   );
 }
 

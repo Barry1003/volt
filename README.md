@@ -36,3 +36,14 @@ Open http://localhost:3000. No extra packages are needed. Icons and animations a
 This is a front-end prototype: there is no backend, payments are simulated and the order lives in the browser.
 
 Order tracking is simulated too: the rider covers the route in 90 seconds, shown as a 26-minute trip. To go live, feed real GPS updates from your delivery provider into `useTrip()` in `app/order/[id]/track/page.tsx`; the map (`components/DeliveryMap.tsx`) only needs a progress value, or can be swapped for Mapbox or Google Maps with the same props.
+
+## Google sign-in
+
+"Continue with Google" shows on the sign-in page once both keys are set. Until then only phone sign-in shows.
+
+1. In [Google Cloud Console](https://console.cloud.google.com/), create a project, open **Google Auth Platform**, and set up the consent screen as **External**, with the app name and your support email.
+2. Under **Clients**, create an **OAuth client ID** of type **Web application**.
+   - Authorised JavaScript origins: `https://<your-domain>` (and `http://localhost:3000` for local work)
+   - Authorised redirect URIs: `https://<your-domain>/api/auth/callback/google` (and `http://localhost:3000/api/auth/callback/google`)
+3. In Vercel, add the environment variables `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. Set `BETTER_AUTH_URL` to `https://<your-domain>` so the redirect URI matches.
+4. To make a Google account staff when it first signs in, add its address to `STAFF_EMAILS` (comma-separated). Anyone already signed in can be added in **Console → Settings → Team** by phone number or email.

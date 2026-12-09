@@ -15,5 +15,12 @@ export default defineConfig({
     { name: "desktop", use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } } },
     { name: "phone", use: { ...devices["Pixel 7"] } },
   ],
-  webServer: { command: `npm run start -- -p ${PORT}`, port: PORT, reuseExistingServer: !process.env.CI, timeout: 60_000 },
+  webServer: {
+    command: `npm run start -- -p ${PORT}`,
+    port: PORT,
+    reuseExistingServer: !process.env.CI,
+    timeout: 60_000,
+    // Test-only Google keys: the button shows and leads to Google's page, which the test stops before it loads.
+    env: { GOOGLE_CLIENT_ID: "e2e-test.apps.googleusercontent.com", GOOGLE_CLIENT_SECRET: "e2e-test-secret" },
+  },
 });

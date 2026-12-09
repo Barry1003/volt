@@ -349,7 +349,7 @@ test("staff check delivery fees and add and remove someone from the team", async
   await page.getByRole("button", { name: "Save delivery fees" }).click();
   await expect(page.getByText("Saved. The shop uses these from now on.")).toBeVisible();
 
-  const add = page.getByLabel("Add someone by phone number");
+  const add = page.getByLabel("Add someone by phone or email");
   await add.fill("0809 999 9999");
   await page.getByRole("button", { name: "Add to staff" }).click();
   await expect(page.getByText("No one has signed in with 0809 999 9999 yet")).toBeVisible();
@@ -389,4 +389,19 @@ test("staff set the store's contacts and the footer offers a WhatsApp chat", asy
     // The tab bar stays on screen on every main page, not only at the bottom.
     await expect(shopper.getByRole("navigation", { name: "Tabs" })).toBeInViewport();
   }
+});
+
+test("Continue with Google sends you to Google's account picker and back to the console", async ({ page }) => {
+  let google: URL | null = null;
+  await page.route("https://accounts.google.com/**", (r) => {
+    google = new URL(r.request().url());
+    return r.fulfill({ body: "Google", contentType: "text/plain" });
+  });
+  await page.goto("/sign-in?next=/console");
+  await page.getByRole("button", { name: "Continue with Google" }).click();
+  await expect.poll(() => google?.hostname).toBe("accounts.google.com");
+  const g = google as unknown as URL;
+  expect(g.searchParams.get("client_id")).toBe("e2e-test.apps.googleusercontent.com");
+  expect(g.searchParams.get("redirect_uri")).toMatch(/\/api\/auth\/callback\/google$/);
+  expect(g.searchParams.get("prompt")).toBe("select_account");
 });

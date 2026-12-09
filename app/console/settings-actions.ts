@@ -6,7 +6,7 @@ import type { Fees } from "@/lib/cart-math";
 import { checkFees, type FeeErrors } from "@/lib/settings";
 import { checkContact, type ContactDraft, type ContactErrors } from "@/lib/store";
 import { requireStaff } from "@/lib/staff";
-import { isNigerianPhone, localPhone, toE164 } from "@/lib/validate";
+import { isEmail, isNigerianPhone, localPhone, toE164 } from "@/lib/validate";
 import type { ActionResult } from "./actions";
 
 /** Saves delivery fees. The shop picks them up on the next visit; a checkout already open is told when it places the order. */
@@ -33,15 +33,24 @@ export async function saveContact(d: ContactDraft): Promise<{ ok: true } | { ok:
   return { ok: true };
 }
 
-/** Gives an existing account console access. They need to have signed in once, so their number is verified. */
-export async function addStaff(phone: string): Promise<ActionResult> {
+/**
+ * Gives an existing account console access, found by the phone number or Google email they sign in with.
+ * They need to have signed in once, so the number or email is proven theirs.
+ */
+export async function addStaff(input: string): Promise<ActionResult> {
   await requireStaff();
-  if (!isNigerianPhone(phone)) return { ok: false, error: "Enter an 11-digit phone number, like 0803 412 5590." };
-  const e164 = toE164(phone);
+  const raw = input.trim();
+  const byEmail = raw.includes("@");
+  if (byEmail ? !isEmail(raw) : !isNigerianPhone(raw))
+    return { ok: false, error: "Enter an 11-digit phone number, like 0803 412 5590, or the email of their Google account." };
+  const shown = byEmail ? raw.toLowerCase() : localPhone(toE164(raw));
   const db = await getDb();
-  const user = await db.user.findUnique({ where: { phoneNumber: e164 }, select: { id: true, role: true } });
-  if (!user) return { ok: false, error: `No one has signed in with ${localPhone(e164)} yet. Ask them to sign in on volt once, then add them here.` };
-  if (user.role === "staff") return { ok: false, error: `${localPhone(e164)} is already on the team.` };
+  const user = await db.user.findFirst({
+    where: byEmail ? { email: { equals: raw, mode: "insensitive" } } : { phoneNumber: toE164(raw) },
+    select: { id: true, role: true },
+  });
+  if (!user) return { ok: false, error: `No one has signed in with ${shown} yet. Ask them to sign in on volt once, then add them here.` };
+  if (user.role === "staff") return { ok: false, error: `${shown} is already on the team.` };
   await db.user.update({ where: { id: user.id }, data: { role: "staff" } });
   refresh();
   return { ok: true };

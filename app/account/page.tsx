@@ -55,7 +55,7 @@ export default function AccountPage() {
                 </span>
                 <div className="flex flex-col">
                   <h1 className="font-display text-[22px] font-bold tracking-[-0.02em] md:text-[28px]">{user.name || "Your account"}</h1>
-                  <span className="num text-[15px] font-medium text-ink-2">{localPhone(user.phone)}</span>
+                  <span className="num text-[15px] font-medium text-ink-2">{user.phone ? localPhone(user.phone) : user.email}</span>
                 </div>
               </div>
               <button
