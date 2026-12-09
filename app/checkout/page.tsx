@@ -13,6 +13,7 @@ import { careFor, EXPRESS_FEE, naira, STORE_ADDRESS } from "@/lib/data";
 import { shortDate } from "@/lib/dates";
 import { EXPRESS_CUTOFF_HOUR, expressOpen, LAGOS, relDay, standardDeliveryDay } from "@/lib/delivery";
 import { makeId } from "@/lib/ids";
+import { discountFor } from "@/lib/promo";
 import { submitOrder, type SoldOutLine } from "@/lib/sync";
 import { useNow } from "@/lib/persisted";
 import { isEmail, isNigerianPhone } from "@/lib/validate";
@@ -21,7 +22,8 @@ type Form = { name: string; phone: string; email: string; street: string; area: 
 const STATES = ["Lagos", "Ogun", "Oyo", "FCT Abuja", "Rivers", "Kano", "Enugu", "Delta"];
 
 export default function CheckoutPage() {
-  const { items, subtotal, ready, saveOrder, remove } = useCart();
+  const { items, itemsTotal, subtotal, ready, saveOrder, remove, promo, setPromo } = useCart();
+  const [promoError, setPromoError] = useState("");
   const [placing, setPlacing] = useState(false);
   const [soldOut, setSoldOut] = useState<SoldOutLine[]>([]);
   const soldOutRef = useRef<HTMLDivElement>(null);
@@ -43,7 +45,8 @@ export default function CheckoutPage() {
   const standardDay = now ? standardDeliveryDay(now) : null;
   const standardTitle = !inLagos ? "Standard · 2 to 4 days" : standardDay && now ? `Standard · ${relDay(standardDay, now)}` : "Standard";
   const standardSub = !inLagos ? `Delivery to ${form.state} by courier` : standardDay ? `Arrives by 6pm, ${shortDate(standardDay)}` : "Arrives by 6pm";
-  const total = subtotal + delivery;
+  const discount = promo ? discountFor(promo, { itemsTotal, subtotal, delivery }) : 0;
+  const total = subtotal + delivery - discount;
   const set = (k: keyof Form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     setForm((f) => ({ ...f, [k]: e.target.value }));
     if (errors[k]) setErrors((x) => ({ ...x, [k]: undefined }));
@@ -85,11 +88,22 @@ export default function CheckoutPage() {
       items,
       subtotal,
       delivery,
+      promoCode: discount > 0 ? promo!.code : null,
+      discount,
       total,
     };
     setPlacing(true);
     setSoldOut([]);
+    setPromoError("");
     const answer = await submitOrder(order);
+    if (answer.promo) {
+      // The code stopped working since it was added (ended, used up): drop it and show the new total.
+      setPlacing(false);
+      setPromo(null);
+      setPromoError(answer.promo);
+      requestAnimationFrame(() => soldOutRef.current?.focus());
+      return;
+    }
     if (answer.soldOut.length) {
       setPlacing(false);
       setSoldOut(answer.soldOut);
@@ -97,6 +111,7 @@ export default function CheckoutPage() {
       return;
     }
     saveOrder(order);
+    setPromo(null);
     router.push("/checkout/processing");
   };
 
@@ -141,6 +156,14 @@ export default function CheckoutPage() {
           <dt className="font-medium text-muted">Delivery · {speed === "standard" ? "Standard" : speed === "express" ? "Express" : "Pickup"}</dt>
           <dd className={`num font-bold ${delivery ? "" : "text-success"}`}>{delivery ? naira(delivery) : "Free"}</dd>
         </div>
+        {discount > 0 && (
+          <div className="flex justify-between">
+            <dt className="font-medium text-muted">
+              Promo <span className="font-mono text-[13px]">{promo!.code}</span>
+            </dt>
+            <dd className="num font-bold text-success">−{naira(discount)}</dd>
+          </div>
+        )}
       </dl>
     </div>
   );
@@ -191,6 +214,12 @@ export default function CheckoutPage() {
         <div className="flex min-w-0 flex-1 flex-col gap-4 md:gap-5">
           <h1 className="hidden font-display text-[40px] font-bold tracking-[-0.03em] lg:block">Checkout</h1>
 
+          {promoError && (
+            <div ref={soldOutRef} tabIndex={-1} role="alert" className="card flex flex-col gap-1 border-danger/40 px-4 py-4 outline-none md:px-6">
+              <p className="text-[15px] font-bold">Your promo code was removed</p>
+              <p className="text-sm text-ink-2">{promoError} The total below is without it. Nothing was charged.</p>
+            </div>
+          )}
           {soldOut.length > 0 && (
             <div ref={soldOutRef} tabIndex={-1} role="alert" className="card flex flex-col gap-3 border-danger/40 px-4 py-4 outline-none md:px-6">
               <p className="text-[15px] font-bold">

@@ -20,9 +20,9 @@ export type SoldOutLine = { id: string; name: string; grade: string; variant: st
 
 /**
  * Sends a new order and waits for the answer, because the server holds a device for each item.
- * Only "sold out" stops the order; anything else (accounts off, offline, slow) lets it go ahead on this device.
+ * Only "sold out" or a promo code that no longer works stops the order; anything else (accounts off, offline, slow) lets it go ahead on this device.
  */
-export async function submitOrder(order: unknown): Promise<{ soldOut: SoldOutLine[] }> {
+export async function submitOrder(order: unknown): Promise<{ soldOut: SoldOutLine[]; promo?: string }> {
   try {
     const r = await fetch("/api/orders", {
       method: "POST",
@@ -30,7 +30,10 @@ export async function submitOrder(order: unknown): Promise<{ soldOut: SoldOutLin
       body: JSON.stringify(order),
       signal: AbortSignal.timeout(10_000),
     });
-    if (r.status === 409) return { soldOut: ((await r.json()) as { soldOut: SoldOutLine[] }).soldOut };
+    if (r.status === 409) {
+      const body = (await r.json()) as { soldOut?: SoldOutLine[]; promo?: string };
+      return { soldOut: body.soldOut ?? [], promo: body.promo };
+    }
     if (!r.ok && r.status !== 503) console.warn(`[sync] /api/orders answered ${r.status}`);
   } catch (e) {
     console.warn("[sync] /api/orders failed", e);

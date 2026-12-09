@@ -281,6 +281,14 @@ export async function seedSample(db: DB) {
   });
 
   await seedUnits(db, ago);
+  await db.promoCode.createMany({
+    skipDuplicates: true,
+    data: [
+      { code: "VOLT10", kind: "percent", value: 10, maxOff: 50_000, minSubtotal: 200_000, uses: 3, createdAt: ago(72) },
+      { code: "FREESHIP", kind: "delivery", value: 0, minSubtotal: 0, maxUses: 100, uses: 12, createdAt: ago(200) },
+      { code: "DETTY5K", kind: "amount", value: 5_000, minSubtotal: 0, uses: 41, endsAt: ago(24), createdAt: ago(500) },
+    ],
+  });
 }
 
 /** A made-up IMEI with a valid check digit, so the sample units pass the same checks as real ones. */

@@ -186,6 +186,7 @@ function OrderDrawer({
           ))}
           <dl className="flex flex-col gap-1.5 border-t border-line pt-3">
             <Row k="Delivery" v={o.delivery ? naira(o.delivery) : "Free"} />
+            {o.discount > 0 && <Row k={`Promo ${o.promoCode}`} v={`−${naira(o.discount)}`} />}
             <Row k={`Total · ${methodLabel(o.method)}`} v={naira(o.total)} strong />
           </dl>
         </section>

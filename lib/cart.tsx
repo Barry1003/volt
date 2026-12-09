@@ -1,5 +1,6 @@
 "use client";
 
+import type { Promo } from "./promo";
 import { createContext, useCallback, useContext, useMemo, useState } from "react";
 import { addItem, CartItem, NewItem, setQty as setLineQty, Speed, totals } from "./cart-math";
 import { persisted, useIsClient } from "./persisted";
@@ -20,6 +21,9 @@ export type Order = {
   items: CartItem[];
   subtotal: number;
   delivery: number;
+  /** Promo code used, and what it took off (orders before promo codes have neither). */
+  promoCode?: string | null;
+  discount?: number;
   total: number;
 };
 
@@ -46,6 +50,9 @@ type CartCtx = {
   orders: Order[];
   getOrder: (id: string) => Order | null;
   saveOrder: (o: Order) => void;
+  /** The promo code applied in the cart, kept until an order uses it or it is removed. */
+  promo: Promo | null;
+  setPromo: (p: Promo | null) => void;
 };
 
 const Ctx = createContext<CartCtx | null>(null);
@@ -54,6 +61,7 @@ const NO_ITEMS: CartItem[] = [];
 const NO_ORDERS: Order[] = [];
 
 const cartStore = persisted<CartItem[]>("volt.cart.v1", NO_ITEMS);
+const promoStore = persisted<Promo | null>("volt.promo.v1", null);
 /** v1 kept a single order; v2 keeps them all. Read v1 once so earlier orders still open. */
 const orderStore = persisted<Order[]>("volt.orders.v2", NO_ORDERS, () => {
   try {
@@ -67,6 +75,8 @@ const orderStore = persisted<Order[]>("volt.orders.v2", NO_ORDERS, () => {
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const items = cartStore.use();
   const orders = orderStore.use();
+  const promo = promoStore.use();
+  const setPromo = useCallback((p: Promo | null) => promoStore.set(p), []);
   const ready = useIsClient();
   const [lastAdded, setLastAdded] = useState<CartItem | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -107,8 +117,10 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       orders,
       getOrder,
       saveOrder,
+      promo,
+      setPromo,
     }),
-    [items, ready, add, setQty, remove, toggleCare, clear, lastAdded, drawerOpen, openDrawer, closeDrawer, orders, getOrder, saveOrder],
+    [items, ready, add, setQty, remove, toggleCare, clear, lastAdded, drawerOpen, openDrawer, closeDrawer, orders, getOrder, saveOrder, promo, setPromo],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
