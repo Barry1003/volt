@@ -1,21 +1,10 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { careFor, Kind } from "./data";
+import { createContext, useCallback, useContext, useMemo, useState } from "react";
+import { addItem, CartItem, NewItem, setQty as setLineQty, Speed, totals } from "./cart-math";
+import { persisted, useIsClient } from "./persisted";
 
-export type CartItem = {
-  id: string;
-  slug: string;
-  name: string;
-  brand: string;
-  kind: Kind;
-  variant: string;
-  grade: string;
-  price: number;
-  qty: number;
-  image: string;
-  care: boolean;
-};
+export type { CartItem } from "./cart-math";
 
 export type Order = {
   id: string;
@@ -24,8 +13,9 @@ export type Order = {
   phone: string;
   area: string;
   street?: string;
+  state?: string;
   placedAt?: string;
-  speed: "standard" | "express" | "pickup";
+  speed: Speed;
   method: "card" | "transfer" | "cod";
   items: CartItem[];
   subtotal: number;
@@ -40,7 +30,7 @@ type CartCtx = {
   careTotal: number;
   subtotal: number;
   ready: boolean;
-  add: (item: Omit<CartItem, "id" | "qty"> & { qty?: number }, opts?: { silent?: boolean }) => void;
+  add: (item: NewItem, opts?: { silent?: boolean }) => void;
   setQty: (id: string, qty: number) => void;
   remove: (id: string) => void;
   toggleCare: (id: string, on: boolean) => void;
@@ -48,92 +38,58 @@ type CartCtx = {
   lastAdded: CartItem | null;
   drawerOpen: boolean;
   closeDrawer: () => void;
+  /** The most recent order. */
   order: Order | null;
+  /** Every order placed on this device, newest first. */
+  orders: Order[];
+  getOrder: (id: string) => Order | null;
   saveOrder: (o: Order) => void;
 };
 
 const Ctx = createContext<CartCtx | null>(null);
 
-const CART_KEY = "volt.cart.v1";
-const ORDER_KEY = "volt.order.v1";
+const NO_ITEMS: CartItem[] = [];
+const NO_ORDERS: Order[] = [];
 
-function read<T>(key: string, fallback: T): T {
+const cartStore = persisted<CartItem[]>("volt.cart.v1", NO_ITEMS);
+/** v1 kept a single order; v2 keeps them all. Read v1 once so earlier orders still open. */
+const orderStore = persisted<Order[]>("volt.orders.v2", NO_ORDERS, () => {
   try {
-    const raw = window.localStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as T) : fallback;
+    const raw = window.localStorage.getItem("volt.order.v1");
+    return raw ? [JSON.parse(raw) as Order] : NO_ORDERS;
   } catch {
-    return fallback;
+    return NO_ORDERS;
   }
-}
-
-function write(key: string, value: unknown) {
-  try {
-    window.localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    /* storage unavailable: keep working in memory */
-  }
-}
+});
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
-  const [items, setItems] = useState<CartItem[]>([]);
-  const [order, setOrder] = useState<Order | null>(null);
-  const [ready, setReady] = useState(false);
+  const items = cartStore.use();
+  const orders = orderStore.use();
+  const ready = useIsClient();
   const [lastAdded, setLastAdded] = useState<CartItem | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
 
-  useEffect(() => {
-    setItems(read<CartItem[]>(CART_KEY, []));
-    setOrder(read<Order | null>(ORDER_KEY, null));
-    setReady(true);
-  }, []);
-
-  useEffect(() => {
-    if (ready) write(CART_KEY, items);
-  }, [items, ready]);
-
-  const itemsRef = useRef<CartItem[]>([]);
-  useEffect(() => {
-    itemsRef.current = items;
-  }, [items]);
-
   const add: CartCtx["add"] = useCallback((input, opts) => {
-    const id = `${input.slug}|${input.variant}|${input.grade}`;
-    const qty = input.qty ?? 1;
-    const prev = itemsRef.current;
-    const existing = prev.find((i) => i.id === id);
-    const added: CartItem = existing
-      ? { ...existing, qty: Math.min(9, existing.qty + qty), care: existing.care || input.care }
-      : { ...input, id, qty };
-    const next = existing ? prev.map((i) => (i.id === id ? added : i)) : [...prev, added];
-    itemsRef.current = next;
-    setItems(next);
+    const { items: next, added } = addItem(cartStore.get(), input);
+    cartStore.set(next);
     setLastAdded(added);
     if (!opts?.silent) setDrawerOpen(true);
   }, []);
-
-  const setQty = useCallback((id: string, qty: number) => {
-    setItems((prev) => prev.map((i) => (i.id === id ? { ...i, qty: Math.max(1, Math.min(9, qty)) } : i)));
-  }, []);
-  const remove = useCallback((id: string) => setItems((prev) => prev.filter((i) => i.id !== id)), []);
+  const setQty = useCallback((id: string, qty: number) => cartStore.set((prev) => setLineQty(prev, id, qty)), []);
+  const remove = useCallback((id: string) => cartStore.set((prev) => prev.filter((i) => i.id !== id)), []);
   const toggleCare = useCallback(
-    (id: string, on: boolean) => setItems((prev) => prev.map((i) => (i.id === id ? { ...i, care: on } : i))),
+    (id: string, on: boolean) => cartStore.set((prev) => prev.map((i) => (i.id === id ? { ...i, care: on } : i))),
     [],
   );
-  const clear = useCallback(() => setItems([]), []);
-  const saveOrder = useCallback((o: Order) => {
-    setOrder(o);
-    write(ORDER_KEY, o);
-  }, []);
+  const clear = useCallback(() => cartStore.set([]), []);
+  const saveOrder = useCallback((o: Order) => orderStore.set((prev) => [o, ...prev.filter((x) => x.id !== o.id)].slice(0, 50)), []);
+  const getOrder = useCallback((id: string) => orders.find((o) => o.id === id) ?? null, [orders]);
+  const closeDrawer = useCallback(() => setDrawerOpen(false), []);
 
-  const value = useMemo<CartCtx>(() => {
-    const itemsTotal = items.reduce((s, i) => s + i.price * i.qty, 0);
-    const careTotal = items.reduce((s, i) => s + (i.care ? careFor(i.kind) * i.qty : 0), 0);
-    return {
+  const value = useMemo<CartCtx>(
+    () => ({
       items,
-      count: items.reduce((s, i) => s + i.qty, 0),
-      itemsTotal,
-      careTotal,
-      subtotal: itemsTotal + careTotal,
+      ...totals(items),
       ready,
       add,
       setQty,
@@ -142,11 +98,14 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       clear,
       lastAdded,
       drawerOpen,
-      closeDrawer: () => setDrawerOpen(false),
-      order,
+      closeDrawer,
+      order: orders[0] ?? null,
+      orders,
+      getOrder,
       saveOrder,
-    };
-  }, [items, ready, add, setQty, remove, toggleCare, clear, lastAdded, drawerOpen, order, saveOrder]);
+    }),
+    [items, ready, add, setQty, remove, toggleCare, clear, lastAdded, drawerOpen, closeDrawer, orders, getOrder, saveOrder],
+  );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Suspense } from "react";
+import { Suspense, useEffect } from "react";
 import { useCart } from "@/lib/cart";
+import { useWishlist } from "@/lib/wishlist";
 import { Icon, IconName } from "./icons";
 
 export function Logo({ size = "md" }: { size?: "md" | "sm" }) {
@@ -39,7 +40,7 @@ export function IconButton({
     <>
       <Icon name={icon} size={18} />
       {badge ? (
-        <span className="num absolute -right-1 -top-1 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-action px-1 text-[10px] font-bold text-on-action">
+        <span className="num absolute -right-1 -top-1 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-action px-1 text-xs font-bold text-on-action">
           {badge}
         </span>
       ) : null}
@@ -57,11 +58,13 @@ export function IconButton({
   );
 }
 
+/** Fired when ⌘K is pressed on the shop page, so the visible search box takes focus. */
+export const SEARCH_EVENT = "volt:focus-search";
+
 const links = [
   { label: "Explore", href: "/" },
   { label: "Phones", href: "/?cat=phones" },
   { label: "Laptops", href: "/?cat=laptops" },
-  { label: "Accessories", href: "/?cat=audio" },
   { label: "Repairs", href: "/repairs" },
   { label: "Deals", href: "/?cat=deals" },
 ];
@@ -98,6 +101,22 @@ function NavLinks() {
 /** Desktop header. On phones it shows a compact logo bar (Explore) or nothing (inner pages use MobileBar). */
 export function SiteHeader({ mobileHome = false }: { mobileHome?: boolean }) {
   const { count } = useCart();
+  const { slugs } = useWishlist();
+  const router = useRouter();
+  const pathname = usePathname();
+
+  // ⌘K / Ctrl+K jumps to search from anywhere.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        if (pathname === "/") window.dispatchEvent(new Event(SEARCH_EVENT));
+        else router.push("/?focus=search");
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [pathname, router]);
   return (
     <header
       className={`sticky top-0 z-40 border-b border-black/[0.06] bg-ground/85 backdrop-blur-xl ${mobileHome ? "" : "hidden md:block"}`}
@@ -114,11 +133,10 @@ export function SiteHeader({ mobileHome = false }: { mobileHome?: boolean }) {
           >
             <Icon name="search" size={18} className="text-muted-2" />
             <span className="w-[190px] whitespace-nowrap">Search phones, laptops…</span>
-            <kbd className="rounded-md bg-black/[0.06] px-1.5 py-0.5 font-mono text-[11px] text-muted-2">⌘K</kbd>
+            <kbd className="rounded-md bg-black/[0.06] px-1.5 py-0.5 font-mono text-xs text-muted-2">⌘K</kbd>
           </Link>
-          <IconButton icon="heart" label="Wishlist" className="hidden sm:grid" />
-          <IconButton icon="cart" label={`Cart, ${count} items`} href="/cart" badge={count} />
-          <IconButton icon="user" label="Account" className="hidden md:grid" />
+          <IconButton icon="heart" label={`Saved, ${slugs.length} ${slugs.length === 1 ? "item" : "items"}`} href="/?cat=saved" badge={slugs.length} className="hidden sm:grid" />
+          <IconButton icon="cart" label={`Cart, ${count} ${count === 1 ? "item" : "items"}`} href="/cart" badge={count} />
         </div>
       </div>
     </header>
@@ -164,10 +182,9 @@ export function Footer() {
         </div>
         <div className="flex flex-wrap gap-x-7 gap-y-2 text-sm font-semibold text-white/85">
           <Link href="/">Shop</Link>
+          <Link href="/?cat=saved">Saved</Link>
           <Link href="/repairs">Repairs</Link>
-          <span>Warranty</span>
-          <span>Delivery</span>
-          <span>Contact</span>
+          <Link href="/cart">Cart</Link>
         </div>
       </div>
     </footer>
@@ -176,11 +193,14 @@ export function Footer() {
 
 export function MobileTabBar() {
   const pathname = usePathname();
-  const tabs: { label: string; icon: IconName; href: string; on: boolean }[] = [
-    { label: "Home", icon: "home", href: "/", on: false },
-    { label: "Explore", icon: "compass", href: "/", on: pathname === "/" },
+  const params = useSearchParams();
+  const { count } = useCart();
+  const saved = pathname === "/" && params.get("cat") === "saved";
+  const tabs: { label: string; icon: IconName; href: string; on: boolean; badge?: number }[] = [
+    { label: "Shop", icon: "compass", href: "/", on: pathname === "/" && !saved },
+    { label: "Saved", icon: "heart", href: "/?cat=saved", on: saved },
     { label: "Repairs", icon: "wrench", href: "/repairs", on: pathname.startsWith("/repairs") },
-    { label: "Me", icon: "user", href: "/", on: false },
+    { label: "Cart", icon: "cart", href: "/cart", on: pathname === "/cart", badge: count },
   ];
   return (
     <nav
@@ -189,14 +209,17 @@ export function MobileTabBar() {
     >
       {tabs.map((t) =>
         t.on ? (
-          <Link key={t.label} href={t.href} className="flex items-center gap-1.5 rounded-full bg-action px-4 py-2.5 text-[13px] font-bold text-on-action">
+          <Link key={t.label} href={t.href} aria-current="page" className="flex items-center gap-1.5 rounded-full bg-action px-4 py-2.5 text-[13px] font-bold text-on-action">
             <Icon name={t.icon} size={18} />
             {t.label}
           </Link>
         ) : (
-          <Link key={t.label} href={t.href} className="flex min-w-11 flex-col items-center gap-0.5 px-1.5 text-[10px] font-bold text-muted-2">
+          <Link key={t.label} href={t.href} className="relative flex min-w-11 flex-col items-center gap-0.5 px-1.5 text-xs font-bold text-muted-2">
             <Icon name={t.icon} size={18} />
             {t.label}
+            {t.badge ? (
+              <span className="num absolute -top-1.5 right-0 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-action px-1 text-xs font-bold text-on-action">{t.badge}</span>
+            ) : null}
           </Link>
         ),
       )}

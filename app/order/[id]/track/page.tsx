@@ -9,7 +9,9 @@ import { DeliveryMap } from "@/components/DeliveryMap";
 import { Icon, IconName } from "@/components/icons";
 import { Order, useCart } from "@/lib/cart";
 import { getProduct, naira, STORE_ADDRESS } from "@/lib/data";
-import { clock } from "@/lib/dates";
+import { clock, shortDate } from "@/lib/dates";
+import { capitalise, LAGOS, relDay, standardDeliveryDay } from "@/lib/delivery";
+import { useNow } from "@/lib/persisted";
 
 /**
  * Live order tracking.
@@ -22,17 +24,22 @@ const TRIP_MIN = 26;
 
 type Phase = "packing" | "pickup" | "enroute" | "arriving" | "delivered";
 
-function useTrip(run: boolean) {
+/** `anchor` is when the rider leaves (ms); the trip carries on from there across reloads. */
+function useTrip(run: boolean, anchor: number | null) {
   const [t, setT] = useState(0);
-  const [startedAt, setStartedAt] = useState(() => Date.now());
+  const [openedAt] = useState(() => Date.now());
+  const [replayFrom, setReplayFrom] = useState<number | null>(null);
+  const startedAt = replayFrom ?? anchor ?? openedAt;
   useEffect(() => {
     if (!run) return;
-    const id = setInterval(() => setT(Math.min(1, (Date.now() - startedAt) / TRIP_MS)), 250);
+    const tick = () => setT(Math.max(0, Math.min(1, (Date.now() - startedAt) / TRIP_MS)));
+    const id = setInterval(tick, 250);
+    tick();
     return () => clearInterval(id);
   }, [run, startedAt]);
   const phase: Phase = t < 0.06 ? "packing" : t < 0.14 ? "pickup" : t < 0.9 ? "enroute" : t < 1 ? "arriving" : "delivered";
   const route = t < 0.14 ? 0 : t < 0.9 ? ease((t - 0.14) / 0.76) * 0.96 : t < 1 ? 0.96 + ((t - 0.9) / 0.1) * 0.04 : 1;
-  return { t, phase, route, replay: () => (setStartedAt(Date.now()), setT(0)) };
+  return { t, phase, route, replay: () => (setReplayFrom(Date.now()), setT(0)) };
 }
 const ease = (x: number) => (x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2);
 
@@ -56,14 +63,19 @@ const demoOrder: Order = {
 
 export default function TrackPage() {
   const { id } = useParams<{ id: string }>();
-  const { order, ready } = useCart();
-  const o = id === "demo" ? demoOrder : order && order.id === id ? order : null;
+  const { getOrder, ready } = useCart();
+  const o = id === "demo" ? demoOrder : getOrder(id);
   const pickup = o?.speed === "pickup";
-  const trip = useTrip(!!o && !pickup);
-  const [now, setNow] = useState<Date | null>(null);
-  useEffect(() => setNow(new Date()), []);
+  const now = useNow();
+  const [rating, setRating] = useState(0);
+  const placedMs = o?.placedAt ? new Date(o.placedAt).getTime() : null;
+  // Standard orders leave the store on the delivery morning; express leaves as soon as it is placed.
+  const dispatchAt = o && o.id !== "demo" && placedMs !== null ? (o.speed === "standard" ? standardDeliveryDay(new Date(placedMs)).getTime() : placedMs) : null;
+  const outOfLagos = !!o && !pickup && (o.state ?? LAGOS) !== LAGOS;
+  const scheduled = !!o && o.id !== "demo" && (outOfLagos || (dispatchAt !== null && now !== null && now.getTime() < dispatchAt));
+  const trip = useTrip(!!o && !pickup && !scheduled && now !== null, dispatchAt);
 
-  if (!ready) return <main className="min-h-screen" />;
+  if (!ready || !now) return <main className="min-h-screen" />;
   if (!o) {
     return (
       <main className="flex min-h-screen flex-col items-center justify-center gap-3 px-6 text-center">
@@ -81,7 +93,8 @@ export default function TrackPage() {
     );
   }
 
-  const placed = o.placedAt ? new Date(o.placedAt) : now ?? new Date();
+  // Times on the trip count from 24 minutes before the rider collects (packing and hand-over).
+  const placed = dispatchAt !== null ? new Date(o.speed === "standard" ? dispatchAt - 24 * 60_000 : dispatchAt) : now;
   const at = (min: number) => clock(new Date(placed.getTime() + min * 60_000));
   const minsLeft = Math.max(1, Math.ceil(TRIP_MIN * (1 - trip.route)));
   const kmLeft = Math.max(0.1, 7.8 * (1 - trip.route)).toFixed(1);
@@ -96,12 +109,44 @@ export default function TrackPage() {
   const phases: Phase[] = ["packing", "pickup", "enroute", "arriving", "delivered"];
   const idx = phases.indexOf(trip.phase);
   const steps: { label: string; time: string; i: number }[] = [
-    { label: "Order placed", time: at(0), i: -1 },
+    { label: "Order placed", time: placedMs ? `${capitalise(relDay(new Date(placedMs), now))}, ${clock(new Date(placedMs))}` : at(0), i: -1 },
     { label: "Packed and checked", time: idx > 0 ? at(18) : "In progress", i: 0 },
     { label: "Picked up by rider", time: idx > 1 ? at(24) : "Waiting", i: 1 },
     { label: "On the way", time: idx >= 4 ? at(24 + TRIP_MIN - 2) : idx === 3 ? "Outside" : idx === 2 ? `${minsLeft} min left` : "—", i: 2 },
     { label: "Delivered", time: idx >= 4 ? at(24 + TRIP_MIN) : `ETA ${at(24 + TRIP_MIN)}`, i: 4 },
   ];
+
+  if (scheduled) {
+    const day = dispatchAt ? new Date(dispatchAt) : now;
+    return (
+      <>
+        <SiteHeader />
+        <MobileBar title="Track order" />
+        <main className="mx-auto flex w-full max-w-[640px] flex-col gap-4 px-4 pb-16 pt-4 md:pt-12">
+          <section className="card flex flex-col gap-3 p-6">
+            <p className="label">Order {o.id}</p>
+            <h1 className="font-display text-2xl font-bold tracking-[-0.02em] md:text-[32px]">
+              {outOfLagos ? "On its way by courier, 2 to 4 days" : `Out for delivery ${relDay(day, now)} morning`}
+            </h1>
+            <p className="font-medium text-muted">
+              {outOfLagos
+                ? `We’ll text ${o.phone} with the courier’s tracking number once it leaves our store.`
+                : `Your rider leaves our store at about ${clock(day)} on ${shortDate(day)}. Live tracking starts then, and we’ll text ${o.phone}.`}
+            </p>
+            <div className="mt-2 flex flex-col gap-3 sm:flex-row">
+              <Link href={`/order/${o.id}`} className="btn btn-primary px-6 py-3.5 text-sm">
+                See order details
+              </Link>
+              <Link href="/order/demo/track" className="btn btn-outline px-6 py-3.5 text-sm">
+                See how live tracking works
+              </Link>
+            </div>
+          </section>
+          <p className="text-center text-[13px] font-medium text-muted">{capitalise(relDay(new Date(placedMs ?? now.getTime()), now))}: order placed and sent to our lab for checks.</p>
+        </main>
+      </>
+    );
+  }
 
   if (pickup) {
     return (
@@ -162,11 +207,19 @@ export default function TrackPage() {
             <span className="text-sm font-bold">How was your delivery?</span>
             <div className="flex gap-1.5">
               {[1, 2, 3, 4, 5].map((n) => (
-                <button key={n} aria-label={`${n} stars`} className="grid h-11 w-11 place-items-center rounded-full bg-white text-faint transition hover:text-[#F5A524]">
+                <button
+                  key={n}
+                  type="button"
+                  aria-label={`${n} ${n === 1 ? "star" : "stars"}`}
+                  aria-pressed={rating === n}
+                  onClick={() => setRating(n)}
+                  className={`grid h-11 w-11 place-items-center rounded-full bg-white transition hover:text-[#F5A524] ${n <= rating ? "text-[#F5A524]" : "text-faint"}`}
+                >
                   <Icon name="star" size={20} />
                 </button>
               ))}
             </div>
+            {rating > 0 && <p className="text-[13px] font-medium text-muted">Thanks, your rating helps our riders.</p>}
             <button onClick={trip.replay} className="flex w-fit items-center gap-1.5 text-[13px] font-bold text-accent">
               <Icon name="refresh" size={14} /> Replay the trip
             </button>

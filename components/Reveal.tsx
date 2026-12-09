@@ -1,6 +1,6 @@
 "use client";
 
-import { createElement, useEffect, useRef } from "react";
+import { createElement, useCallback } from "react";
 
 /** Fades its content up the first time it scrolls into view. Children with class "draw" grow in after it. */
 export function Reveal({
@@ -11,9 +11,7 @@ export function Reveal({
   style,
   ...rest
 }: { as?: string; delay?: number; className?: string; children?: React.ReactNode } & React.HTMLAttributes<HTMLElement>) {
-  const ref = useRef<HTMLElement>(null);
-  useEffect(() => {
-    const el = ref.current;
+  const ref = useCallback((el: HTMLElement | null) => {
     if (!el) return;
     if (typeof IntersectionObserver === "undefined") {
       el.dataset.reveal = "in";

@@ -1,38 +1,49 @@
 "use client";
 
 import Link from "next/link";
-import { useParams, useSearchParams } from "next/navigation";
+import { useParams } from "next/navigation";
 import { useState } from "react";
 import { Footer, SiteHeader } from "@/components/chrome";
 import { Icon, IconName } from "@/components/icons";
 import { naira, STORE_ADDRESS } from "@/lib/data";
 import { atTime, shortDate, weekday } from "@/lib/dates";
+import { useIsClient } from "@/lib/persisted";
+import { repairStore } from "@/lib/repairs";
 
 export function Booked() {
   const { id } = useParams<{ id: string }>();
-  const q = useSearchParams();
+  const bookings = repairStore.use();
+  const ready = useIsClient();
   const [copied, setCopied] = useState(false);
+  const b = bookings.find((x) => x.id === id);
 
-  const device = q.get("device") ?? "Your device";
-  const problem = q.get("problem") ?? "Repair";
-  const price = Number(q.get("price") ?? 0);
-  const method = q.get("method") === "pickup" ? "pickup" : "walkin";
-  const slot = q.get("slot") ?? "";
-  const ready = q.get("ready");
-  const dayIso = q.get("day");
-  const day = dayIso ? new Date(dayIso) : null;
+  if (!ready) return <main className="min-h-screen" />;
+  if (!b) {
+    return (
+      <main className="flex min-h-screen flex-col items-center justify-center gap-3 px-6 text-center">
+        <h1 className="font-display text-2xl font-bold">We couldn’t find repair {id}</h1>
+        <p className="font-medium text-muted">Bookings are kept on the device they were made on. Book again, or walk in to {STORE_ADDRESS}.</p>
+        <Link href="/repairs" className="btn btn-primary mt-2 px-6 py-3.5 text-sm">
+          Book a repair
+        </Link>
+      </main>
+    );
+  }
+
+  const { device, problem, price, method, slot, ready: readyAt } = b;
+  const [y, m, d] = b.day.split("-").map(Number);
+  const day = new Date(y, m - 1, d);
   const today = new Date();
-  const sameDay = day && day.toDateString() === today.toDateString();
-  const whenText = day ? `${sameDay ? "Today" : weekday(day)}, ${shortDate(day)} · ${slot}` : slot;
+  const sameDay = day.toDateString() === today.toDateString();
+  const whenText = `${sameDay ? "Today" : weekday(day)}, ${shortDate(day)} · ${slot}`;
 
   const rows: [IconName, string, string][] = [
-    ["calendar", whenText, ready ? `Ready by about ${ready}. We’ll text you when it’s done.` : "We’ll text you the quote after a free check."],
-    method === "walkin" ? ["pin", STORE_ADDRESS, "Walk in and ask for the repair desk"] : ["truck", "Rider pickup", "The rider calls 30 minutes before arriving"],
-    ["phone", `${device} · ${problem.toLowerCase()}`, price ? `${naira(price + (method === "pickup" ? 3000 : 0))}, paid after the fix and your check` : "Free diagnosis first"],
+    ["calendar", whenText, readyAt ? `Ready by about ${readyAt}. We’ll text ${b.phone} when it’s done.` : `We’ll text the quote to ${b.phone} after a free check.`],
+    method === "walkin" ? ["pin", STORE_ADDRESS, "Walk in and ask for the repair desk"] : ["truck", `Rider pickup · ${b.address ?? ""}`, `The rider calls ${b.phone} 30 minutes before arriving`],
+    ["phone", `${device} · ${problem.toLowerCase()}`, price ? `${naira(price)}, paid after the fix and your check` : "Free diagnosis first"],
   ];
 
   const addToCalendar = () => {
-    if (!day) return;
     const start = atTime(day, slot);
     const end = new Date(start.getTime() + 60 * 60 * 1000);
     const f = (d: Date) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
@@ -68,7 +79,7 @@ export function Booked() {
         </span>
         <h1 className="animate-fade-up font-display text-[30px] font-bold tracking-[-0.03em] md:text-5xl">Repair booked</h1>
         <p className="animate-fade-up text-center text-[15px] font-medium leading-[23px] text-ink-2 [animation-delay:80ms] md:text-[17px] md:leading-[27px]">
-          We’ve saved your slot and sent the details by text. Bring your device and its passcode, or remove the passcode before you come.
+          Thanks, {b.name.split(" ")[0]}. Your slot is saved. Bring your device and its passcode, or remove the passcode before you come.
         </p>
         <button
           onClick={async () => {
@@ -81,7 +92,7 @@ export function Booked() {
           className="flex items-center gap-2.5 rounded-full border border-black/10 bg-white py-2.5 pl-4 pr-3"
           aria-label="Copy ticket number"
         >
-          <span className="font-mono text-[11px] tracking-[0.14em] text-muted-2">TICKET</span>
+          <span className="font-mono text-xs tracking-[0.14em] text-muted-2">TICKET</span>
           <span className="font-mono text-[15px] tracking-[0.04em]">{id}</span>
           <span className="text-xs font-bold text-accent">{copied ? "Copied" : <Icon name="copy" size={16} className="text-muted" />}</span>
         </button>

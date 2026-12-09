@@ -10,7 +10,8 @@ import { ProductCard } from "@/components/ProductCard";
 import { Reveal } from "@/components/Reveal";
 import { Spin360 } from "@/components/Spin360";
 import { useCart } from "@/lib/cart";
-import { anatomyImage, careFor, details, getProduct, grades, naira, products } from "@/lib/data";
+import { anatomyImage, careFor, details, getProduct, grades, gradesFor, naira, products } from "@/lib/data";
+import { useWishlist } from "@/lib/wishlist";
 
 const STORAGE_LADDER = ["128GB", "256GB", "512GB", "1TB"];
 /** Same photo, framed four ways: full view plus three close-ups. */
@@ -26,6 +27,24 @@ export function ProductView({ slug }: { slug: string }) {
   const d = details[slug];
   const router = useRouter();
   const { add, count } = useCart();
+  const { has, toggle } = useWishlist();
+  const saved = has(p.slug);
+  const offered = gradesFor(p.condition);
+  const [shared, setShared] = useState(false);
+  const share = async () => {
+    const url = window.location.href;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: `${p.name} on volt.`, url });
+        return;
+      }
+      await navigator.clipboard.writeText(url);
+      setShared(true);
+      setTimeout(() => setShared(false), 1600);
+    } catch {
+      /* cancelled or blocked */
+    }
+  };
 
   const base = p.condition === "NEW" ? p.price - grades[0].delta : p.price;
   const [grade, setGrade] = useState<(typeof grades)[number]["id"]>(p.condition === "NEW" ? "new" : "excellent");
@@ -67,8 +86,8 @@ export function ProductView({ slug }: { slug: string }) {
       <MobileBar
         right={
           <>
-            <IconButton icon="share" label="Share" />
-            <IconButton icon="heart" label="Save" />
+            <IconButton icon="share" label={shared ? "Link copied" : "Share"} onClick={share} />
+            <IconButton icon="heart" label={saved ? "Remove from saved" : "Save"} onClick={() => toggle(p.slug)} className={saved ? "!text-[#e0245e]" : ""} />
             <IconButton icon="cart" label="Cart" href="/cart" badge={count} />
           </>
         }
@@ -90,17 +109,17 @@ export function ProductView({ slug }: { slug: string }) {
                 key={p.slug}
                 image={p.image}
                 frames={p.frames}
-                alt={`${p.name} in ${p.colors[color].name}`}
+                alt={p.name}
                 zoom={views[view]}
                 priority
                 onDragStateChange={(d) => d && setHint(false)}
               />
-              <span className="absolute left-3.5 top-3.5 rounded-full border border-black/10 bg-white px-3 py-1.5 font-mono text-[10px] tracking-[0.08em] md:left-6 md:top-6 md:text-[11px]">
+              <span className="absolute left-3.5 top-3.5 rounded-full border border-black/10 bg-white px-3 py-1.5 font-mono text-xs tracking-[0.08em] md:left-6 md:top-6">
                 {g.badge}
               </span>
               <div className="absolute right-6 top-6 hidden gap-2 md:flex">
-                <IconButton icon="share" label="Share" className="!bg-white" />
-                <IconButton icon="heart" label="Save" className="!bg-white" />
+                <IconButton icon="share" label={shared ? "Link copied" : "Share"} onClick={share} className="!bg-white" />
+                <IconButton icon="heart" label={saved ? "Remove from saved" : "Save"} onClick={() => toggle(p.slug)} className={`!bg-white ${saved ? "!text-[#e0245e]" : ""}`} />
               </div>
               <span
                 className={`pointer-events-none absolute bottom-3.5 right-3.5 flex items-center gap-2 rounded-full border border-black/[0.08] bg-white px-3 py-2 text-xs font-bold transition-opacity duration-500 md:bottom-6 md:left-1/2 md:right-auto md:-translate-x-1/2 md:px-4 md:py-2.5 md:text-[13px] ${hint ? "opacity-100" : "opacity-0"}`}
@@ -141,7 +160,7 @@ export function ProductView({ slug }: { slug: string }) {
                 <span className="label">{p.brand}</span>
                 <span className="flex items-center gap-1.5 rounded-full bg-action/25 px-2.5 py-1 text-xs font-bold text-accent">
                   <span className="h-1.5 w-1.5 rounded-full bg-accent" />
-                  In stock · 4 left
+                  In stock
                 </span>
               </div>
               <h1 className="font-display text-[28px] font-bold tracking-[-0.03em] md:text-[40px]">{p.name}</h1>
@@ -165,8 +184,8 @@ export function ProductView({ slug }: { slug: string }) {
                   {showGrades ? "Hide grade guide" : "What the grades mean"}
                 </button>
               </div>
-              <div className="grid grid-cols-3 gap-2 md:gap-2.5">
-                {grades.map((x) => (
+              <div className={`grid gap-2 md:gap-2.5 ${offered.length === 1 ? "grid-cols-1" : "grid-cols-2"}`}>
+                {offered.map((x) => (
                   <button key={x.id} type="button" aria-pressed={grade === x.id} onClick={() => setGrade(x.id)} className="option flex flex-col gap-1 p-3 md:p-3.5">
                     <span className="text-sm font-bold">{x.label}</span>
                     <span className="num font-display text-[13px] font-semibold md:text-[15px]">{naira(base + x.delta + sDelta)}</span>
@@ -278,7 +297,7 @@ export function ProductView({ slug }: { slug: string }) {
 
         <div className="grid gap-4 md:gap-6 lg:grid-cols-3">
           <Panel title="Condition report">
-            <p className="-mt-2 mb-1 text-sm font-medium text-muted">Checked by our lab on 26 Nov 2026</p>
+            <p className="-mt-2 mb-1 text-sm font-medium text-muted">Checked by our lab before it ships</p>
             <Table
               rows={[
                 [p.kind === "phone" ? "Battery health" : "Battery", g.id === "new" ? "100%, sealed" : g.id === "excellent" ? "92%" : "86%"],
@@ -422,7 +441,7 @@ function Anatomy({ image, items, name, kind }: { image: string; items: [string, 
       <ul className="relative mt-6 grid grid-cols-2 gap-2 lg:hidden">
         {items.map(([k, v]) => (
           <li key={k} className="rounded-xl bg-ground px-3 py-2.5">
-            <p className="font-mono text-[10px] tracking-[0.12em] text-accent uppercase">{k}</p>
+            <p className="font-mono text-xs tracking-[0.12em] text-accent uppercase">{k}</p>
             <p className="text-sm font-bold">{v}</p>
           </li>
         ))}
@@ -434,7 +453,7 @@ function Anatomy({ image, items, name, kind }: { image: string; items: [string, 
 function Callout({ k, v, side, delay }: { k: string; v: string; side: "left" | "right"; delay: number }) {
   const label = (
     <div className="shrink-0 rounded-[14px] bg-ground px-4 py-3">
-      <p className="font-mono text-[10px] tracking-[0.14em] text-accent uppercase">{k}</p>
+      <p className="font-mono text-xs tracking-[0.14em] text-accent uppercase">{k}</p>
       <p className="text-[15px] font-bold">{v}</p>
     </div>
   );

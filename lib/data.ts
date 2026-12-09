@@ -202,6 +202,15 @@ export const grades = [
   { id: "good", label: "Good", note: "Light marks · battery 85%+", delta: -130_000, warranty: "6-month warranty", badge: "UK USED · GRADE B" },
 ] as const;
 
+/** Grades a listing can be bought in: a sealed new device is only "Brand new"; used and refurbished ones are Excellent or Good. */
+export const gradesFor = (condition: Condition) => grades.filter((g) => (condition === "NEW" ? g.id === "new" : g.id !== "new"));
+
+/** The grade label a product is added to the cart with when no grade was chosen (cards, hero). */
+export const defaultGrade = (condition: Condition) => gradesFor(condition)[0].label;
+
+/** Warranty that comes with a grade label in the cart. */
+export const warrantyFor = (gradeLabel: string) => (gradeLabel === "Brand new" ? "1-year warranty" : "6-month warranty");
+
 export const storageOptions = [
   { id: "256GB", delta: 0 },
   { id: "512GB", delta: 180_000 },
