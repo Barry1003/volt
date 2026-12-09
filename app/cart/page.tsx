@@ -3,10 +3,12 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Footer, MobileActionBar, MobileBar, SiteHeader } from "@/components/chrome";
+import { ChargeBar } from "@/components/ChargeBar";
 import { Icon } from "@/components/icons";
+import { RollingNumber } from "@/components/RollingNumber";
 import { CartItem, useCart } from "@/lib/cart";
 import { deliveryFee, plural } from "@/lib/cart-math";
-import { careFor, FREE_DELIVERY_FROM, naira, warrantyFor } from "@/lib/data";
+import { careFor, naira, warrantyFor } from "@/lib/data";
 import { useWishlist } from "@/lib/wishlist";
 
 export default function CartPage() {
@@ -35,10 +37,10 @@ export default function CartPage() {
         </div>
 
         {!ready ? (
-          <div className="skeleton h-64 rounded-3xl" />
+          <div className="skeleton h-64 rounded-[16px]" />
         ) : items.length === 0 ? (
           <div className="card flex flex-col items-center gap-3 px-6 py-20 text-center">
-            <span className="grid h-14 w-14 place-items-center rounded-full bg-ground">
+            <span className="grid h-14 w-14 place-items-center rounded-[16px] border border-line">
               <Icon name="cart" size={24} />
             </span>
             <h2 className="font-display text-xl font-semibold">Your cart is empty</h2>
@@ -50,13 +52,15 @@ export default function CartPage() {
         ) : (
           <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:gap-8">
             <div className="flex min-w-0 flex-1 flex-col gap-3.5 md:gap-4">
-              <DeliveryProgress subtotal={subtotal} />
+              <div className="card px-4 py-4 md:px-5">
+                <ChargeBar subtotal={subtotal} />
+              </div>
               {items.map((i) => (
                 <Line key={i.id} item={i} setQty={setQty} remove={remove} toggleCare={toggleCare} saveForLater={saveForLater} />
               ))}
               {laptopWithoutCare && (
                 <div className="card flex items-center gap-4 px-4 py-4 md:px-5">
-                  <span className="hidden h-11 w-11 place-items-center rounded-[14px] bg-ground md:grid">
+                  <span className="hidden h-11 w-11 place-items-center rounded-[10px] border border-line md:grid">
                     <Icon name="shield" size={22} />
                   </span>
                   <div className="flex flex-1 flex-col gap-0.5">
@@ -77,16 +81,16 @@ export default function CartPage() {
                 {careTotal > 0 && <SumRow k="Volt Care" v={naira(careTotal)} />}
                 <SumRow k="Delivery" v={delivery ? naira(delivery) : "Free"} accent={!delivery} />
               </dl>
-              <div className="flex items-center justify-between border-t border-black/[0.08] pt-4">
+              <div className="flex items-center justify-between border-t border-line pt-4">
                 <span className="text-[17px] font-bold">Total</span>
-                <span className="num font-display text-[22px] font-bold md:text-[28px]">{naira(total)}</span>
+                <RollingNumber value={naira(total)} className="num font-display text-[22px] font-bold md:text-[28px]" />
               </div>
               <Link href="/checkout" className="btn btn-primary hidden py-[18px] text-base md:flex">
                 <span className="num">Check out · {naira(total)}</span>
               </Link>
               <div className="hidden flex-wrap justify-center gap-2 md:flex">
                 {["Card", "Bank transfer", "Pay on delivery"].map((m) => (
-                  <span key={m} className="rounded-full bg-ground px-2.5 py-1 text-xs font-bold text-ink-2">
+                  <span key={m} className="tag border border-line text-ink-2">
                     {m}
                   </span>
                 ))}
@@ -117,28 +121,7 @@ function SumRow({ k, v, accent }: { k: string; v: string; accent?: boolean }) {
   return (
     <div className="flex justify-between">
       <dt className="font-medium text-muted">{k}</dt>
-      <dd className={`num font-bold ${accent ? "text-accent" : ""}`}>{v}</dd>
-    </div>
-  );
-}
-
-function DeliveryProgress({ subtotal }: { subtotal: number }) {
-  const free = subtotal >= FREE_DELIVERY_FROM;
-  return (
-    <div className="flex items-center gap-3.5 rounded-[18px] border border-accent-line/40 bg-action/20 px-4 py-3.5 md:px-5 md:py-4">
-      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-ink text-action">
-        <Icon name="truck" size={18} />
-      </span>
-      <div className="flex flex-1 flex-col gap-1">
-        <span className="text-[15px] font-bold">{free ? "Free delivery unlocked" : `${naira(FREE_DELIVERY_FROM - subtotal)} away from free delivery`}</span>
-        {free ? (
-          <span className="text-[13px] font-medium text-ink-2">Orders over ₦500,000 ship free. Arrives tomorrow if you order by 6pm.</span>
-        ) : (
-          <span className="mt-1 h-1.5 overflow-hidden rounded-full bg-black/10">
-            <span className="block h-full rounded-full bg-accent-line transition-all duration-500" style={{ width: `${(subtotal / FREE_DELIVERY_FROM) * 100}%` }} />
-          </span>
-        )}
-      </div>
+      <dd className={`num font-bold ${accent ? "text-success" : ""}`}>{v}</dd>
     </div>
   );
 }
@@ -157,9 +140,9 @@ function Line({
   saveForLater: (id: string, slug: string) => void;
 }) {
   return (
-    <div className="animate-fade-up overflow-hidden rounded-[20px] border border-black/[0.06] bg-white md:rounded-3xl">
+    <div className="overflow-hidden rounded-[16px] border border-line bg-surface">
       <div className="flex gap-3.5 p-3 md:gap-5 md:p-5 md:pr-6">
-        <Link href={`/product/${i.slug}`} className="relative h-24 w-24 shrink-0 overflow-hidden rounded-[14px] bg-plate md:h-[130px] md:w-[150px] md:rounded-2xl">
+        <Link href={`/product/${i.slug}`} className="relative h-24 w-24 shrink-0 overflow-hidden rounded-[10px] bg-plate md:h-[130px] md:w-[150px]">
           <Image src={i.image} alt={i.name} fill sizes="150px" className="object-contain p-2.5" />
         </Link>
         <div className="flex min-w-0 flex-1 flex-col gap-1 md:gap-1.5">
@@ -172,8 +155,8 @@ function Line({
             <span className="md:hidden"> · {i.grade}</span>
           </span>
           <div className="hidden gap-2 md:flex">
-            <span className="rounded-full bg-ground px-2.5 py-1 text-xs font-bold">{i.grade}</span>
-            <span className="rounded-full bg-ground px-2.5 py-1 text-xs font-bold">{warrantyFor(i.grade)}</span>
+            <span className="tag border border-line">{i.grade}</span>
+            <span className="tag border border-line">{warrantyFor(i.grade)}</span>
           </div>
           <span className="num font-display text-base font-bold md:hidden">{naira(i.price)}</span>
           <div className="mt-auto flex items-center justify-between gap-3 pt-1 md:justify-start md:gap-5">
@@ -190,13 +173,13 @@ function Line({
           </div>
         </div>
         <div className="hidden flex-col items-end gap-3.5 md:flex">
-          <span className="num font-display text-xl font-bold">{naira(i.price * i.qty)}</span>
+          <RollingNumber value={naira(i.price * i.qty)} className="num font-display text-xl font-bold" />
           <Stepper item={i} setQty={setQty} />
         </div>
       </div>
       {i.care && (
-        <div className="flex items-center gap-3 border-t border-black/[0.08] bg-soft px-3.5 py-3 md:px-5 md:py-3.5">
-          <span className="grid h-6 w-6 place-items-center rounded-full bg-ink text-action">
+        <div className="flex items-center gap-3 border-t border-line px-3.5 py-3 md:px-5 md:py-3.5">
+          <span className="grid h-6 w-6 place-items-center rounded-[6px] bg-ink text-white">
             <Icon name="shield" size={13} />
           </span>
           <span className="flex flex-1 flex-col">
@@ -217,11 +200,11 @@ function Line({
 
 function Stepper({ item, setQty }: { item: CartItem; setQty: (id: string, n: number) => void }) {
   return (
-    <div className="flex items-center rounded-full border border-black/[0.12] bg-white">
+    <div className="flex items-center rounded-[10px] border border-line bg-surface">
       <button aria-label="Decrease quantity" disabled={item.qty <= 1} onClick={() => setQty(item.id, item.qty - 1)} className="grid h-11 w-11 place-items-center disabled:text-faint">
         <Icon name="minus" size={15} strokeWidth={2} />
       </button>
-      <span className="num w-6 text-center font-display font-semibold">{item.qty}</span>
+      <RollingNumber value={String(item.qty)} className="num w-6 justify-center font-display font-semibold" />
       <button aria-label="Increase quantity" disabled={item.qty >= 9} onClick={() => setQty(item.id, item.qty + 1)} className="grid h-11 w-11 place-items-center disabled:text-faint">
         <Icon name="plus" size={15} strokeWidth={2} />
       </button>

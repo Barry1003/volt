@@ -115,7 +115,7 @@ export function Explore() {
       <SiteHeader mobileHome />
       <main className="mx-auto flex w-full max-w-[1440px] flex-col gap-6 px-4 pb-32 pt-3 md:gap-10 md:px-8 md:pb-20 md:pt-7">
         {/* mobile search */}
-        <label className="flex items-center gap-2.5 rounded-full border border-black/[0.08] bg-white/70 py-2 pl-4 pr-2 md:hidden">
+        <label className="flex h-12 items-center gap-2.5 rounded-[10px] border border-line bg-surface pl-3.5 pr-1 md:hidden">
           <Icon name="search" size={18} className="text-muted-2" />
           <input
             ref={mobileSearch}
@@ -125,7 +125,7 @@ export function Explore() {
             placeholder="Search phones, laptops…"
             className="min-w-0 flex-1 bg-transparent text-base font-medium outline-none placeholder:text-faint"
           />
-          <button type="button" onClick={() => setSheet(true)} aria-label="Open filters" className="grid h-9 w-9 place-items-center rounded-full bg-action text-on-action">
+          <button type="button" onClick={() => setSheet(true)} aria-label="Open filters" className="grid h-10 w-10 place-items-center rounded-[8px] text-ink">
             <Icon name="sliders" size={16} />
           </button>
         </label>
@@ -136,7 +136,6 @@ export function Explore() {
         <section className="flex flex-col gap-4 md:gap-5">
           <div className="flex items-end justify-between gap-4">
             <div className="flex flex-col gap-1.5">
-              <p className="label !text-accent hidden md:block">Explore</p>
               <h1 className="flex items-baseline gap-3 font-display text-[26px] font-bold tracking-[-0.03em] md:text-[40px]">
                 {titles[cat] ?? "All gadgets"}
                 <span className="num font-sans text-[13px] font-medium tracking-normal text-muted-2 md:text-[15px]">
@@ -145,7 +144,7 @@ export function Explore() {
               </h1>
             </div>
             <div className="hidden items-center gap-3 md:flex">
-              <label className="hidden items-center gap-2 rounded-full border border-black/[0.08] bg-white/70 px-4 py-2.5 md:flex">
+              <label className="hidden h-11 items-center gap-2 rounded-[10px] border border-line bg-surface px-3.5 md:flex">
                 <Icon name="search" size={16} className="text-muted-2" />
                 <input
                   ref={deskSearch}
@@ -169,11 +168,11 @@ export function Explore() {
           </div>
           {/* mobile toolbar */}
           <div className="flex items-center gap-2 md:hidden">
-            <button type="button" onClick={() => setSheet(true)} className="flex items-center gap-2 rounded-full border border-accent-line bg-action/15 px-3.5 py-2.5 text-[13px] font-bold text-accent">
+            <button type="button" onClick={() => setSheet(true)} className="flex h-11 items-center gap-2 rounded-[10px] border border-line bg-surface px-3.5 text-[14px] font-semibold">
               <Icon name="sliders" size={16} />
               Filters
               {activeChips.length > 0 && (
-                <span className="grid h-5 min-w-5 place-items-center rounded-full bg-action px-1 text-xs text-on-action">{activeChips.length}</span>
+                <span className="grid h-5 min-w-5 place-items-center rounded-[6px] bg-ink px-1 text-xs text-white">{activeChips.length}</span>
               )}
             </button>
             <SortSelect sort={sort} setSort={setSort} grow />
@@ -191,8 +190,8 @@ export function Explore() {
                 </button>
               </div>
               <FilterControls f={f} setF={setF} />
-              <Link href="/repairs" className="flex flex-col gap-2.5 rounded-[18px] border border-accent-line/40 bg-action/15 p-4 transition hover:bg-action/25">
-                <Icon name="wrench" size={20} className="text-accent" />
+              <Link href="/repairs" className="flex flex-col gap-2.5 rounded-[10px] border border-line p-4 transition-colors duration-150 hover:border-black/25">
+                <Icon name="wrench" size={20} />
                 <span className="text-sm font-bold leading-5">Device acting up? We fix it in 24 hrs.</span>
                 <span className="text-[13px] font-bold text-accent">Book a repair →</span>
               </Link>
@@ -205,7 +204,7 @@ export function Explore() {
               <div className="flex flex-wrap items-center gap-2">
                 <span className="hidden text-[13px] font-medium text-muted-2 md:inline">Showing {list.length} for</span>
                 {activeChips.map((c) => (
-                  <button key={c.label} onClick={c.clear} className="flex items-center gap-1.5 rounded-full bg-black/[0.06] py-1.5 pl-3 pr-2 text-xs font-semibold" aria-label={`Remove ${c.label}`}>
+                  <button key={c.label} onClick={c.clear} className="flex min-h-9 items-center gap-1.5 rounded-[8px] border border-line bg-surface py-1.5 pl-3 pr-2 text-[13px] font-semibold" aria-label={`Remove ${c.label}`}>
                     {c.label} <Icon name="x" size={12} strokeWidth={2.2} className="text-muted-2" />
                   </button>
                 ))}
@@ -229,8 +228,8 @@ export function Explore() {
                 </p>
                 <span className="h-[3px] w-[200px] overflow-hidden rounded bg-black/10">
                   <span
-                    className="block h-full bg-accent-line transition-all duration-500"
-                    style={{ width: `${(Math.min(shown, list.length) / list.length) * 100}%` }}
+                    className="block h-full origin-left bg-ink transition-transform duration-[420ms] ease-[cubic-bezier(.2,.8,.2,1)]"
+                    style={{ transform: `scaleX(${Math.min(shown, list.length) / list.length})` }}
                   />
                 </span>
                 {shown < list.length && (
@@ -270,17 +269,17 @@ function RepairPromo({ className }: { className: string }) {
     <div className={`col-span-full gap-4 ${className}`}>
       <Link
         href="/repairs"
-        className="group relative flex h-[150px] flex-1 overflow-hidden rounded-[22px] bg-action p-5 md:h-[240px] md:rounded-3xl md:p-9"
+        className="group relative flex h-[160px] flex-1 overflow-hidden rounded-[16px] bg-ink p-5 md:h-[240px] md:p-9"
       >
         <div className="relative z-10 flex flex-col gap-2.5 md:gap-3.5">
-          <span className="font-mono text-xs tracking-[0.2em] text-on-action/70 md:text-xs">REPAIR LAB</span>
-          <span className="font-display text-xl font-bold leading-[1.15] tracking-[-0.03em] text-on-action md:text-[34px]">
+          <span className="text-[13px] font-semibold text-white/70">Repair lab</span>
+          <span className="font-display text-xl font-bold leading-[1.15] tracking-[-0.03em] text-white md:text-[34px]">
             Cracked screen?
             <br />
             Fixed in 24 hours.
           </span>
-          <span className="btn mt-1 w-fit bg-on-action px-3.5 py-2 text-xs text-white md:px-5 md:py-3 md:text-sm">
-            Book a repair <Icon name="arrow" size={14} strokeWidth={2} className="text-action" />
+          <span className="btn btn-primary mt-1 w-fit px-4 text-sm md:px-5">
+            Book a repair <Icon name="arrow" size={14} strokeWidth={2} />
           </span>
         </div>
         <div className="absolute -bottom-6 right-[-10px] h-[180px] w-[170px] rotate-[14deg] transition-transform duration-500 group-hover:rotate-[10deg] md:bottom-[-30px] md:right-6 md:h-[290px] md:w-[270px]">
@@ -295,7 +294,7 @@ function RepairPromo({ className }: { className: string }) {
           ] as const
         ).map(([icon, t, s]) => (
           <div key={t} className="card flex flex-1 items-center gap-4 px-[22px]">
-            <span className="grid h-12 w-12 place-items-center rounded-2xl bg-action/20 text-accent">
+            <span className="grid h-12 w-12 place-items-center rounded-[10px] border border-line">
               <Icon name={icon} size={22} />
             </span>
             <span className="flex flex-col gap-1">
@@ -335,9 +334,9 @@ function EmptyResults({ cat, reset }: { cat: string; reset: () => void }) {
 
 function SortSelect({ sort, setSort, grow }: { sort: string; setSort: (s: string) => void; grow?: boolean }) {
   return (
-    <label className={`relative flex items-center gap-2 rounded-full border border-black/[0.08] bg-white/70 py-2.5 pl-4 pr-3 text-[13px] md:text-sm ${grow ? "flex-1" : ""}`}>
+    <label className={`relative flex h-11 items-center gap-2 rounded-[10px] border border-line bg-surface pl-3.5 pr-3 text-[14px] ${grow ? "flex-1" : ""}`}>
       <span className="hidden font-medium text-muted-2 md:inline">Sort:</span>
-      <span className="font-bold">{sorts.find((s) => s.id === sort)?.label}</span>
+      <span className="font-semibold">{sorts.find((s) => s.id === sort)?.label}</span>
       <Icon name="down" size={16} className="ml-auto text-muted-2" />
       <select aria-label="Sort products" value={sort} onChange={(e) => setSort(e.target.value)} className="absolute inset-0 cursor-pointer opacity-0">
         {sorts.map((s) => (
@@ -373,11 +372,11 @@ function FilterControls({ f, setF, chips = false }: { f: Filters; setF: React.Di
             return (
               <label key={b} className="flex cursor-pointer items-center gap-2.5">
                 <input type="checkbox" checked={on} onChange={() => toggle("brands", b)} className="peer sr-only" />
-                <span className={`grid h-[18px] w-[18px] place-items-center rounded-md border transition peer-focus-visible:ring-2 peer-focus-visible:ring-ink ${on ? "border-action bg-action" : "border-black/25"}`}>
+                <span className={`grid h-[18px] w-[18px] place-items-center rounded-md border transition peer-focus-visible:ring-2 peer-focus-visible:ring-ink ${on ? "border-ink bg-ink text-white" : "border-black/25"}`}>
                   {on && <Icon name="check" size={12} strokeWidth={2.6} />}
                 </span>
                 <span className={`flex-1 text-sm ${on ? "font-bold" : "font-medium text-ink-2"}`}>{b}</span>
-                <span className="num font-mono text-xs text-muted-2">{products.filter((p) => p.brand === b).length}</span>
+                <span className="num text-xs font-medium text-muted-2">{products.filter((p) => p.brand === b).length}</span>
               </label>
             );
           })
@@ -388,7 +387,7 @@ function FilterControls({ f, setF, chips = false }: { f: Filters; setF: React.Di
         <legend className="label mb-3.5">Price</legend>
         <div className="relative h-5">
           <span className="absolute inset-x-0 top-2 h-1 rounded bg-black/10" />
-          <span className="absolute top-2 h-1 rounded bg-accent-line" style={{ left: `${pct(f.min)}%`, right: `${100 - pct(f.max)}%` }} />
+          <span className="absolute top-2 h-1 rounded bg-ink" style={{ left: `${pct(f.min)}%`, right: `${100 - pct(f.max)}%` }} />
           <input
             type="range"
             aria-label="Minimum price"
@@ -417,7 +416,7 @@ function FilterControls({ f, setF, chips = false }: { f: Filters; setF: React.Di
               ["Max", f.max],
             ] as const
           ).map(([l, v]) => (
-            <div key={l} className="flex flex-1 flex-col gap-0.5 rounded-xl border border-black/[0.08] bg-black/[0.02] px-3 py-2">
+            <div key={l} className="flex flex-1 flex-col gap-0.5 rounded-[10px] border border-line px-3 py-2">
               <span className="text-xs font-medium text-muted-2">{l}</span>
               <span className="num text-sm font-bold">{chips ? naira(v) : nairaShort(v)}</span>
             </div>
@@ -427,7 +426,7 @@ function FilterControls({ f, setF, chips = false }: { f: Filters; setF: React.Di
       <hr className="border-black/[0.06]" />
       <fieldset>
         <legend className="label mb-3.5">Condition</legend>
-        <div className="flex gap-1 rounded-[14px] bg-black/[0.04] p-1">
+        <div className="flex gap-1 rounded-[10px] bg-black/[0.05] p-1">
           {(["NEW", "UK USED", "REFURBISHED"] as Condition[]).map((c) => {
             const on = f.condition === c;
             return (
@@ -436,7 +435,7 @@ function FilterControls({ f, setF, chips = false }: { f: Filters; setF: React.Di
                 type="button"
                 aria-pressed={on}
                 onClick={() => setF((x) => ({ ...x, condition: on ? null : c }))}
-                className={`flex-1 rounded-[10px] py-2.5 text-xs font-bold transition ${on ? "bg-white text-ink shadow-sm" : "text-muted-2 hover:text-ink"}`}
+                className={`min-h-10 flex-1 rounded-[8px] text-[13px] font-semibold transition-colors duration-150 ${on ? "bg-white text-ink shadow-sm" : "text-muted-2 hover:text-ink"}`}
               >
                 {c === "REFURBISHED" && !chips ? "Refurb" : conditionLabel[c]}
               </button>
@@ -456,7 +455,7 @@ function FilterControls({ f, setF, chips = false }: { f: Filters; setF: React.Di
                 type="button"
                 aria-pressed={on}
                 onClick={() => toggle("storage", s)}
-                className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition ${on ? "border-accent-line bg-action/20 text-accent" : "border-black/10 bg-black/[0.02] text-ink-2 hover:border-black/25"}`}
+                className={`min-h-9 rounded-[8px] border px-3 text-[13px] font-semibold transition-colors duration-150 ${on ? "border-ink bg-ink text-white" : "border-line bg-surface text-ink-2 hover:border-black/25"}`}
               >
                 {s}
               </button>
@@ -481,12 +480,12 @@ function FilterSheet({ f, setF, count, close }: { f: Filters; setF: React.Dispat
   return (
     <div className="fixed inset-0 z-50 md:hidden" role="dialog" aria-modal="true" aria-label="Filters">
       <button aria-label="Close filters" onClick={close} className="absolute inset-0 animate-fade-in bg-ink/55" />
-      <div className="absolute inset-x-0 bottom-0 flex max-h-[88vh] animate-slide-up flex-col rounded-t-[28px] bg-white">
+      <div className="absolute inset-x-0 bottom-0 flex max-h-[88vh] animate-slide-up flex-col rounded-t-[16px] bg-white">
         <div className="flex flex-col gap-3 px-5 pt-3">
           <span className="mx-auto h-[5px] w-10 rounded-full bg-black/15" />
           <div className="flex items-center justify-between">
             <h2 className="font-display text-[22px] font-bold">Filters</h2>
-            <button onClick={close} aria-label="Close" className="grid h-10 w-10 place-items-center rounded-full bg-ground">
+            <button onClick={close} aria-label="Close" className="grid h-11 w-11 place-items-center rounded-[10px] border border-line">
               <Icon name="x" size={16} />
             </button>
           </div>

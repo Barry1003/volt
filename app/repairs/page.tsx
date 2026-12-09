@@ -94,25 +94,25 @@ export default function RepairsPage() {
       <main className="mx-auto flex w-full max-w-[1440px] flex-col gap-6 px-4 pb-44 pt-2 md:gap-8 md:px-8 md:pb-24 md:pt-7">
         {/* Bento hero */}
         <section className="flex flex-col gap-4 lg:flex-row">
-          <div className="relative flex min-h-[220px] flex-1 overflow-hidden rounded-3xl bg-action p-5 md:min-h-[340px] md:rounded-[28px] md:p-11">
+          <div className="relative flex min-h-[220px] flex-1 overflow-hidden rounded-[24px] bg-ink p-5 text-white md:min-h-[340px] md:p-11">
             <div className="relative z-10 flex max-w-[58%] flex-col gap-3 md:max-w-[460px] md:gap-4">
-              <span className="font-mono text-xs tracking-[0.2em] text-on-action md:text-xs">REPAIR LAB</span>
-              <h1 className="font-display text-[22px] font-bold leading-[1.15] tracking-[-0.03em] text-on-action md:text-[46px] md:leading-[1.1]">
+              <span className="label text-white/70">Repair lab</span>
+              <h1 className="font-display text-[22px] font-bold leading-[1.15] tracking-[-0.03em] md:text-[46px] md:leading-[1.1]">
                 Fixed properly, usually the same day.
               </h1>
-              <p className="hidden text-base font-medium leading-6 text-[#1f2400] md:block">
+              <p className="hidden text-base font-medium leading-6 text-white/75 md:block">
                 Screens, batteries, charging ports and water damage for phones and laptops. You see the price before you book.
               </p>
               <div className="flex flex-col gap-1.5 md:hidden">
                 {["2–4 hours", "90-day warranty", "Pay after the fix"].map((c) => (
-                  <span key={c} className="w-fit rounded-full bg-on-action px-2 py-0.5 text-xs font-bold text-action">
+                  <span key={c} className="tag w-fit border border-white/25 text-white">
                     {c}
                   </span>
                 ))}
               </div>
             </div>
-            <div className="absolute -right-8 top-6 h-[200px] w-[160px] -rotate-[10deg] md:right-6 md:top-2 md:h-[340px] md:w-[300px]">
-              <Image src="/products/cracked-phone.webp" alt="Phone with a cracked screen" fill priority sizes="300px" className="object-contain" />
+            <div className="absolute -right-8 top-6 h-[200px] w-[160px] md:right-6 md:top-2 md:h-[340px] md:w-[300px]">
+              <Image src="/products/cracked-phone.webp" alt="Phone with a cracked screen" fill preload sizes="300px" className="object-contain" />
             </div>
           </div>
           <div className="hidden w-[480px] flex-col gap-4 lg:flex">
@@ -123,8 +123,8 @@ export default function RepairsPage() {
                 ["wallet", "Pay after the fix", "Nothing to pay when you book. Diagnosis is free"],
               ] as [IconName, string, string][]
             ).map(([icon, t, s]) => (
-              <div key={t} className="card flex flex-1 items-center gap-4 rounded-[22px] px-[22px]">
-                <span className="grid h-[42px] w-[42px] shrink-0 place-items-center rounded-[14px] bg-ink text-action">
+              <div key={t} className="card flex flex-1 items-center gap-4 px-[22px]">
+                <span className="grid h-[42px] w-[42px] shrink-0 place-items-center rounded-[10px] border border-line">
                   <Icon name={icon} size={20} />
                 </span>
                 <span className="flex flex-col gap-0.5">
@@ -199,7 +199,7 @@ export default function RepairsPage() {
             <Step n={4} title="Pick a time">
               <div className="grid grid-cols-4 gap-2 md:grid-cols-5 md:gap-2.5">
                 {days.length === 0
-                  ? Array.from({ length: 5 }).map((_, k) => <span key={k} className={`skeleton h-[62px] rounded-[14px] ${k === 4 ? "hidden md:block" : ""}`} />)
+                  ? Array.from({ length: 5 }).map((_, k) => <span key={k} className={`skeleton h-[62px] rounded-[10px] ${k === 4 ? "hidden md:block" : ""}`} />)
                   : days.map((d, k) => {
                       const on = k === day;
                       return (
@@ -208,7 +208,7 @@ export default function RepairsPage() {
                           type="button"
                           aria-pressed={on}
                           onClick={() => setDay(k)}
-                          className={`flex flex-col items-center gap-0.5 rounded-[14px] border py-2.5 transition md:py-3 ${on ? "border-ink bg-ink text-white" : "border-black/10 bg-white hover:border-black/25"} ${k === 4 ? "hidden md:flex" : ""}`}
+                          className={`flex flex-col items-center gap-0.5 rounded-[10px] border py-2.5 transition md:py-3 ${on ? "border-ink bg-ink text-white" : "border-line bg-surface hover:border-ink/25"} ${k === 4 ? "hidden md:flex" : ""}`}
                         >
                           <span className={`text-xs font-medium ${on ? "text-white/70" : "text-muted"}`}>{k === 0 ? "Today" : weekday(d)}</span>
                           <span className="text-[15px] font-bold">
@@ -230,7 +230,7 @@ export default function RepairsPage() {
                       disabled={!open}
                       aria-pressed={on}
                       onClick={() => setSlot(s)}
-                      className={`num rounded-full border py-3 text-sm font-bold transition ${on ? "border-action bg-action text-on-action" : "border-black/10 bg-white hover:border-black/25"} disabled:cursor-not-allowed disabled:text-[#B0B2B8] disabled:line-through disabled:hover:border-black/10`}
+                      className={`num min-h-11 rounded-[10px] border py-3 text-sm font-bold transition ${on ? "border-ink bg-ink text-white" : "border-line bg-surface hover:border-ink/25"} disabled:cursor-not-allowed disabled:text-[#B0B2B8] disabled:line-through disabled:hover:border-line`}
                     >
                       {s}
                     </button>
@@ -271,7 +271,7 @@ export default function RepairsPage() {
                 </div>
               ))}
             </dl>
-            <div className="flex items-center justify-between border-t border-black/[0.08] pt-4">
+            <div className="flex items-center justify-between border-t border-line pt-4">
               <span className="flex flex-col">
                 <span className="text-[17px] font-bold">Price</span>
                 <span className="text-xs font-medium text-muted">{p.price ? `Parts, fitting and test${pickupFee ? " + pickup" : ""}` : "We’ll quote after a free check"}</span>
@@ -281,7 +281,7 @@ export default function RepairsPage() {
             <button onClick={book} disabled={!canBook} className="btn btn-primary py-[18px] text-base disabled:opacity-50">
               {bookLabel}
             </button>
-            <p className="flex items-start gap-2.5 rounded-[14px] bg-ground px-3.5 py-3 text-[13px] font-medium leading-[19px] text-ink-2">
+            <p className="flex items-start gap-2.5 rounded-[10px] border border-line px-3.5 py-3 text-[13px] font-medium leading-[19px] text-ink-2">
               <Icon name="wallet" size={16} className="mt-0.5 shrink-0" />
               No payment now. You pay after we fix it and you’ve checked it.
             </p>
@@ -290,19 +290,19 @@ export default function RepairsPage() {
 
         <section className="flex flex-col gap-4 md:gap-5">
           <h2 className="font-display text-[22px] font-bold tracking-[-0.02em] md:text-[28px]">How it works</h2>
-          <div className="grid gap-3 md:grid-cols-3 md:gap-4">
+          <ol className="grid gap-3 md:grid-cols-3 md:gap-4">
             {[
-              ["01", "Book in a minute", "Choose your device, the problem and a time. You see the price upfront."],
-              ["02", "We check it first", "A technician confirms the fault in front of you. If the price changes, you decide before we start."],
-              ["03", "Fixed and tested", "We run the same 40-point check we use on every phone we sell, then you pay."],
+              ["1", "Book in a minute", "Choose your device, the problem and a time. You see the price upfront."],
+              ["2", "We check it first", "A technician confirms the fault in front of you. If the price changes, you decide before we start."],
+              ["3", "Fixed and tested", "We run the same 40-point check we use on every phone we sell, then you pay."],
             ].map(([n, t, s]) => (
-              <div key={n} className="card flex flex-col gap-2.5 rounded-[22px] px-6 py-6">
-                <span className="font-mono text-[13px] tracking-[0.1em] text-accent">{n}</span>
+              <li key={n} className="card flex flex-col gap-2.5 px-6 py-6">
+                <span className="grid h-6 w-6 place-items-center rounded-[6px] bg-ink text-xs font-bold text-white" aria-label={`Step ${n}`}>{n}</span>
                 <span className="font-display text-[19px] font-semibold tracking-[-0.02em]">{t}</span>
-                <span className="text-[15px] font-medium leading-[23px] text-muted">{s}</span>
-              </div>
+                <span className="text-[15px] font-medium leading-[23px] text-ink-2">{s}</span>
+              </li>
             ))}
-          </div>
+          </ol>
         </section>
       </main>
       <Footer />
@@ -332,7 +332,7 @@ function RField({ label, error, ...props }: { label: string; error?: string } & 
       </label>
       <input id={id} className="input" aria-invalid={!!error} aria-describedby={error ? `${id}-err` : undefined} {...props} />
       {error && (
-        <p id={`${id}-err`} className="text-[13px] font-medium text-[#c2410c]">
+        <p id={`${id}-err`} className="text-[13px] font-medium text-danger">
           {error}
         </p>
       )}
@@ -344,7 +344,7 @@ function Step({ n, title, children }: { n: number; title: string; children: Reac
   return (
     <section className="card flex flex-col gap-3.5 px-4 py-4 md:gap-4 md:px-7 md:py-6">
       <h3 className="flex items-center gap-3">
-        <span className="grid h-6 w-6 place-items-center rounded-full bg-ink text-xs font-bold text-white">{n}</span>
+        <span className="grid h-6 w-6 place-items-center rounded-[6px] bg-ink text-xs font-bold text-white">{n}</span>
         <span className="font-display text-[17px] font-semibold tracking-[-0.02em] md:text-xl">{title}</span>
       </h3>
       {children}
@@ -360,7 +360,7 @@ function Method({ icon, on, onClick, title, sub, price }: { icon: IconName; on: 
         <span className="text-[15px] font-bold">{title}</span>
         <span className="text-xs font-medium text-muted">{sub}</span>
       </span>
-      <span className={`num text-sm font-bold ${price === "Free" ? "text-accent" : ""}`}>{price}</span>
+      <span className={`num text-sm font-bold ${price === "Free" ? "text-success" : ""}`}>{price}</span>
     </button>
   );
 }

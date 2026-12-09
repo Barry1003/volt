@@ -27,12 +27,9 @@ export default function ProcessingPage() {
 
   return (
     <main className="flex min-h-screen flex-col items-center justify-center gap-4 px-8 text-center" aria-live="polite">
-      <span className="relative h-16 w-16 md:h-[72px] md:w-[72px]">
-        <span className="absolute inset-0 rounded-full border-[6px] border-black/10" />
-        <span
-          className="absolute inset-0 rounded-full border-[6px] border-transparent border-t-accent-line border-r-accent-line"
-          style={{ animation: "spin 0.9s linear infinite" }}
-        />
+      {/* a payment terminal's progress line rather than a spinner: fills over the wait, then the receipt page takes over */}
+      <span className="h-1 w-40 overflow-hidden rounded-full bg-ink/10 md:w-56" aria-hidden>
+        <span className="block h-full origin-left bg-ink" style={{ animation: "progress 2200ms cubic-bezier(.2,.8,.2,1) both" }} />
       </span>
       <h1 className="font-display text-2xl font-bold tracking-[-0.02em] md:text-[34px]">
         {order?.method === "cod" ? "Placing your order" : "Confirming your payment"}
@@ -40,7 +37,7 @@ export default function ProcessingPage() {
       <p className="max-w-md text-[15px] font-medium text-muted md:text-base">
         {order ? `${naira(order.total)} · ${method}. ` : ""}This takes a few seconds, please keep this page open.
       </p>
-      <span className="flex items-center gap-1.5 text-[13px] font-bold text-accent">
+      <span className="flex items-center gap-1.5 text-[13px] font-semibold text-ink-2">
         <Icon name="lock" size={14} /> Secured payment
       </span>
     </main>

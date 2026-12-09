@@ -37,6 +37,8 @@ type CartCtx = {
   clear: () => void;
   lastAdded: CartItem | null;
   drawerOpen: boolean;
+  /** Opens the added-to-cart drawer, e.g. once a fly-to-cart animation lands. */
+  openDrawer: () => void;
   closeDrawer: () => void;
   /** The most recent order. */
   order: Order | null;
@@ -85,6 +87,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const saveOrder = useCallback((o: Order) => orderStore.set((prev) => [o, ...prev.filter((x) => x.id !== o.id)].slice(0, 50)), []);
   const getOrder = useCallback((id: string) => orders.find((o) => o.id === id) ?? null, [orders]);
   const closeDrawer = useCallback(() => setDrawerOpen(false), []);
+  const openDrawer = useCallback(() => setDrawerOpen(true), []);
 
   const value = useMemo<CartCtx>(
     () => ({
@@ -98,13 +101,14 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       clear,
       lastAdded,
       drawerOpen,
+      openDrawer,
       closeDrawer,
       order: orders[0] ?? null,
       orders,
       getOrder,
       saveOrder,
     }),
-    [items, ready, add, setQty, remove, toggleCare, clear, lastAdded, drawerOpen, closeDrawer, orders, getOrder, saveOrder],
+    [items, ready, add, setQty, remove, toggleCare, clear, lastAdded, drawerOpen, openDrawer, closeDrawer, orders, getOrder, saveOrder],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

@@ -154,7 +154,7 @@ export default function TrackPage() {
         <SiteHeader />
         <MobileBar title="Pickup status" />
         <main className="mx-auto flex w-full max-w-[1440px] flex-col gap-4 px-4 pb-16 md:flex-row md:gap-6 md:px-8 md:pt-6">
-          <DeliveryMap progress={0} showRider={false} homeLabel="volt. store" className="h-[50vh] rounded-3xl md:h-[calc(100vh-140px)] md:flex-1" />
+          <DeliveryMap progress={0} showRider={false} homeLabel="volt. store" className="h-[50vh] rounded-[24px] md:h-[calc(100vh-140px)] md:flex-1" />
           <div className="card flex flex-col gap-3 p-6 md:w-[420px]">
             <p className="label">Order {o.id}</p>
             <h1 className="font-display text-2xl font-bold">Ready for pickup in about 2 hours</h1>
@@ -171,8 +171,8 @@ export default function TrackPage() {
       <section className="card flex flex-col gap-4 px-5 py-5 md:px-6 md:py-6">
         <div className="flex items-center justify-between">
           <span className="label">Order {o.id === "demo" ? "VLT-48213" : o.id}</span>
-          <span className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold ${trip.phase === "delivered" ? "bg-ground text-ink" : "bg-action/25 text-accent"}`}>
-            {trip.phase !== "delivered" && <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent" />}
+          <span className="tag flex items-center gap-1.5 border border-line">
+            {trip.phase !== "delivered" && <span className="ring-now h-1.5 w-1.5 rounded-full bg-success" />}
             {trip.phase === "delivered" ? "Complete" : "Live"}
           </span>
         </div>
@@ -187,14 +187,14 @@ export default function TrackPage() {
           {[0, 1, 2, 3].map((s) => {
             const fill = s < idx ? 1 : s === idx ? (s === 2 ? (trip.route / 0.96) : 0.5) : 0;
             return (
-              <span key={s} className="h-1.5 flex-1 overflow-hidden rounded-full bg-black/10">
-                <span className="block h-full rounded-full bg-accent-line transition-[width] duration-500" style={{ width: `${Math.min(1, fill) * 100}%` }} />
+              <span key={s} className="h-1.5 flex-1 overflow-hidden rounded-full bg-ink/10">
+                <span className="block h-full origin-left bg-ink transition-transform duration-[420ms] ease-[cubic-bezier(.2,.8,.2,1)]" style={{ transform: `scaleX(${Math.min(1, fill)})` }} />
               </span>
             );
           })}
         </div>
         {(trip.phase === "enroute" || trip.phase === "arriving") && (
-          <div className="flex items-center justify-between rounded-2xl bg-ink px-4 py-3 text-white">
+          <div className="flex items-center justify-between rounded-[16px] bg-ink px-4 py-3 text-white">
             <span className="flex flex-col">
               <span className="text-xs font-medium text-white/60">Delivery code · give it to the rider</span>
               <span className="font-mono text-2xl tracking-[0.3em] text-action">4821</span>
@@ -203,7 +203,7 @@ export default function TrackPage() {
           </div>
         )}
         {trip.phase === "delivered" && (
-          <div className="flex flex-col gap-3 rounded-2xl bg-ground p-4">
+          <div className="flex flex-col gap-3 rounded-[16px] border border-line p-4">
             <span className="text-sm font-bold">How was your delivery?</span>
             <div className="flex gap-1.5">
               {[1, 2, 3, 4, 5].map((n) => (
@@ -213,14 +213,14 @@ export default function TrackPage() {
                   aria-label={`${n} ${n === 1 ? "star" : "stars"}`}
                   aria-pressed={rating === n}
                   onClick={() => setRating(n)}
-                  className={`grid h-11 w-11 place-items-center rounded-full bg-white transition hover:text-[#F5A524] ${n <= rating ? "text-[#F5A524]" : "text-faint"}`}
+                  className={`grid h-11 w-11 place-items-center rounded-[10px] bg-surface transition hover:text-[#F5A524] ${n <= rating ? "text-[#F5A524]" : "text-faint"}`}
                 >
                   <Icon name="star" size={20} />
                 </button>
               ))}
             </div>
             {rating > 0 && <p className="text-[13px] font-medium text-muted">Thanks, your rating helps our riders.</p>}
-            <button onClick={trip.replay} className="flex w-fit items-center gap-1.5 text-[13px] font-bold text-accent">
+            <button onClick={trip.replay} className="flex min-h-11 w-fit items-center gap-1.5 text-[13px] font-bold text-ink-2">
               <Icon name="refresh" size={14} /> Replay the trip
             </button>
           </div>
@@ -229,7 +229,7 @@ export default function TrackPage() {
 
       {/* rider */}
       <section className={`card flex items-center gap-3.5 px-5 py-4 transition-opacity ${idx < 1 ? "opacity-60" : ""}`}>
-        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-ink font-display text-base font-bold text-action">TA</span>
+        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-ink font-display text-base font-bold text-white">TA</span>
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="flex items-center gap-1.5 text-[15px] font-bold">
             Tunde A.
@@ -239,10 +239,10 @@ export default function TrackPage() {
           </span>
           <span className="truncate text-[13px] font-medium text-muted">{idx < 1 ? "Assigned · heading to the store" : "Bajaj Boxer · LND 482 KJ"}</span>
         </span>
-        <a href="tel:+2348000000000" aria-label="Call rider" className="grid h-11 w-11 place-items-center rounded-full bg-action text-on-action">
+        <a href="tel:+2348000000000" aria-label="Call rider" className="grid h-11 w-11 place-items-center rounded-[10px] bg-action text-on-action">
           <Icon name="call" size={18} />
         </a>
-        <a href="sms:+2348000000000" aria-label="Message rider" className="grid h-11 w-11 place-items-center rounded-full border border-black/10 bg-white">
+        <a href="sms:+2348000000000" aria-label="Message rider" className="grid h-11 w-11 place-items-center rounded-[10px] border border-line bg-surface">
           <Icon name="chat" size={18} />
         </a>
       </section>
@@ -257,11 +257,11 @@ export default function TrackPage() {
             return (
               <li key={s.label} className="flex gap-4">
                 <span className="flex flex-col items-center">
-                  <span className={`grid h-[22px] w-[22px] place-items-center rounded-full ${done ? "bg-ink text-white" : now_ ? "bg-action" : "border-[1.5px] border-black/20 bg-white"}`}>
+                  <span className={`grid h-[22px] w-[22px] place-items-center rounded-full ${done ? "bg-ink text-white" : now_ ? "ring-now bg-action" : "border-[1.5px] border-ink/20 bg-surface"}`}>
                     {done && <Icon name="check" size={12} strokeWidth={2.6} />}
-                    {now_ && <span className="h-2 w-2 animate-ping rounded-full bg-accent-line" />}
+                    {now_ && <span className="h-2 w-2 rounded-full bg-ink" />}
                   </span>
-                  {k < steps.length - 1 && <span className={`min-h-7 w-0.5 flex-1 ${done ? "bg-ink/60" : "bg-black/[0.12]"}`} />}
+                  {k < steps.length - 1 && <span className={`min-h-7 w-0.5 flex-1 ${done ? "bg-ink/60" : "bg-ink/[0.12]"}`} />}
                 </span>
                 <span className="flex flex-1 items-start justify-between gap-3 pb-4">
                   <span className={`text-[15px] font-bold ${done || now_ ? "" : "text-muted-2"}`}>{s.label}</span>
@@ -278,7 +278,7 @@ export default function TrackPage() {
         <Detail icon="pin" title={`${o.street ?? ""}${o.street ? ", " : ""}${o.area}`} sub={`Delivering to ${o.name} · ${o.phone}`} />
         <div className="flex items-center gap-2">
           {o.items.slice(0, 3).map((i) => (
-            <span key={i.id} className="relative h-12 w-12 overflow-hidden rounded-xl bg-plate">
+            <span key={i.id} className="relative h-12 w-12 overflow-hidden rounded-[10px] bg-plate">
               <Image src={i.image} alt={i.name} fill sizes="48px" className="object-contain p-1" />
             </span>
           ))}
@@ -289,7 +289,7 @@ export default function TrackPage() {
             <span className="text-xs font-medium text-muted">{o.method === "cod" ? "Pay the rider on delivery" : "Paid"}</span>
           </span>
         </div>
-        <Link href="/repairs" className="flex items-center gap-2 text-[13px] font-bold text-accent">
+        <Link href="/repairs" className="flex min-h-11 items-center gap-2 text-[13px] font-bold text-ink-2">
           <Icon name="wrench" size={14} /> Problem with the order? Talk to us
         </Link>
       </section>
@@ -304,14 +304,14 @@ export default function TrackPage() {
       <main className="mx-auto hidden w-full max-w-[1440px] gap-6 px-8 pb-10 pt-6 md:flex">
         <div className="w-[420px] shrink-0">{panel}</div>
         <div className="sticky top-[100px] h-[calc(100vh-130px)] min-h-[560px] flex-1">
-          <DeliveryMap progress={trip.route} showRider={idx >= 1} homeLabel={`You · ${o.area}`} initialZoom={1} className="h-full rounded-[28px] border border-black/[0.06]" />
+          <DeliveryMap progress={trip.route} showRider={idx >= 1} homeLabel={`You · ${o.area}`} initialZoom={1} className="h-full rounded-[24px] border border-line" />
         </div>
       </main>
       {/* phone */}
       <main className="flex flex-col md:hidden">
         <DeliveryMap progress={trip.route} showRider={idx >= 1} homeLabel={`You · ${o.area}`} initialZoom={1.5} follow className="h-[48vh] min-h-[320px]" />
         <div className="relative z-10 -mt-6 rounded-t-[28px] bg-ground px-4 pb-12 pt-3">
-          <span className="mx-auto mb-3 block h-[5px] w-10 rounded-full bg-black/15" />
+          <span className="mx-auto mb-3 block h-[5px] w-10 rounded-full bg-ink/15" />
           {panel}
         </div>
       </main>
@@ -322,7 +322,7 @@ export default function TrackPage() {
 function Detail({ icon, title, sub }: { icon: IconName; title: string; sub: string }) {
   return (
     <div className="flex items-start gap-3">
-      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-ground">
+      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[10px] border border-line">
         <Icon name={icon} size={18} />
       </span>
       <span className="flex flex-col gap-0.5">
