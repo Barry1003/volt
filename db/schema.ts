@@ -1,4 +1,4 @@
-import { boolean, index, integer, jsonb, pgTable, primaryKey, text, timestamp } from "drizzle-orm/pg-core";
+import { bigint, boolean, index, integer, jsonb, pgTable, primaryKey, text, timestamp } from "drizzle-orm/pg-core";
 
 /* ---------- Better Auth (property names must match its field names) ---------- */
 
@@ -69,6 +69,14 @@ export const verification = pgTable(
   (t) => [index("verification_identifier_idx").on(t.identifier)],
 );
 
+/** Better Auth's rate-limit counters, kept in the database so every server instance shares them. */
+export const rateLimit = pgTable("rate_limit", {
+  id: text("id").primaryKey(),
+  key: text("key").notNull().unique(),
+  count: integer("count").notNull(),
+  lastRequest: bigint("last_request", { mode: "number" }).notNull(),
+});
+
 /* ---------- Shop ---------- */
 
 /** One row per order. Items are kept as placed (name, grade, price at the time), so later price changes don't rewrite history. */
@@ -89,7 +97,7 @@ export const order = pgTable(
     subtotal: integer("subtotal").notNull(),
     delivery: integer("delivery").notNull(),
     total: integer("total").notNull(),
-    status: text("status").notNull().default("placed"),
+    status: text("status").notNull().default("placed"), // lib/status.ts ORDER_STATUSES
     placedAt: timestamp("placed_at").notNull().defaultNow(),
   },
   (t) => [index("order_user_idx").on(t.userId)],
@@ -122,8 +130,25 @@ export const repairBooking = pgTable(
     day: text("day").notNull(),
     slot: text("slot").notNull(),
     ready: text("ready").notNull(),
-    status: text("status").notNull().default("booked"),
+    status: text("status").notNull().default("booked"), // lib/status.ts REPAIR_STATUSES
     bookedAt: timestamp("booked_at").notNull().defaultNow(),
   },
   (t) => [index("repair_user_idx").on(t.userId)],
+);
+
+/* ---------- Console ---------- */
+
+/** Every status change on an order or a repair, with who made it: the history in the console drawer. */
+export const statusEvent = pgTable(
+  "status_event",
+  {
+    id: text("id").primaryKey(),
+    kind: text("kind").notNull(), // "order" | "repair"
+    refId: text("ref_id").notNull(),
+    status: text("status").notNull(),
+    note: text("note"),
+    byUserId: text("by_user_id").references(() => user.id, { onDelete: "set null" }),
+    at: timestamp("at").notNull().defaultNow(),
+  },
+  (t) => [index("status_event_ref_idx").on(t.kind, t.refId)],
 );
