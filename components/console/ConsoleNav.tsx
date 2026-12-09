@@ -11,10 +11,11 @@ const ITEMS: { href: string; label: string; icon: IconName; count?: "orders" | "
   { href: "/console/units", label: "Units", icon: "lab", count: "lab" },
   { href: "/console/products", label: "Products", icon: "tag" },
   { href: "/console/promotions", label: "Promotions", icon: "star" },
+  { href: "/console/settings", label: "Settings", icon: "sliders" },
 ];
 
-/** Phones: four places and "More" (Products, Promotions). */
-const BOTTOM = [...ITEMS.slice(0, 4), { href: "/console/more", label: "More", icon: "list" as IconName, also: ["/console/products", "/console/promotions"] }];
+/** Phones: four places and "More" (Products, Promotions, Settings). */
+const BOTTOM = [...ITEMS.slice(0, 4), { href: "/console/more", label: "More", icon: "list" as IconName, also: ["/console/products", "/console/promotions", "/console/settings"] }];
 
 /** Sidebar links on desktop, a bottom bar on phones. Counts are new orders, booked repairs and units waiting in the lab. */
 export function ConsoleNav({ counts, variant }: { counts: { orders: number; repairs: number; lab: number }; variant: "side" | "bottom" }) {

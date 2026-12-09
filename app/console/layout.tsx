@@ -43,7 +43,7 @@ function Locked({ state, name }: { state: "off" | "signed-out" | "not-staff"; na
       ? ["The console isn’t switched on yet", "It needs the shop’s database. Once accounts are on, staff sign in here with their phone."]
       : state === "signed-out"
         ? ["Sign in to open the console", "Use the phone number your manager added as staff."]
-        : [`${name ? `${name.split(" ")[0]}, this` : "This"} account isn’t staff`, "Ask the shop owner to add your phone number as staff, then sign in again."];
+        : [`${name ? `${name.split(" ")[0]}, this` : "This"} account isn’t staff`, "Ask someone on the team to add your number in Settings, then reload this page."];
   return (
     <main className="flex min-h-screen flex-col items-center justify-center gap-3 px-6 text-center">
       <span className="grid h-14 w-14 place-items-center rounded-[16px] border border-line">

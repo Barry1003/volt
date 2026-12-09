@@ -1,8 +1,12 @@
-import { FREE_DELIVERY_FROM, naira } from "@/lib/data";
+"use client";
+
+import { naira } from "@/lib/data";
+import { useFees } from "@/lib/fees";
 
 /** Free-delivery progress that fills like a battery charging and turns volt lime once unlocked. */
 export function ChargeBar({ subtotal, className = "" }: { subtotal: number; className?: string }) {
-  const pct = Math.min(1, subtotal / FREE_DELIVERY_FROM);
+  const { freeFrom } = useFees();
+  const pct = freeFrom > 0 ? Math.min(1, subtotal / freeFrom) : 1;
   const full = pct >= 1;
   return (
     <div className={`flex flex-col gap-2 ${className}`}>
@@ -20,7 +24,7 @@ export function ChargeBar({ subtotal, className = "" }: { subtotal: number; clas
         />
       </div>
       <p className="text-[13px] font-semibold">
-        {full ? "Free delivery unlocked on this order" : `${naira(FREE_DELIVERY_FROM - subtotal)} away from free delivery`}
+        {full ? "Free delivery unlocked on this order" : `${naira(freeFrom - subtotal)} away from free delivery`}
       </p>
     </div>
   );

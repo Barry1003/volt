@@ -9,6 +9,7 @@ import { RollingNumber } from "@/components/RollingNumber";
 import { CartItem, useCart } from "@/lib/cart";
 import { deliveryFee, plural } from "@/lib/cart-math";
 import { discountFor } from "@/lib/promo";
+import { useFees } from "@/lib/fees";
 import { PromoBox } from "@/components/PromoBox";
 import { careFor, naira, warrantyFor } from "@/lib/data";
 import { useWishlist } from "@/lib/wishlist";
@@ -20,7 +21,8 @@ export default function CartPage() {
     save(slug, true);
     remove(id);
   };
-  const delivery = deliveryFee(subtotal);
+  const fees = useFees();
+  const delivery = deliveryFee(subtotal, "standard", fees);
   const discount = promo ? discountFor(promo, { itemsTotal, subtotal, delivery }) : 0;
   const total = subtotal + delivery - discount;
   const laptopWithoutCare = items.find((i) => i.kind === "laptop" && !i.care);

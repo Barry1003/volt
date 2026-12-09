@@ -138,6 +138,13 @@ body {
   background: transparent;
 }
 .btn-outline:hover { background: rgb(18 19 20 / 0.04); }
+/* The outline button in the danger colour, only for the confirm step of a removal. */
+.btn-danger {
+  border: 1px solid var(--color-danger);
+  color: var(--color-danger);
+  background: transparent;
+}
+.btn-danger:hover { background: rgb(194 58 18 / 0.06); }
 
 /* Cards: one step off the ground, a hairline, no shadow at rest. */
 .card {

@@ -2,6 +2,7 @@ import { z } from "zod";
 import { accountsEnabled, getDb } from "@/db";
 import { deliveryFee, MAX_QTY, totals } from "@/lib/cart-math";
 import { getProduct } from "@/lib/data";
+import { getFees } from "@/lib/fees-server";
 import { currentUser, json, off } from "@/lib/session-server";
 import { redeemPromo } from "@/lib/promo-server";
 import { reserveUnits } from "@/lib/stock";
@@ -59,8 +60,11 @@ export async function POST(req: Request) {
   if (o.items.some((i) => !getProduct(i.slug))) return json({ message: "An item in the order isn't sold here." }, 400);
   // Prices per grade and storage are only checked once payments are real (Phase 4); the sums are checked now.
   const { subtotal, itemsTotal } = totals(o.items);
-  const delivery = deliveryFee(subtotal, o.speed);
-  if (subtotal !== o.subtotal || delivery !== o.delivery || subtotal + delivery - o.discount !== o.total) return json({ message: "The order total doesn't add up." }, 400);
+  const fees = await getFees();
+  const delivery = deliveryFee(subtotal, o.speed, fees);
+  // Staff changed the fees while this customer was checking out: send the new ones so the checkout can show them.
+  if (delivery !== o.delivery) return json({ message: "The delivery fee has changed.", fees }, 409);
+  if (subtotal !== o.subtotal || subtotal + delivery - o.discount !== o.total) return json({ message: "The order total doesn't add up." }, 400);
   if (o.discount > 0 && !o.promoCode) return json({ message: "A discount needs a promo code." }, 400);
 
   const user = await currentUser(req);

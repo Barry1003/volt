@@ -10,6 +10,7 @@ import { ProductCard } from "@/components/ProductCard";
 import { RollingNumber } from "@/components/RollingNumber";
 import { Spin360 } from "@/components/Spin360";
 import { useCart } from "@/lib/cart";
+import { useFees } from "@/lib/fees";
 import { anatomyImage, careFor, conditionLabel, details, getProduct, grades, gradesFor, naira, products, storagesFor } from "@/lib/data";
 import { conditionTag } from "@/components/ProductCard";
 import { flyToCart } from "@/lib/motion";
@@ -31,6 +32,7 @@ export function ProductView({ slug, stock, onSale = true }: { slug: string; stoc
   const d = details[slug];
   const router = useRouter();
   const { add, count, openDrawer } = useCart();
+  const fees = useFees();
   const { has, toggle } = useWishlist();
   const saved = has(p.slug);
   const offered = gradesFor(p.condition);
@@ -291,7 +293,7 @@ export function ProductView({ slug, stock, onSale = true }: { slug: string; stoc
             </div>
 
             <div className="overflow-hidden rounded-[10px] border border-line bg-surface">
-              <Row icon="truck" title="Delivered tomorrow if you order by 6pm" sub="₦3,500 · free over ₦500,000" />
+              <Row icon="truck" title="Delivered tomorrow if you order by 6pm" sub={fees.standard ? `${naira(fees.standard)} · free over ${naira(fees.freeFrom)}` : "Free"} />
               <Row icon="store" title="Pick up from our store today" sub="Free · ready in 2 hours" border />
             </div>
 

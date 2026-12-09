@@ -1,0 +1,46 @@
+"use server";
+
+import { refresh } from "next/cache";
+import { getDb } from "@/db";
+import type { Fees } from "@/lib/cart-math";
+import { checkFees, type FeeErrors } from "@/lib/settings";
+import { requireStaff } from "@/lib/staff";
+import { isNigerianPhone, localPhone, toE164 } from "@/lib/validate";
+import type { ActionResult } from "./actions";
+
+/** Saves delivery fees. The shop picks them up on the next visit; a checkout already open is told when it places the order. */
+export async function saveFees(f: Fees): Promise<{ ok: true } | { ok: false; errors: FeeErrors }> {
+  const staff = await requireStaff();
+  const errors = checkFees(f);
+  if (Object.keys(errors).length) return { ok: false, errors };
+  const data = { standardFee: f.standard, expressFee: f.express, freeDeliveryFrom: f.freeFrom, byUserId: staff.id };
+  const db = await getDb();
+  await db.storeSettings.upsert({ where: { id: 1 }, create: { id: 1, ...data }, update: data });
+  refresh();
+  return { ok: true };
+}
+
+/** Gives an existing account console access. They need to have signed in once, so their number is verified. */
+export async function addStaff(phone: string): Promise<ActionResult> {
+  await requireStaff();
+  if (!isNigerianPhone(phone)) return { ok: false, error: "Enter an 11-digit phone number, like 0803 412 5590." };
+  const e164 = toE164(phone);
+  const db = await getDb();
+  const user = await db.user.findUnique({ where: { phoneNumber: e164 }, select: { id: true, role: true } });
+  if (!user) return { ok: false, error: `No one has signed in with ${localPhone(e164)} yet. Ask them to sign in on volt once, then add them here.` };
+  if (user.role === "staff") return { ok: false, error: `${localPhone(e164)} is already on the team.` };
+  await db.user.update({ where: { id: user.id }, data: { role: "staff" } });
+  refresh();
+  return { ok: true };
+}
+
+/** Takes console access away at once (their next page load). Nobody can remove themselves, so the team is never empty. */
+export async function removeStaff(userId: string): Promise<ActionResult> {
+  const staff = await requireStaff();
+  if (userId === staff.id) return { ok: false, error: "You can't remove yourself. Ask someone else on the team." };
+  const db = await getDb();
+  const done = await db.user.updateMany({ where: { id: userId, role: "staff" }, data: { role: "customer" } });
+  if (!done.count) return { ok: false, error: "They're no longer on the team." };
+  refresh();
+  return { ok: true };
+}
