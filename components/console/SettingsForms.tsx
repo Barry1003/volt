@@ -1,9 +1,10 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
-import { addStaff, removeStaff, saveFees } from "@/app/console/settings-actions";
+import { addStaff, removeStaff, saveContact, saveFees } from "@/app/console/settings-actions";
 import type { Fees } from "@/lib/cart-math";
 import type { FeeErrors } from "@/lib/settings";
+import { SOCIALS, type ContactDraft, type ContactErrors } from "@/lib/store";
 import { Labelled } from "./fields";
 
 const toNumber = (v: FormDataEntryValue | null) => {
@@ -151,3 +152,66 @@ export function AddStaffForm() {
   );
 }
 
+
+const CONTACT_FIELDS: { name: keyof ContactDraft; label: string; hint: string; type?: string; mode?: "tel" | "email" }[] = [
+  { name: "whatsapp", label: "WhatsApp number", hint: "Complaints and “Chat with us” open a chat here", type: "tel", mode: "tel" },
+  { name: "phone", label: "Phone number", hint: "For calls, shown in the footer", type: "tel", mode: "tel" },
+  { name: "email", label: "Email", hint: "Optional", type: "email", mode: "email" },
+  { name: "address", label: "Store address", hint: "Where pickups and walk-in repairs go" },
+];
+
+/** Contact details and socials for the footer and the WhatsApp help links. */
+export function ContactForm({ draft }: { draft: ContactDraft }) {
+  const [errors, setErrors] = useState<ContactErrors>({});
+  const [saved, setSaved] = useState(false);
+  const [pending, start] = useTransition();
+  const form = useRef<HTMLFormElement>(null);
+
+  const submit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const data = new FormData(e.currentTarget);
+    const next = Object.fromEntries(Object.keys(draft).map((k) => [k, String(data.get(k) ?? "")])) as ContactDraft;
+    setSaved(false);
+    start(async () => {
+      const r = await saveContact(next);
+      if (r.ok) {
+        setErrors({});
+        setSaved(true);
+        return;
+      }
+      setErrors(r.errors);
+      form.current?.querySelector<HTMLElement>(`[name="${Object.keys(r.errors)[0]}"]`)?.focus();
+    });
+  };
+
+  return (
+    <form ref={form} onSubmit={submit} onChange={() => setSaved(false)} noValidate className="flex flex-col gap-4">
+      <div className="grid gap-4 sm:grid-cols-2">
+        {CONTACT_FIELDS.map((f) => (
+          <Labelled key={f.name} label={f.label} error={errors[f.name]} hint={f.hint}>
+            {(a) => <input {...a} name={f.name} type={f.type ?? "text"} inputMode={f.mode} defaultValue={draft[f.name]} autoComplete="off" className="input" />}
+          </Labelled>
+        ))}
+      </div>
+      <fieldset className="flex flex-col gap-2">
+        <legend className="pb-1 text-[13px] font-bold text-ink-2">Socials</legend>
+        <p className="text-[13px] text-muted">Type the name, like @volt.ng, or paste the profile link. Leave a box empty to hide it.</p>
+        <div className="grid gap-4 pt-1 sm:grid-cols-2">
+          {SOCIALS.map((s) => (
+            <Labelled key={s.key} label={s.label} error={errors[s.key]}>
+              {(a) => <input {...a} name={s.key} defaultValue={draft[s.key]} autoComplete="off" autoCapitalize="none" spellCheck={false} className="input" />}
+            </Labelled>
+          ))}
+        </div>
+      </fieldset>
+      <div className="flex flex-wrap items-center gap-3">
+        <button type="submit" disabled={pending} className="btn btn-primary min-h-11 px-5 text-sm disabled:opacity-60">
+          {pending ? "Saving…" : "Save contact details"}
+        </button>
+        <p role="status" className="text-[13px] font-semibold text-success">
+          {saved ? "Saved. The footer shows these from now on." : ""}
+        </p>
+      </div>
+    </form>
+  );
+}

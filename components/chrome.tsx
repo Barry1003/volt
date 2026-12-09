@@ -5,6 +5,9 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect } from "react";
 import { useSession } from "@/lib/auth";
 import { useCart } from "@/lib/cart";
+import { complaintText, SOCIALS, whatsappLink } from "@/lib/store";
+import { useContact } from "@/lib/store-info";
+import { localPhone } from "@/lib/validate";
 import { useWishlist } from "@/lib/wishlist";
 import { Icon, IconName } from "./icons";
 import { RollingNumber } from "./RollingNumber";
@@ -187,26 +190,109 @@ export function MobileBar({
   );
 }
 
-export function Footer() {
+const ROOM = { tabs: "pb-24", action: "pb-28", both: "pb-56" } as const;
+
+/** Site footer. On phones it leaves room for what is fixed below it: the tab bar, an action bar, or both. */
+export function Footer({ room = "tabs" }: { room?: keyof typeof ROOM }) {
+  const c = useContact();
+  const socials = SOCIALS.filter((s) => c[s.key]);
+  const head = "text-[13px] font-bold text-muted";
+  const link = "flex min-h-11 items-center text-[15px] font-semibold text-ink-2 transition-colors duration-150 hover:text-ink md:min-h-9";
   return (
     <footer className="mt-auto border-t border-line bg-surface text-ink">
-      <div className="mx-auto flex max-w-[1440px] flex-col gap-4 px-4 py-7 md:flex-row md:items-center md:justify-between md:px-8">
-        <div className="flex items-center gap-2.5">
+      <div className={`mx-auto flex max-w-[1440px] flex-col gap-8 px-4 pt-8 md:px-8 md:pb-10 md:pt-10 ${ROOM[room]}`}>
+        <div className="flex flex-col gap-1.5">
           <span className="font-display text-xl font-bold tracking-[-0.03em]">volt.</span>
-          <span className="text-sm font-medium text-muted-2">Phones, laptops and repairs, checked in our own lab.</span>
+          <span className="max-w-[320px] text-[15px] text-ink-2">Phones, laptops and repairs, checked in our own lab.</span>
         </div>
-        <div className="flex flex-wrap gap-x-7 gap-y-2 text-sm font-semibold text-ink-2">
-          <Link href="/">Shop</Link>
-          <Link href="/?cat=saved">Saved</Link>
-          <Link href="/repairs">Repairs</Link>
-          <Link href="/cart">Cart</Link>
+        <div className="grid grid-cols-2 gap-x-6 gap-y-7 md:grid-cols-4">
+          <nav aria-label="Shop" className="flex flex-col">
+            <h2 className={`${head} pb-1`}>Shop</h2>
+            <Link href="/" className={link}>Phones and laptops</Link>
+            <Link href="/?cat=saved" className={link}>Saved</Link>
+            <Link href="/repairs" className={link}>Repairs</Link>
+            <Link href="/account" className={link}>Your orders</Link>
+          </nav>
+          <div className="flex flex-col">
+            <h2 className={`${head} pb-1`}>Help</h2>
+            {c.whatsapp && (
+              <a href={whatsappLink(c.whatsapp, complaintText())} target="_blank" rel="noopener noreferrer" className={link}>
+                Chat on WhatsApp
+              </a>
+            )}
+            {c.phone && (
+              <a href={`tel:${c.phone}`} className={`${link} num`}>
+                Call {localPhone(c.phone)}
+              </a>
+            )}
+            {c.email && (
+              <a href={`mailto:${c.email}`} className={`${link} break-all`}>
+                {c.email}
+              </a>
+            )}
+            {!c.whatsapp && !c.phone && !c.email && <p className="pt-2 text-[15px] text-ink-2">Visit the store and ask for help at the counter.</p>}
+          </div>
+          <div className="flex flex-col">
+            <h2 className={`${head} pb-1`}>Visit</h2>
+            {c.address && <p className="pt-2.5 text-[15px] font-semibold text-ink-2 md:pt-1.5">{c.address}</p>}
+            <p className="pt-1 text-[13px] text-muted">Pickups and walk-in repairs</p>
+          </div>
+          {socials.length > 0 && (
+            <div className="flex flex-col">
+              <h2 className={`${head} pb-1`}>Follow</h2>
+              {socials.map((s) => (
+                <a key={s.key} href={s.url(c[s.key]!)} target="_blank" rel="noopener noreferrer" className={link}>
+                  {s.label}
+                </a>
+              ))}
+            </div>
+          )}
         </div>
+        <p className="border-t border-line pt-5 text-[13px] text-muted">© {new Date().getFullYear()} volt.</p>
       </div>
     </footer>
   );
 }
 
+/** Where a complaint goes: a WhatsApp chat with the order number typed in, or a call if there's no WhatsApp. null if neither is set. */
+export function useHelpHref(ref?: string, kind: "order" | "repair" = "order") {
+  const c = useContact();
+  if (c.whatsapp) return { href: whatsappLink(c.whatsapp, complaintText(ref, kind)), external: true, via: "Chat with us on WhatsApp" };
+  if (c.phone) return { href: `tel:${c.phone}`, external: false, via: `Call us on ${localPhone(c.phone)}` };
+  return null;
+}
+
+/** "Problem with this order?" opens a WhatsApp chat with the store, the order number typed in. Calls instead if there's no WhatsApp. */
+/** `inCard` drops its own card so it can sit inside one. */
+export function HelpLink({ orderId, kind = "order", inCard = false, className = "" }: { orderId?: string; kind?: "order" | "repair"; inCard?: boolean; className?: string }) {
+  const help = useHelpHref(orderId, kind);
+  if (!help) return null;
+  return (
+    <a
+      href={help.href}
+      {...(help.external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+      className={`flex w-full items-center gap-3 ${inCard ? "min-h-11 border-t border-line pt-3.5" : "card px-4 py-3.5 transition hover:border-ink/20"} ${className}`}
+    >
+      <Icon name={help.external ? "chat" : "call"} size={18} />
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="text-[15px] font-bold">{orderId ? `Problem with this ${kind === "repair" ? "repair" : "order"}?` : "Need help?"}</span>
+        <span className="text-[13px] text-muted">{help.via}</span>
+      </span>
+      <Icon name="right" size={16} className="text-muted-2" />
+    </a>
+  );
+}
+
+/** Phone tab bar, fixed to the bottom of every main page. */
 export function MobileTabBar() {
+  return (
+    <Suspense fallback={null}>
+      <TabBar />
+    </Suspense>
+  );
+}
+
+function TabBar() {
   const pathname = usePathname();
   const params = useSearchParams();
   const { count } = useCart();
@@ -249,10 +335,12 @@ export function MobileTabBar() {
   );
 }
 
-/** Fixed bottom action bar for phones (buy, check out, place order). */
-export function MobileActionBar({ children }: { children: React.ReactNode }) {
+/** Fixed bottom action bar for phones (buy, check out, place order). `aboveTabs` sits it on top of the tab bar. */
+export function MobileActionBar({ children, aboveTabs = false }: { children: React.ReactNode; aboveTabs?: boolean }) {
   return (
-    <div className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface px-4 pb-[max(16px,env(safe-area-inset-bottom))] pt-3 md:hidden">
+    <div
+      className={`fixed inset-x-0 z-40 border-t border-line bg-surface px-4 pt-3 md:hidden ${aboveTabs ? "bottom-[calc(57px+env(safe-area-inset-bottom))] pb-3" : "bottom-0 pb-[max(16px,env(safe-area-inset-bottom))]"}`}
+    >
       {children}
     </div>
   );

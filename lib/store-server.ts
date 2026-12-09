@@ -1,0 +1,19 @@
+import "server-only";
+import { accountsEnabled, getDb } from "@/db";
+import { DEFAULT_FEES, type Fees } from "./cart-math";
+import { DEFAULT_CONTACT, type StoreContact } from "./store";
+
+export type StoreInfo = { fees: Fees; contact: StoreContact };
+
+/** Delivery fees and contact details as staff last saved them, or the defaults. */
+export async function getStoreInfo(): Promise<StoreInfo> {
+  if (!accountsEnabled) return { fees: DEFAULT_FEES, contact: DEFAULT_CONTACT };
+  const r = await (await getDb()).storeSettings.findUnique({ where: { id: 1 } });
+  if (!r) return { fees: DEFAULT_FEES, contact: DEFAULT_CONTACT };
+  return {
+    fees: { standard: r.standardFee, express: r.expressFee, freeFrom: r.freeDeliveryFrom },
+    contact: { whatsapp: r.whatsapp, phone: r.phone, email: r.email, address: r.address, instagram: r.instagram, x: r.x, tiktok: r.tiktok, facebook: r.facebook },
+  };
+}
+
+export const getFees = async () => (await getStoreInfo()).fees;

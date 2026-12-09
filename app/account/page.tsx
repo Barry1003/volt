@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Footer, MobileBar, SiteHeader } from "@/components/chrome";
+import { Footer, HelpLink, MobileBar, MobileTabBar, SiteHeader } from "@/components/chrome";
 import { Icon } from "@/components/icons";
 import { signOut, useSession } from "@/lib/auth";
 import { Order, useCart } from "@/lib/cart";
@@ -32,7 +32,7 @@ export default function AccountPage() {
     <>
       <SiteHeader />
       <MobileBar title="Account" />
-      <main className="mx-auto flex w-full max-w-[880px] flex-1 flex-col gap-5 px-4 pb-24 pt-4 md:gap-6 md:px-8 md:pt-10">
+      <main className="mx-auto flex w-full max-w-[880px] flex-1 flex-col gap-5 px-4 pb-12 pt-4 md:gap-6 md:px-8 md:pt-10">
         {!ready || pending ? (
           <div className="skeleton h-40 rounded-[16px]" />
         ) : !user ? (
@@ -133,11 +133,13 @@ export default function AccountPage() {
                   <Icon name="right" size={16} className="text-muted-2" />
                 </Link>
               </section>
+              <HelpLink />
             </div>
           </>
         )}
       </main>
       <Footer />
+      <MobileTabBar />
     </>
   );
 }

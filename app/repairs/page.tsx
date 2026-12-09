@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
-import { Footer, MobileActionBar, MobileBar, SiteHeader } from "@/components/chrome";
+import { Footer, MobileActionBar, MobileBar, MobileTabBar, SiteHeader } from "@/components/chrome";
 import { Icon, IconName } from "@/components/icons";
 import { fullSlots, naira, repairModels, repairProblems, repairSlots, STORE_ADDRESS } from "@/lib/data";
 import { addDays, atTime, clock, shortDate, weekday } from "@/lib/dates";
@@ -91,7 +91,7 @@ export default function RepairsPage() {
     <>
       <SiteHeader />
       <MobileBar title="Repairs" />
-      <main className="mx-auto flex w-full max-w-[1440px] flex-col gap-6 px-4 pb-44 pt-2 md:gap-8 md:px-8 md:pb-24 md:pt-7">
+      <main className="mx-auto flex w-full max-w-[1440px] flex-col gap-6 px-4 pb-16 pt-2 md:gap-8 md:px-8 md:pb-24 md:pt-7">
         {/* Bento hero */}
         <section className="flex flex-col gap-4 lg:flex-row">
           <div className="relative flex min-h-[220px] flex-1 overflow-hidden rounded-[24px] bg-ink p-5 text-white md:min-h-[340px] md:p-11">
@@ -305,9 +305,9 @@ export default function RepairsPage() {
           </ol>
         </section>
       </main>
-      <Footer />
+      <Footer room="both" />
 
-      <MobileActionBar>
+      <MobileActionBar aboveTabs>
         <div className="mb-2.5 flex items-center justify-between text-[13px] font-medium text-muted">
           <span className="truncate">
             {p.label}
@@ -319,6 +319,7 @@ export default function RepairsPage() {
           {canBook ? "Book repair · pay after the fix" : "Pick a time"}
         </button>
       </MobileActionBar>
+      <MobileTabBar />
     </>
   );
 }

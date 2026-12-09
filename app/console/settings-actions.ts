@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 import { getDb } from "@/db";
 import type { Fees } from "@/lib/cart-math";
 import { checkFees, type FeeErrors } from "@/lib/settings";
+import { checkContact, type ContactDraft, type ContactErrors } from "@/lib/store";
 import { requireStaff } from "@/lib/staff";
 import { isNigerianPhone, localPhone, toE164 } from "@/lib/validate";
 import type { ActionResult } from "./actions";
@@ -15,6 +16,18 @@ export async function saveFees(f: Fees): Promise<{ ok: true } | { ok: false; err
   if (Object.keys(errors).length) return { ok: false, errors };
   const data = { standardFee: f.standard, expressFee: f.express, freeDeliveryFrom: f.freeFrom, byUserId: staff.id };
   const db = await getDb();
+  await db.storeSettings.upsert({ where: { id: 1 }, create: { id: 1, ...data }, update: data });
+  refresh();
+  return { ok: true };
+}
+
+/** Saves how customers reach the store: shown in the footer, and used by the WhatsApp help links. */
+export async function saveContact(d: ContactDraft): Promise<{ ok: true } | { ok: false; errors: ContactErrors }> {
+  const staff = await requireStaff();
+  const { contact, errors } = checkContact(d);
+  if (Object.keys(errors).length) return { ok: false, errors };
+  const db = await getDb();
+  const data = { ...contact, byUserId: staff.id };
   await db.storeSettings.upsert({ where: { id: 1 }, create: { id: 1, ...data }, update: data });
   refresh();
   return { ok: true };

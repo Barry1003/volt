@@ -244,9 +244,7 @@ export function Explore({ hidden = [] }: { hidden?: string[] }) {
           </section>
         </div>
       </main>
-      <div className="hidden md:block">
-        <Footer />
-      </div>
+      <Footer />
       <MobileTabBar />
       {sheet && <FilterSheet f={f} setF={setF} count={list.length} close={() => setSheet(false)} />}
     </>

@@ -311,7 +311,7 @@ test("staff create a promo code", async ({ page }, info) => {
 
 test("a checkout with old delivery fees is stopped and shows the new total", async ({ page }) => {
   // This device last saw a ₦9,000 standard fee; the server still charges the default ₦3,500.
-  await page.route("**/api/fees", (r) => r.fulfill({ json: { standard: 9_000, express: 12_000, freeFrom: 900_000 } }));
+  await page.route("**/api/store", (r) => r.fulfill({ json: { fees: { standard: 9_000, express: 12_000, freeFrom: 900_000 }, contact: {} } }));
   await page.goto("/product/iphone-13");
   await visible(page, /^Add to cart/).click();
   await page.goto("/checkout");
@@ -367,4 +367,26 @@ test("staff check delivery fees and add and remove someone from the team", async
   await expect(row).toBeHidden();
   await them.goto("/console");
   await expect(them.getByText("Tunde, this account isn’t staff")).toBeVisible();
+});
+
+test("staff set the store's contacts and the footer offers a WhatsApp chat", async ({ page, browser, baseURL }, info) => {
+  await signInStaff(page, "/console/settings");
+  const wa = page.getByLabel("WhatsApp number");
+  await wa.fill("12345");
+  await page.getByRole("button", { name: "Save contact details" }).click();
+  await expect(page.getByText("Enter the WhatsApp number as an 11-digit number")).toBeVisible();
+  await wa.fill("0800 000 8658");
+  await page.getByLabel("Instagram").fill("https://www.instagram.com/volt.lagos/");
+  await page.getByRole("button", { name: "Save contact details" }).click();
+  await expect(page.getByText("Saved. The footer shows these from now on.")).toBeVisible();
+
+  const shopper = await (await browser.newContext({ ...info.project.use, baseURL })).newPage();
+  await shopper.goto("/repairs");
+  const chat = shopper.getByRole("link", { name: "Chat on WhatsApp" });
+  await expect(chat).toHaveAttribute("href", /^https:\/\/wa\.me\/2348000008658\?text=/);
+  await expect(shopper.getByRole("link", { name: "Instagram" })).toHaveAttribute("href", "https://instagram.com/volt.lagos");
+  if (info.project.name === "phone") {
+    // The tab bar stays on screen on every main page, not only at the bottom.
+    await expect(shopper.getByRole("navigation", { name: "Tabs" })).toBeInViewport();
+  }
 });

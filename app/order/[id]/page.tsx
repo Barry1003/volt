@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
-import { Footer, SiteHeader } from "@/components/chrome";
+import { Footer, HelpLink, MobileTabBar, SiteHeader } from "@/components/chrome";
 import { Icon } from "@/components/icons";
 import { useCart } from "@/lib/cart";
 import { careFor, naira } from "@/lib/data";
@@ -164,8 +164,10 @@ export default function OrderPage() {
           <Icon name="wrench" size={18} />
           Your old phone acting up? Bring it along {pickup ? "when you pick up" : "to our store"} and we’ll check it for free.
         </Link>
+        <HelpLink orderId={o.id} />
       </main>
       <Footer />
+      <MobileTabBar />
     </>
   );
 }
