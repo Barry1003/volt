@@ -332,7 +332,7 @@ function RField({ label, error, ...props }: { label: string; error?: string } & 
       </label>
       <input id={id} className="input" aria-invalid={!!error} aria-describedby={error ? `${id}-err` : undefined} {...props} />
       {error && (
-        <p id={`${id}-err`} className="text-[13px] font-medium text-[#c2410c]">
+        <p id={`${id}-err`} className="text-[13px] font-medium text-danger">
           {error}
         </p>
       )}

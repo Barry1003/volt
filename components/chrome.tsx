@@ -161,7 +161,7 @@ export function MobileBar({
 }) {
   const router = useRouter();
   return (
-    <div style={{ viewTransitionName: "mobile-bar" }} className="sticky top-0 z-40 flex items-center gap-3 border-b border-line bg-ground/90 px-4 py-2.5 backdrop-blur-xl md:hidden">
+    <div style={{ viewTransitionName: "mobile-bar" }} className="sticky top-0 z-40 flex items-center gap-3 border-b border-line bg-ground px-4 py-2.5 md:hidden">
       {back && (
         <button
           type="button"
