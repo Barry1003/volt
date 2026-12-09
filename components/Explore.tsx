@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { conditionLabel, Condition, naira, nairaShort, Product, products } from "@/lib/data";
+import { conditionLabel, Condition, naira, nairaShort, Product, products as allProducts } from "@/lib/data";
 import { useWishlist } from "@/lib/wishlist";
 import { Footer, MobileTabBar, SEARCH_EVENT, SiteHeader } from "./chrome";
 import { HeroCarousel } from "./HeroCarousel";
@@ -26,7 +26,7 @@ const PAGE = 6;
 
 const PRICE_MIN = 250_000;
 const PRICE_MAX = 2_500_000;
-const brands = Array.from(new Set(products.map((p) => p.brand)));
+const brands = Array.from(new Set(allProducts.map((p) => p.brand)));
 const storages = ["128GB", "256GB", "512GB", "1TB"];
 const sorts = [
   { id: "popular", label: "Most popular" },
@@ -44,7 +44,9 @@ type Filters = {
 };
 const emptyFilters: Filters = { brands: [], min: PRICE_MIN, max: PRICE_MAX, condition: null, storage: [] };
 
-export function Explore() {
+/** hidden: slugs taken off sale in the console. */
+export function Explore({ hidden = [] }: { hidden?: string[] }) {
+  const products = useMemo(() => allProducts.filter((p) => !hidden.includes(p.slug)), [hidden]);
   const params = useSearchParams();
   const router = useRouter();
   const cat = params.get("cat") ?? "all";
@@ -93,7 +95,7 @@ export function Explore() {
     if (sort === "high") l = [...l].sort((a, b) => b.price - a.price);
     if (sort === "saving") l = [...l].sort((a, b) => b.old - b.price - (a.old - a.price));
     return l;
-  }, [cat, q, f, sort, saved]);
+  }, [products, cat, q, f, sort, saved]);
 
   const activeChips: { label: string; clear: () => void }[] = [
     ...f.brands.map((b) => ({ label: b, clear: () => setF((x) => ({ ...x, brands: x.brands.filter((y) => y !== b) })) })),
@@ -130,7 +132,7 @@ export function Explore() {
           </button>
         </label>
 
-        <HeroCarousel />
+        <HeroCarousel hidden={hidden} />
 
         {/* Shop header */}
         <section className="flex flex-col gap-4 md:gap-5">
@@ -376,7 +378,7 @@ function FilterControls({ f, setF, chips = false }: { f: Filters; setF: React.Di
                   {on && <Icon name="check" size={12} strokeWidth={2.6} />}
                 </span>
                 <span className={`flex-1 text-sm ${on ? "font-bold" : "font-medium text-ink-2"}`}>{b}</span>
-                <span className="num text-xs font-medium text-muted-2">{products.filter((p) => p.brand === b).length}</span>
+                <span className="num text-xs font-medium text-muted-2">{allProducts.filter((p) => p.brand === b).length}</span>
               </label>
             );
           })

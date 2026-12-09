@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Logo } from "@/components/chrome";
 import { ConsoleNav } from "@/components/console/ConsoleNav";
 import { Icon } from "@/components/icons";
-import { orderCounts, repairCounts } from "@/lib/console-data";
+import { orderCounts, repairCounts, unitCounts } from "@/lib/console-data";
 import { staffState } from "@/lib/staff";
 
 export const metadata: Metadata = { title: "Console · volt.", robots: { index: false } };
@@ -12,8 +12,8 @@ export default async function ConsoleLayout({ children }: { children: React.Reac
   const who = await staffState();
   if (who.state !== "staff") return <Locked state={who.state} name={who.state === "not-staff" ? who.name : undefined} />;
 
-  const [orders, repairs] = await Promise.all([orderCounts(), repairCounts()]);
-  const counts = { orders: orders.placed, repairs: repairs.booked };
+  const [orders, repairs, units] = await Promise.all([orderCounts(), repairCounts(), unitCounts()]);
+  const counts = { orders: orders.placed, repairs: repairs.booked, lab: units.in_lab };
 
   return (
     <div className="flex min-h-screen flex-1 bg-ground">

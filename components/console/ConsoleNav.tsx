@@ -4,14 +4,16 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Icon, IconName } from "@/components/icons";
 
-const ITEMS: { href: string; label: string; icon: IconName; count?: "orders" | "repairs" }[] = [
+const ITEMS: { href: string; label: string; icon: IconName; count?: "orders" | "repairs" | "lab" }[] = [
   { href: "/console", label: "Overview", icon: "grid" },
   { href: "/console/orders", label: "Orders", icon: "box", count: "orders" },
   { href: "/console/repairs", label: "Repairs", icon: "wrench", count: "repairs" },
+  { href: "/console/units", label: "Units", icon: "lab", count: "lab" },
+  { href: "/console/products", label: "Products", icon: "tag" },
 ];
 
-/** Sidebar links on desktop, a bottom bar on phones. Counts are new orders and booked repairs. */
-export function ConsoleNav({ counts, variant }: { counts: { orders: number; repairs: number }; variant: "side" | "bottom" }) {
+/** Sidebar links on desktop, a bottom bar on phones. Counts are new orders, booked repairs and units waiting in the lab. */
+export function ConsoleNav({ counts, variant }: { counts: { orders: number; repairs: number; lab: number }; variant: "side" | "bottom" }) {
   const path = usePathname();
   const on = (href: string) => (href === "/console" ? path === href : path.startsWith(href));
 
@@ -37,7 +39,7 @@ export function ConsoleNav({ counts, variant }: { counts: { orders: number; repa
   }
 
   return (
-    <nav aria-label="Console" className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-3 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden">
+    <nav aria-label="Console" className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden">
       {ITEMS.map((it) => (
         <Link
           key={it.href}
@@ -45,7 +47,7 @@ export function ConsoleNav({ counts, variant }: { counts: { orders: number; repa
           aria-current={on(it.href) ? "page" : undefined}
           className={`relative flex h-14 flex-col items-center justify-center gap-0.5 text-xs font-semibold ${on(it.href) ? "text-ink" : "text-muted-2"}`}
         >
-          {on(it.href) && <span className="absolute inset-x-8 top-0 h-0.5 rounded-full bg-ink" />}
+          {on(it.href) && <span className="absolute inset-x-4 top-0 h-0.5 rounded-full bg-ink" />}
           <span className="relative">
             <Icon name={it.icon} size={20} />
             {it.count && counts[it.count] > 0 && (

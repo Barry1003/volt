@@ -8,7 +8,7 @@ import type { Order } from "./cart";
  * The device copy stays the source for guests, so a failure here never blocks the customer:
  * it is logged, and the order still shows on this device.
  */
-export function record(path: "/api/orders" | "/api/repairs", body: unknown) {
+export function record(path: "/api/repairs", body: unknown) {
   fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), keepalive: true })
     .then((r) => {
       if (!r.ok && r.status !== 503) console.warn(`[sync] ${path} answered ${r.status}`);
@@ -16,6 +16,27 @@ export function record(path: "/api/orders" | "/api/repairs", body: unknown) {
     .catch((e) => console.warn(`[sync] ${path} failed`, e));
 }
 
+export type SoldOutLine = { id: string; name: string; grade: string; variant: string };
+
+/**
+ * Sends a new order and waits for the answer, because the server holds a device for each item.
+ * Only "sold out" stops the order; anything else (accounts off, offline, slow) lets it go ahead on this device.
+ */
+export async function submitOrder(order: unknown): Promise<{ soldOut: SoldOutLine[] }> {
+  try {
+    const r = await fetch("/api/orders", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(order),
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (r.status === 409) return { soldOut: ((await r.json()) as { soldOut: SoldOutLine[] }).soldOut };
+    if (!r.ok && r.status !== 503) console.warn(`[sync] /api/orders answered ${r.status}`);
+  } catch (e) {
+    console.warn("[sync] /api/orders failed", e);
+  }
+  return { soldOut: [] };
+}
 
 /**
  * An order that isn't on this device, fetched from the signed-in account.

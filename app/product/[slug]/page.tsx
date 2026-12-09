@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
+import { accountsEnabled } from "@/db";
 import { getProduct, products } from "@/lib/data";
+import { hiddenSlugs, stockFor } from "@/lib/stock";
 import { ProductView } from "./ProductView";
 
 export function generateStaticParams() {
@@ -16,5 +19,8 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 export default async function ProductPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   if (!getProduct(slug)) notFound();
-  return <ProductView slug={slug} />;
+  // With a database, stock is read on every visit; without one the page stays static.
+  if (accountsEnabled) await connection();
+  const [stock, hidden] = await Promise.all([stockFor(slug), hiddenSlugs()]);
+  return <ProductView slug={slug} stock={stock} onSale={!hidden.includes(slug)} />;
 }
