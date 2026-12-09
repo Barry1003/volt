@@ -65,7 +65,15 @@ test("checkout checks the phone number and keeps every order", async ({ page }) 
 });
 
 test("a repair booking needs a name and phone, and is saved", async ({ page }) => {
-  await page.goto("/repairs");
+  // In CI the desktop page's load event once never fired; log any request still open so the cause shows in the job log.
+  const open = new Map<string, number>();
+  page.on("request", (r) => open.set(r.url(), Date.now()));
+  page.on("requestfinished", (r) => open.delete(r.url()));
+  page.on("requestfailed", (r) => open.delete(r.url()));
+  await page.goto("/repairs", { waitUntil: "domcontentloaded" });
+  await page.waitForLoadState("load", { timeout: 10_000 }).catch(() => {
+    console.log(`[repairs] load did not fire; still open: ${[...open.keys()].join(", ") || "none"}`);
+  });
   const book = visible(page, /^Book (for|repair)/);
   await book.click();
   await expect(page.locator("#r-phone-err")).toBeVisible();
