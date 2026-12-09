@@ -1,10 +1,10 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
-import { Logo, MobileBar } from "@/components/chrome";
-import { Icon, type IconName } from "@/components/icons";
+import { Icon } from "@/components/icons";
 import { CODE_LENGTH, RESEND_AFTER_S, safeNext, sendCode, signInWithGoogle, updateName, verifyCode } from "@/lib/auth";
 import { isNigerianPhone, localPhone, toE164 } from "@/lib/validate";
 
@@ -108,35 +108,56 @@ function SignIn({ demoCode, enabled, google }: Props) {
     }
   };
 
-  const heading = step === "phone" ? "Sign in to volt." : step === "code" ? "Enter the code we texted you" : "What should we call you?";
+  const heading = step === "phone" ? "Sign in" : step === "code" ? "Enter the code we texted you" : "What should we call you?";
   const sub =
     step === "phone"
-      ? google
-        ? "New here? The same steps make your account. No password to remember."
-        : "We’ll text you a 6-digit code. No password to remember."
+      ? "New here? The same steps make your account. No password to remember."
       : step === "code"
         ? `Sent to ${localPhone(toE164(phone))}.`
         : "This goes on your orders and repair tickets.";
 
   return (
-    <>
-      <MobileBar />
-      <div className="flex min-h-[calc(100vh-68px)] flex-1 md:min-h-screen">
-        {/* the form: a plain column on the paper, one primary action per step */}
-        <main className="flex flex-1 flex-col bg-surface px-4 pb-10 pt-6 md:px-12 md:py-8 lg:px-16">
-          <div className="hidden items-center justify-between md:flex">
-            <Logo />
-            <Link href="/" className="flex min-h-11 items-center gap-1.5 text-sm font-semibold text-ink-2 hover:text-ink">
-              Keep shopping <Icon name="right" size={14} strokeWidth={2} />
-            </Link>
+    <div className="flex min-h-screen flex-1 flex-col bg-surface md:flex-row">
+      {/* brand panel: the products and the lab promise. A compact header on phones so the form stays in view */}
+      <section className="relative flex shrink-0 flex-col overflow-hidden bg-ink text-white md:sticky md:top-0 md:h-screen md:w-1/2 md:justify-between md:px-14 md:py-12">
+        <div className="flex items-center justify-between px-5 pt-5 md:p-0">
+          <Link href="/" className="flex items-center gap-2.5" aria-label="volt. home">
+            <span className="grid h-[34px] w-[34px] place-items-center rounded-[10px] bg-action text-on-action">
+              <Icon name="bolt" size={18} />
+            </span>
+            <span className="font-display text-[22px] font-bold tracking-[-0.03em]">volt.</span>
+          </Link>
+          <Link href="/" className="flex min-h-11 items-center gap-1 text-sm font-semibold text-white/70 transition-colors duration-150 hover:text-white md:hidden">
+            Keep shopping <Icon name="right" size={14} strokeWidth={2} />
+          </Link>
+        </div>
+        <div className="flex items-end gap-4 px-5 pb-6 pt-4 md:contents">
+          <div className="relative order-2 h-[112px] w-[96px] shrink-0 md:order-none md:mx-auto md:h-[min(46vh,440px)] md:w-full md:max-w-[440px]">
+            <Image src="/products/iphone-15-pro-max-hero.webp" alt="" fill priority sizes="(min-width: 768px) 440px, 96px" className="object-contain" />
           </div>
+          <div className="flex flex-1 flex-col gap-1.5 md:flex-none md:gap-2">
+            <p className="font-display text-[24px] font-bold leading-[1.05] tracking-[-0.03em] md:text-[44px]">
+              Every phone checked <br className="hidden md:block" />
+              in our own lab.
+            </p>
+            <p className="text-[13px] text-white/60 md:text-[15px]">40-point check · 12-month warranty · Lagos same-day</p>
+          </div>
+        </div>
+      </section>
 
-          <form onSubmit={submit} noValidate className="mx-auto flex w-full max-w-[400px] flex-1 flex-col gap-6 pt-6 md:justify-center md:py-10 md:pt-10">
-            {/* keyed by step so each step arrives with the same short rise */}
-            <div key={step} className="animate-fade-up flex flex-col gap-2">
-              <h1 className="font-display text-[30px] font-bold leading-[1.1] tracking-[-0.03em] md:text-[36px]">{heading}</h1>
-              <p className="text-[15px] text-ink-2">{sub}</p>
-            </div>
+      <main className="flex flex-1 flex-col px-5 pb-10 pt-8 md:px-12 md:py-8 lg:px-16">
+        <div className="hidden justify-end md:flex">
+          <Link href="/" className="flex min-h-11 items-center gap-1.5 text-sm font-semibold text-ink-2 hover:text-ink">
+            Keep shopping <Icon name="right" size={14} strokeWidth={2} />
+          </Link>
+        </div>
+
+        <form onSubmit={submit} noValidate className="mx-auto flex w-full max-w-[380px] flex-1 flex-col gap-6 md:justify-center">
+          {/* keyed by step so each step arrives with the same short rise */}
+          <div key={step} className="animate-fade-up flex flex-col gap-1.5">
+            <h1 className="font-display text-[30px] font-bold leading-[1.1] tracking-[-0.03em]">{heading}</h1>
+            <p className="text-[15px] text-ink-2">{sub}</p>
+          </div>
 
             {!enabled && (
               <p className="rounded-[10px] border border-line px-3.5 py-3 text-[13px] font-medium text-ink-2">
@@ -162,7 +183,7 @@ function SignIn({ demoCode, enabled, google }: Props) {
                 )}
                 <p className="flex items-center gap-3 text-[13px] font-semibold text-muted" aria-hidden>
                   <span className="h-px flex-1 bg-line" />
-                  or use your phone number
+                  or
                   <span className="h-px flex-1 bg-line" />
                 </p>
               </div>
@@ -256,41 +277,15 @@ function SignIn({ demoCode, enabled, google }: Props) {
                 </div>
               )}
             </div>
+            <p className="flex items-start gap-2 text-[13px] text-muted">
+              <Icon name="lock" size={14} className="mt-0.5 shrink-0" />
+              We only use your number or Google account to sign you in and to text you about orders.
+            </p>
           </form>
-
-          <p className="mx-auto mt-10 flex w-full max-w-[400px] items-start gap-2 text-[13px] text-muted md:mt-0">
-            <Icon name="lock" size={14} className="mt-0.5 shrink-0" />
-            We only use your number or Google account to sign you in and to text you about orders.
-          </p>
-        </main>
-
-        {/* what an account keeps, beside the form on larger screens */}
-        <aside className="hidden w-[44%] max-w-[640px] flex-col justify-center border-l border-line bg-ground px-12 lg:flex xl:px-16">
-          <h2 className="font-display text-[22px] font-bold tracking-[-0.02em]">One account, every device</h2>
-          <ul className="mt-6 flex flex-col divide-y divide-line border-y border-line">
-            {PERKS.map((p) => (
-              <li key={p.title} className="flex items-start gap-4 py-5">
-                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[10px] border border-line bg-surface">
-                  <Icon name={p.icon} size={18} />
-                </span>
-                <span className="flex flex-col gap-0.5">
-                  <span className="text-[15px] font-bold">{p.title}</span>
-                  <span className="text-[15px] text-ink-2">{p.sub}</span>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </aside>
-      </div>
-    </>
+      </main>
+    </div>
   );
 }
-
-const PERKS: { icon: IconName; title: string; sub: string }[] = [
-  { icon: "box", title: "Orders and tracking", sub: "Follow a delivery from the lab to your door, from any phone." },
-  { icon: "heart", title: "Saved phones and laptops", sub: "Your shortlist stays put when you switch devices." },
-  { icon: "wrench", title: "Repair tickets", sub: "Quotes, approvals and pickup times in one place." },
-];
 
 /** Google's "G", as Google asks it to appear on sign-in buttons. */
 function GoogleMark() {
