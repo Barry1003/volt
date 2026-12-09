@@ -12,6 +12,7 @@ import { getProduct, naira, STORE_ADDRESS } from "@/lib/data";
 import { clock, shortDate } from "@/lib/dates";
 import { capitalise, LAGOS, relDay, standardDeliveryDay } from "@/lib/delivery";
 import { useNow } from "@/lib/persisted";
+import { useAccountOrder } from "@/lib/sync";
 
 /**
  * Live order tracking.
@@ -64,7 +65,9 @@ const demoOrder: Order = {
 export default function TrackPage() {
   const { id } = useParams<{ id: string }>();
   const { getOrder, ready } = useCart();
-  const o = id === "demo" ? demoOrder : getOrder(id);
+  const local = id === "demo" ? demoOrder : ready ? getOrder(id) : null;
+  const remote = useAccountOrder(id, !ready || !!local);
+  const o = local ?? remote ?? null;
   const pickup = o?.speed === "pickup";
   const now = useNow();
   const [rating, setRating] = useState(0);
@@ -75,7 +78,7 @@ export default function TrackPage() {
   const scheduled = !!o && o.id !== "demo" && (outOfLagos || (dispatchAt !== null && now !== null && now.getTime() < dispatchAt));
   const trip = useTrip(!!o && !pickup && !scheduled && now !== null, dispatchAt);
 
-  if (!ready || !now) return <main className="min-h-screen" />;
+  if (!ready || !now || (!local && remote === undefined)) return <main className="min-h-screen" />;
   if (!o) {
     return (
       <main className="flex min-h-screen flex-col items-center justify-center gap-3 px-6 text-center">

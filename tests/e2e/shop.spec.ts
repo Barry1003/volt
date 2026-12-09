@@ -77,3 +77,74 @@ test("a repair booking needs a name and phone, and is saved", async ({ page }) =
   await page.reload();
   await expect(page.getByRole("heading", { name: "Repair booked" })).toBeVisible();
 });
+
+test("signing in with a phone code opens the account page", async ({ page }, info) => {
+  // one number per project, since both run against the same server
+  const phone = `080${String(Date.now()).slice(-7)}${info.project.name === "phone" ? 1 : 2}`; // fresh number per run and project
+  const sameName = "Adaeze Okafor";
+  await page.goto("/sign-in");
+  await page.getByRole("button", { name: "Text me a code" }).click();
+  await expect(page.locator("#f-err")).toContainText("11-digit");
+  await page.getByLabel("Phone number").fill(phone);
+  await page.getByRole("button", { name: "Text me a code" }).click();
+  await page.getByLabel("6-digit code").fill("000000");
+  await expect(page.locator("#f-err")).toContainText("isn’t right");
+  await page.getByLabel("6-digit code").fill("123456");
+  await page.getByLabel("Full name").fill(sameName);
+  await page.getByRole("button", { name: "Save and continue" }).click();
+  await expect(page).toHaveURL(/\/account$/);
+  const name = page.getByRole("heading", { level: 1 }).filter({ visible: true }).last();
+  await expect(name).toHaveText(sameName);
+  // The session is a server cookie, so it survives a reload.
+  await page.reload();
+  await expect(name).toHaveText(sameName);
+  // Signing out and back in finds the same account: no name step the second time.
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await page.goto("/sign-in");
+  await page.getByLabel("Phone number").fill(phone);
+  await page.getByRole("button", { name: "Text me a code" }).click();
+  await page.getByLabel("6-digit code").fill("123456");
+  await expect(page).toHaveURL(/\/account$/);
+  await expect(name).toHaveText(sameName);
+});
+
+test("orders and saved items follow the account to another device", async ({ browser, baseURL }, info) => {
+  const phone = `081${String(Date.now()).slice(-7)}${info.project.name === "phone" ? 1 : 2}`;
+  const signIn = async (page: Page, name?: string) => {
+    await page.goto("/sign-in?next=/");
+    await page.getByLabel("Phone number").fill(phone);
+    await page.getByRole("button", { name: "Text me a code" }).click();
+    await page.getByLabel("6-digit code").fill("123456");
+    if (name) {
+      await page.getByLabel("Full name").fill(name);
+      await page.getByRole("button", { name: "Save and continue" }).click();
+    }
+    await expect(page).toHaveURL(/\/$/);
+  };
+
+  // Device one: sign in, save a phone, place an order.
+  const one = await (await browser.newContext({ ...info.project.use, baseURL })).newPage();
+  await signIn(one, "Chidi Eze");
+  await one.getByRole("button", { name: "Save Pixel 8 Pro" }).first().click();
+  await one.goto("/product/iphone-13");
+  await visible(one, /^Add to cart/).click();
+  await one.goto("/checkout");
+  await one.fill("[name=name]", "Chidi Eze");
+  await one.fill("[name=phone]", "0803 412 5590");
+  await one.fill("[name=email]", "chidi@example.com");
+  await one.fill("[name=street]", "3 Allen Avenue");
+  await one.fill("[name=area]", "Ikeja");
+  await visible(one, /^Place order/).click();
+  await one.waitForURL(/\/order\/VLT-/, { timeout: 15_000 });
+  const orderId = one.url().split("/order/")[1];
+
+  // Device two: a fresh browser with nothing stored.
+  const two = await (await browser.newContext({ ...info.project.use, baseURL })).newPage();
+  await signIn(two);
+  await two.goto("/account");
+  await expect(two.getByText(orderId)).toBeVisible();
+  await expect(two.getByText("1 saved product")).toBeVisible();
+  await two.goto(`/order/${orderId}`);
+  await expect(two.getByRole("heading", { name: "Order confirmed" })).toBeVisible();
+});

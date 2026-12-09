@@ -1,3 +1,4 @@
+import { AccountSync } from "@/components/AccountSync";
 import type { Metadata, Viewport } from "next";
 import { JetBrains_Mono, Schibsted_Grotesk } from "next/font/google";
 import { ViewTransition } from "react";
@@ -28,6 +29,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
             <div className="flex min-h-full flex-1 flex-col">{children}</div>
           </ViewTransition>
           <CartDrawer />
+          <AccountSync />
         </CartProvider>
       </body>
     </html>

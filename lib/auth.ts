@@ -1,0 +1,57 @@
+"use client";
+
+import { inferAdditionalFields, phoneNumberClient } from "better-auth/client/plugins";
+import { createAuthClient } from "better-auth/react";
+import { toE164 } from "./validate";
+
+/**
+ * Sign-in with a phone number and a one-time code (Better Auth, phone-number plugin; server in lib/auth-server.ts).
+ * Pages use only what this file exports, so the auth library stays in one place.
+ */
+export const authClient = createAuthClient({
+  plugins: [phoneNumberClient(), inferAdditionalFields({ user: { role: { type: "string", input: false } } })],
+});
+
+export type Role = "customer" | "staff";
+export const CODE_LENGTH = 6;
+export const RESEND_AFTER_S = 30;
+
+type Result = { ok: true } | { ok: false; error: string };
+
+const message = (e: { message?: string; status?: number } | null | undefined, fallback: string) =>
+  e?.status === 503 ? "Accounts aren’t switched on yet. You can still shop and check out." : e?.status === 429 ? "Too many tries. Wait a minute, then try again." : fallback;
+
+export async function sendCode(phone: string): Promise<Result> {
+  const { error } = await authClient.phoneNumber.sendOtp({ phoneNumber: toE164(phone) });
+  return error ? { ok: false, error: message(error, "We couldn’t send a code to that number. Check it and try again.") } : { ok: true };
+}
+
+export async function verifyCode(phone: string, code: string): Promise<Result & { isNew?: boolean }> {
+  const { data, error } = await authClient.phoneNumber.verify({ phoneNumber: toE164(phone), code });
+  if (error) return { ok: false, error: message(error, "That code isn’t right. Check the text and try again.") };
+  return { ok: true, isNew: !data?.user?.name };
+}
+
+export async function updateName(name: string): Promise<Result> {
+  const { error } = await authClient.updateUser({ name: name.trim() });
+  return error ? { ok: false, error: message(error, "We couldn’t save your name. Try again.") } : { ok: true };
+}
+
+export const signOut = () => authClient.signOut();
+
+export type User = { id: string; name: string; phone: string; role: Role };
+
+/** The signed-in user, or null. `pending` is true until the first answer from the server. */
+export function useSession(): { user: User | null; pending: boolean } {
+  const { data, isPending } = authClient.useSession();
+  const u = data?.user as { id: string; name: string; phoneNumber?: string | null; role?: string } | undefined;
+  return {
+    pending: isPending,
+    user: u ? { id: u.id, name: u.name, phone: u.phoneNumber ?? "", role: u.role === "staff" ? "staff" : "customer" } : null,
+  };
+}
+
+/** Only same-site paths, so ?next= can't send someone to another website after sign-in. */
+export function safeNext(next: string | null | undefined, fallback = "/account") {
+  return next && next.startsWith("/") && !next.startsWith("//") ? next : fallback;
+}
