@@ -13,7 +13,7 @@ import { careFor, EXPRESS_FEE, naira, STORE_ADDRESS } from "@/lib/data";
 import { shortDate } from "@/lib/dates";
 import { EXPRESS_CUTOFF_HOUR, expressOpen, LAGOS, relDay, standardDeliveryDay } from "@/lib/delivery";
 import { makeId } from "@/lib/ids";
-import { record } from "@/lib/sync";
+import { submitOrder, type SoldOutLine } from "@/lib/sync";
 import { useNow } from "@/lib/persisted";
 import { isEmail, isNigerianPhone } from "@/lib/validate";
 
@@ -21,7 +21,10 @@ type Form = { name: string; phone: string; email: string; street: string; area: 
 const STATES = ["Lagos", "Ogun", "Oyo", "FCT Abuja", "Rivers", "Kano", "Enugu", "Delta"];
 
 export default function CheckoutPage() {
-  const { items, subtotal, ready, saveOrder } = useCart();
+  const { items, subtotal, ready, saveOrder, remove } = useCart();
+  const [placing, setPlacing] = useState(false);
+  const [soldOut, setSoldOut] = useState<SoldOutLine[]>([]);
+  const soldOutRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
   const [form, setForm] = useState<Form>({ name: "", phone: "", email: "", street: "", area: "", city: "Lagos", state: "Lagos", note: "" });
   const [errors, setErrors] = useState<Partial<Record<keyof Form, string>>>({});
@@ -58,8 +61,9 @@ export default function CheckoutPage() {
     return e;
   };
 
-  const placeOrder = (ev: React.FormEvent) => {
+  const placeOrder = async (ev: React.FormEvent) => {
     ev.preventDefault();
+    if (placing) return;
     const e = validate();
     setErrors(e);
     const first = Object.keys(e)[0];
@@ -83,8 +87,16 @@ export default function CheckoutPage() {
       delivery,
       total,
     };
+    setPlacing(true);
+    setSoldOut([]);
+    const answer = await submitOrder(order);
+    if (answer.soldOut.length) {
+      setPlacing(false);
+      setSoldOut(answer.soldOut);
+      requestAnimationFrame(() => soldOutRef.current?.focus());
+      return;
+    }
     saveOrder(order);
-    record("/api/orders", order);
     router.push("/checkout/processing");
   };
 
@@ -179,6 +191,30 @@ export default function CheckoutPage() {
         <div className="flex min-w-0 flex-1 flex-col gap-4 md:gap-5">
           <h1 className="hidden font-display text-[40px] font-bold tracking-[-0.03em] lg:block">Checkout</h1>
 
+          {soldOut.length > 0 && (
+            <div ref={soldOutRef} tabIndex={-1} role="alert" className="card flex flex-col gap-3 border-danger/40 px-4 py-4 outline-none md:px-6">
+              <p className="text-[15px] font-bold">
+                {soldOut.length === 1 ? "This just sold out" : "These just sold out"}
+              </p>
+              <ul className="flex flex-col gap-2">
+                {soldOut.map((l) => (
+                  <li key={l.id} className="flex items-center justify-between gap-3 text-[15px]">
+                    <span className="min-w-0">
+                      <span className="font-semibold">{l.name}</span>
+                      <span className="text-muted"> · {l.grade} · {l.variant}</span>
+                    </span>
+                    {items.some((i) => i.id === l.id) && (
+                      <button type="button" onClick={() => { remove(l.id); setSoldOut((x) => x.filter((y) => y.id !== l.id)); }} className="btn btn-outline min-h-11 shrink-0 px-4 text-sm">
+                        Remove
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+              <p className="text-sm text-ink-2">Nothing was charged. Remove it, or go back to the product to pick another colour, size or grade.</p>
+            </div>
+          )}
+
           <Section n={1} title="Contact">
             <div className="grid gap-3.5 md:grid-cols-2">
               <Field label="Full name" name="name" value={form.name} onChange={set("name")} error={errors.name} autoComplete="name" placeholder="Adaeze Okafor" />
@@ -249,15 +285,15 @@ export default function CheckoutPage() {
             <span className="text-[17px] font-bold">Total to pay</span>
             <RollingNumber value={naira(total)} className="num font-display text-[28px] font-bold" />
           </div>
-          <button type="submit" className="btn btn-primary py-[18px] text-base">
-            <span className="num">Place order · {naira(total)}</span>
+          <button type="submit" disabled={placing} className="disabled:opacity-70 btn btn-primary py-[18px] text-base">
+            <span className="num">{placing ? "Placing your order…" : `Place order · ${naira(total)}`}</span>
           </button>
           <p className="text-center text-xs font-medium leading-[18px] text-muted">By placing your order you agree to our 7-day returns and warranty terms.</p>
         </aside>
 
         <MobileActionBar>
-          <button type="submit" className="btn btn-primary w-full py-4 text-base">
-            <span className="num">Place order · {naira(total)}</span>
+          <button type="submit" disabled={placing} className="disabled:opacity-70 btn btn-primary w-full py-4 text-base">
+            <span className="num">{placing ? "Placing your order…" : `Place order · ${naira(total)}`}</span>
           </button>
           <p className="mt-2 text-center text-xs font-medium text-muted">7-day returns · warranty on every device</p>
         </MobileActionBar>

@@ -10,12 +10,13 @@ import { ProductCard } from "@/components/ProductCard";
 import { RollingNumber } from "@/components/RollingNumber";
 import { Spin360 } from "@/components/Spin360";
 import { useCart } from "@/lib/cart";
-import { anatomyImage, careFor, conditionLabel, details, getProduct, grades, gradesFor, naira, products } from "@/lib/data";
+import { anatomyImage, careFor, conditionLabel, details, getProduct, grades, gradesFor, naira, products, storagesFor } from "@/lib/data";
 import { conditionTag } from "@/components/ProductCard";
 import { flyToCart } from "@/lib/motion";
 import { useWishlist } from "@/lib/wishlist";
+import { inStock, type Stock, stockKey } from "@/lib/units";
+import { shortDate } from "@/lib/dates";
 
-const STORAGE_LADDER = ["128GB", "256GB", "512GB", "1TB"];
 /** Same photo, framed four ways: full view plus three close-ups. */
 const views = [
   { scale: 1, origin: "50% 50%" },
@@ -24,7 +25,8 @@ const views = [
   { scale: 1.8, origin: "50% 85%" },
 ];
 
-export function ProductView({ slug }: { slug: string }) {
+/** stock is null when the product isn't tracked by unit (or accounts are off): it then shows as in stock. */
+export function ProductView({ slug, stock, onSale = true }: { slug: string; stock: Stock | null; onSale?: boolean }) {
   const p = getProduct(slug)!;
   const d = details[slug];
   const router = useRouter();
@@ -52,8 +54,7 @@ export function ProductView({ slug }: { slug: string }) {
   const base = p.condition === "NEW" ? p.price - grades[0].delta : p.price;
   const [grade, setGrade] = useState<(typeof grades)[number]["id"]>(p.condition === "NEW" ? "new" : "excellent");
   const [color, setColor] = useState(0);
-  const startIdx = Math.max(0, STORAGE_LADDER.indexOf(p.storage));
-  const storages = STORAGE_LADDER.slice(startIdx, startIdx + 3).map((id, k) => ({ id, delta: k * 180_000 }));
+  const storages = storagesFor(p);
   const [storage, setStorage] = useState(storages[0].id);
   const [care, setCare] = useState(false);
   const [qty, setQty] = useState(1);
@@ -66,7 +67,14 @@ export function ProductView({ slug }: { slug: string }) {
   const price = base + g.delta + sDelta;
   const old = p.old + sDelta;
   const careFee = careFor(p.kind);
-  const lineTotal = (price + (care ? careFee : 0)) * qty;
+  const pick = { grade, storage, color: p.colors[color].name };
+  // How many can be bought for this choice: null means no limit (not tracked).
+  const left = !onSale ? 0 : stock ? inStock(stock, pick) : null;
+  const maxQty = Math.min(9, left ?? 9);
+  const qtyNow = Math.max(1, Math.min(qty, maxQty));
+  const canBuy = left !== 0;
+  const battery = stock?.battery[stockKey(pick)];
+  const lineTotal = (price + (care ? careFee : 0)) * qtyNow;
 
   const item = () => ({
     slug: p.slug,
@@ -78,10 +86,11 @@ export function ProductView({ slug }: { slug: string }) {
     price,
     image: p.image,
     care,
-    qty,
+    qty: qtyNow,
   });
 
   const addWithFlight = () => {
+    if (!canBuy) return;
     add(item(), { silent: true });
     flyToCart(galleryRef.current?.querySelector("img")?.parentElement ?? galleryRef.current, openDrawer);
   };
@@ -172,10 +181,7 @@ export function ProductView({ slug }: { slug: string }) {
             <div className="flex flex-col gap-2 md:gap-2.5">
               <div className="flex items-center gap-2.5">
                 <span className="label">{p.brand}</span>
-                <span className="flex items-center gap-1.5 text-[13px] font-semibold text-success">
-                  <span className="h-1.5 w-1.5 rounded-full bg-success" />
-                  In stock
-                </span>
+                <StockNote left={left} onSale={onSale} />
               </div>
               <h1 className="font-display text-[28px] font-bold tracking-[-0.03em] md:text-[40px]">{p.name}</h1>
               <p className="text-sm font-medium text-muted md:text-[15px]">
@@ -267,17 +273,18 @@ export function ProductView({ slug }: { slug: string }) {
 
             <div className="hidden flex-col gap-2.5 md:flex">
               <div className="flex gap-2.5">
-                <Stepper qty={qty} setQty={setQty} />
-                <button onClick={addWithFlight} className="btn btn-primary flex-1 py-[15px] text-base">
-                  <span className="num">Add to cart · {naira(lineTotal)}</span>
+                <Stepper qty={qtyNow} setQty={setQty} max={maxQty} />
+                <button onClick={addWithFlight} disabled={!canBuy} className="btn btn-primary flex-1 py-[15px] text-base disabled:opacity-50">
+                  <span className="num">{canBuy ? `Add to cart · ${naira(lineTotal)}` : soldOutLabel(onSale)}</span>
                 </button>
               </div>
               <button
+                disabled={!canBuy}
                 onClick={() => {
                   add(item(), { silent: true });
                   router.push("/checkout");
                 }}
-                className="btn btn-outline py-4 text-[15px]"
+                className="btn btn-outline py-4 text-[15px] disabled:opacity-50"
               >
                 Buy now and pay at checkout
               </button>
@@ -309,10 +316,12 @@ export function ProductView({ slug }: { slug: string }) {
 
         <div className="grid gap-4 md:gap-6 lg:grid-cols-3">
           <Panel title="Condition report">
-            <p className="-mt-2 mb-1 text-sm font-medium text-muted">Checked by our lab before it ships</p>
+            <p className="-mt-2 mb-1 text-sm font-medium text-muted">
+              {stock?.checkedAt ? `Latest lab check ${shortDate(new Date(stock.checkedAt))}` : "Checked by our lab before it ships"}
+            </p>
             <Table
               rows={[
-                [p.kind === "phone" ? "Battery health" : "Battery", g.id === "new" ? "100%, sealed" : g.id === "excellent" ? "92%" : "86%"],
+                [p.kind === "phone" ? "Battery health" : "Battery", g.id === "new" ? "100%, sealed" : battery ? (battery[0] === battery[1] ? `${battery[0]}%` : `${battery[0]}% to ${battery[1]}%`) : g.id === "excellent" ? "90% or more" : "85% or more"],
                 ["Screen", g.id === "good" ? "Two faint scratches, no dead pixels" : "No scratches or dead pixels"],
                 ["Body", g.id === "new" ? "Sealed in box" : g.id === "excellent" ? "Two hairline marks on the frame" : "Light marks on the corners"],
                 [p.kind === "phone" ? "Face ID, cameras, speakers" : "Keyboard, trackpad, speakers", "All working"],
@@ -363,8 +372,8 @@ export function ProductView({ slug }: { slug: string }) {
               {g.label} · {storage}
             </span>
           </div>
-          <button onClick={addWithFlight} className="btn btn-primary flex-1 py-[15px] text-base">
-            Add to cart
+          <button onClick={addWithFlight} disabled={!canBuy} className="btn btn-primary flex-1 py-[15px] text-base disabled:opacity-50">
+            {canBuy ? "Add to cart" : soldOutLabel(onSale)}
           </button>
         </div>
       </MobileActionBar>
@@ -372,7 +381,21 @@ export function ProductView({ slug }: { slug: string }) {
   );
 }
 
-function Stepper({ qty, setQty }: { qty: number; setQty: (n: number) => void }) {
+const soldOutLabel = (onSale: boolean) => (onSale ? "Sold out in this choice" : "Not on sale");
+
+/** Stock beside the brand: plain "In stock", a count when few are left, or why it can't be bought. */
+function StockNote({ left, onSale }: { left: number | null; onSale: boolean }) {
+  if (!onSale) return <span className="text-[13px] font-semibold text-muted">Not on sale right now</span>;
+  if (left === 0) return <span className="text-[13px] font-semibold text-danger">Sold out in this colour, size and grade</span>;
+  return (
+    <span className="flex items-center gap-1.5 text-[13px] font-semibold text-success">
+      <span className="h-1.5 w-1.5 rounded-full bg-success" />
+      {left != null && left <= 3 ? `${left} left` : "In stock"}
+    </span>
+  );
+}
+
+function Stepper({ qty, setQty, max = 9 }: { qty: number; setQty: (n: number) => void; max?: number }) {
   return (
     <div className="flex items-center rounded-[10px] border border-line bg-surface">
       <button aria-label="Decrease quantity" disabled={qty <= 1} onClick={() => setQty(Math.max(1, qty - 1))} className="grid h-11 w-11 place-items-center rounded-[10px] disabled:text-faint">
@@ -381,7 +404,7 @@ function Stepper({ qty, setQty }: { qty: number; setQty: (n: number) => void }) 
       <span className="num grid w-7 place-items-center font-display font-semibold" aria-live="polite">
         <RollingNumber value={String(qty)} />
       </span>
-      <button aria-label="Increase quantity" disabled={qty >= 9} onClick={() => setQty(Math.min(9, qty + 1))} className="grid h-11 w-11 place-items-center rounded-[10px] disabled:text-faint">
+      <button aria-label="Increase quantity" disabled={qty >= max} onClick={() => setQty(Math.min(max, qty + 1))} className="grid h-11 w-11 place-items-center rounded-[10px] disabled:text-faint">
         <Icon name="plus" size={16} strokeWidth={2} />
       </button>
     </div>

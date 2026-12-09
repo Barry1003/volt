@@ -205,3 +205,60 @@ test("staff move an order through the console; customers can't open it", async (
   await page.goto("/console/orders?status=lab_check");
   await expect(page.getByText(id).filter({ visible: true }).first()).toBeVisible();
 });
+
+const signInStaff = async (page: Page, next: string) => {
+  await page.goto(`/sign-in?next=${encodeURIComponent(next)}`);
+  await page.getByLabel("Phone number").fill("0800 000 0000");
+  await page.getByRole("button", { name: "Text me a code" }).click();
+  await page.getByLabel("6-digit code").fill("123456");
+  const name = page.getByLabel("Full name");
+  if (await name.waitFor({ timeout: 3000 }).then(() => true).catch(() => false)) {
+    await name.fill("Sola Adebayo");
+    await page.getByRole("button", { name: "Save and continue" }).click();
+  }
+  await page.waitForURL((u) => u.pathname === next);
+};
+
+test("a unit passes the lab check before it goes on sale", async ({ page }, info) => {
+  await signInStaff(page, "/console/units");
+  await page.getByRole("link", { name: "Add a unit" }).filter({ visible: true }).first().click();
+  const add = page.getByRole("dialog", { name: "Add a unit" });
+  await add.getByLabel("Product").selectOption({ label: "Spectre x360 14" });
+  await add.getByRole("button", { name: "Add to the lab" }).click();
+  await expect(add.getByText(/Enter the serial number/)).toBeVisible();
+  const serial = `E2E${Date.now().toString(36).toUpperCase()}${info.project.name === "phone" ? "P" : "D"}`;
+  await add.getByLabel("Serial number").fill(serial);
+  await add.getByRole("button", { name: "Add to the lab" }).click();
+
+  const lab = page.getByRole("dialog", { name: serial });
+  await expect(lab.getByText("0 of 40 checked")).toBeVisible();
+  // Can't go on sale with points open.
+  await lab.getByRole("button", { name: "Put on sale" }).click();
+  await expect(lab.getByRole("alert")).toContainText("40 lab points are still open");
+  // Each section's "All passed" turns into "Clear" once ticked, so keep taking the first one left.
+  const allPassed = lab.getByRole("button", { name: "All passed" });
+  while ((await allPassed.count()) > 0) await allPassed.first().click();
+  await expect(lab.getByText("40 of 40 checked")).toBeVisible();
+  await lab.getByRole("button", { name: "Put on sale" }).click();
+  await expect(lab.getByRole("button", { name: "Take off sale for a re-check" })).toBeVisible();
+
+  await page.goto("/console/units?status=listed&product=hp-spectre-x360-14");
+  await expect(page.getByText(serial).filter({ visible: true }).first()).toBeVisible();
+});
+
+test("a choice with no units on sale can't be bought", async ({ page, request }) => {
+  // White Titanium has a unit in the lab but none on sale.
+  await page.goto("/product/iphone-15-pro-max");
+  await page.getByRole("radio", { name: "White Titanium" }).click();
+  await expect(page.getByText("Sold out in this colour, size and grade").filter({ visible: true }).first()).toBeVisible();
+  await expect(visible(page, /^Sold out in this choice/)).toBeDisabled();
+
+  // The server holds a unit per item, so an order for it is turned away and nothing is saved.
+  const id = `VLT-${Date.now().toString(36).toUpperCase().replace(/[01IL O]/g, "X").slice(-6)}`;
+  const item = { id: "x", slug: "iphone-15-pro-max", name: "iPhone 15 Pro Max", brand: "Apple", kind: "phone", variant: "White Titanium · 256GB", grade: "Excellent", price: 1_250_000, qty: 1, image: "/products/iphone-15-pro-max.webp", care: false };
+  const r = await request.post("/api/orders", {
+    data: { id, name: "Stock Test", email: "stock@example.com", phone: "0803 412 5590", area: "Yaba", street: "1 Test Street", state: "Lagos", speed: "standard", method: "cod", items: [item], subtotal: 1_250_000, delivery: 0, total: 1_250_000 },
+  });
+  expect(r.status()).toBe(409);
+  expect((await r.json()).soldOut[0].variant).toBe("White Titanium · 256GB");
+});

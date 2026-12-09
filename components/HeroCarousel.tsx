@@ -14,7 +14,8 @@ const SLIDE_MS = 4500;
 const deviceW: Record<string, number> = { "macbook-pro-14-m3": 560, "iphone-15-pro-max": 340, "galaxy-s24-ultra": 440 };
 const stagger = [0, 22, 0, 44];
 
-export function HeroCarousel() {
+export function HeroCarousel({ hidden = [] }: { hidden?: string[] }) {
+  const slides = heroSlides.filter((s) => !hidden.includes(s.slug));
   const [i, setI] = useState(0);
   const [paused, setPaused] = useState(false);
   // Autoplay stops for good once someone picks a slide, and never runs with reduced motion.
@@ -24,7 +25,7 @@ export function HeroCarousel() {
   const touchX = useRef<number | null>(null);
   const router = useRouter();
   const { add } = useCart();
-  const n = heroSlides.length;
+  const n = slides.length;
 
   useEffect(() => {
     if (!lit || paused || stopped || reduced) return;
@@ -61,6 +62,7 @@ export function HeroCarousel() {
     router.push("/cart");
   };
 
+  if (!n) return null;
   return (
     <section
       aria-roledescription="carousel"
@@ -78,7 +80,7 @@ export function HeroCarousel() {
       }}
       className="relative h-[560px] overflow-hidden rounded-[24px] border border-line bg-surface lg:h-[600px]"
     >
-      {heroSlides.map((s, idx) => {
+      {slides.map((s, idx) => {
         const on = lit && idx === i;
         const w = deviceW[s.slug] ?? 440;
         return (
@@ -184,7 +186,7 @@ export function HeroCarousel() {
 
       {/* Controls */}
       <div className={`absolute bottom-6 left-12 hidden items-center gap-5 transition-opacity duration-700 lg:flex ${lit ? "opacity-100" : "opacity-30"}`}>
-        {heroSlides.map((s, idx) => (
+        {slides.map((s, idx) => (
           <button key={s.slug} onClick={() => show(idx)} className="flex min-h-11 w-[150px] flex-col justify-center gap-2 text-left" aria-label={`Show ${s.name}`} aria-current={idx === i}>
             <span className="relative h-0.5 w-full overflow-hidden rounded bg-black/10">
               {lit && idx < i && <span className="absolute inset-0 bg-ink" />}
@@ -211,7 +213,7 @@ export function HeroCarousel() {
         </button>
       </div>
       <div className="absolute bottom-0 left-2 flex lg:hidden">
-        {heroSlides.map((s, idx) => (
+        {slides.map((s, idx) => (
           <button key={s.slug} onClick={() => show(idx)} aria-label={`Show ${s.name}`} aria-current={idx === i} className="grid h-11 w-11 place-items-center">
             <span className="h-1 w-8 overflow-hidden rounded-full bg-black/15">
               <span

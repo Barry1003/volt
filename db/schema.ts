@@ -152,3 +152,39 @@ export const statusEvent = pgTable(
   },
   (t) => [index("status_event_ref_idx").on(t.kind, t.refId)],
 );
+
+/* ---------- Stock ---------- */
+
+/** Shop settings for each listing in lib/data.ts. A product with no row is on sale. */
+export const listing = pgTable("listing", {
+  slug: text("slug").primaryKey(),
+  published: boolean("published").notNull().default(true),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  byUserId: text("by_user_id").references(() => user.id, { onDelete: "set null" }),
+});
+
+/**
+ * One physical device. It is checked in the lab (lib/lab.ts), then listed; an order reserves it,
+ * and it is sold when delivered. A return sends it back to the lab.
+ */
+export const unit = pgTable(
+  "unit",
+  {
+    id: text("id").primaryKey(),
+    slug: text("slug").notNull(),
+    serial: text("serial").notNull().unique(), // IMEI for phones, serial number for laptops
+    color: text("color").notNull(),
+    storage: text("storage").notNull(),
+    grade: text("grade").notNull(), // new | excellent | good
+    battery: integer("battery"), // health %, read in the lab
+    cost: integer("cost"), // what we paid, naira
+    notes: text("notes"),
+    checks: jsonb("checks").$type<Record<string, boolean>>().notNull().default({}),
+    status: text("status").notNull().default("in_lab"), // lib/units.ts UNIT_STATUSES
+    orderId: text("order_id").references(() => order.id, { onDelete: "set null" }),
+    checkedAt: timestamp("checked_at"),
+    checkedByUserId: text("checked_by_user_id").references(() => user.id, { onDelete: "set null" }),
+    addedAt: timestamp("added_at").notNull().defaultNow(),
+  },
+  (t) => [index("unit_stock_idx").on(t.slug, t.status), index("unit_order_idx").on(t.orderId)],
+);

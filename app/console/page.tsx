@@ -4,6 +4,7 @@ import { staffState } from "@/lib/staff";
 import { StatusTag } from "@/components/console/StatusTag";
 import { Icon } from "@/components/icons";
 import { overview } from "@/lib/console-data";
+import { LOW_STOCK, lowStockCount } from "@/lib/stock";
 import { naira } from "@/lib/data";
 import { dayKeyLabel, lagosDayKey, lagosWhen } from "@/lib/lagos";
 import { slotMinutes } from "@/lib/console-format";
@@ -11,13 +12,13 @@ import { slotMinutes } from "@/lib/console-format";
 export default async function ConsoleOverview() {
   // Pages render alongside the layout, so each one checks for itself (the layout shows the lock screen).
   if ((await staffState()).state !== "staff") return null;
-  const o = await overview();
+  const [o, low] = await Promise.all([overview(), lowStockCount()]);
   const repairs = [...o.repairsToday].sort((a, b) => slotMinutes(a.slot) - slotMinutes(b.slot));
   const stats = [
     { k: "Sales today", v: naira(o.salesToday), sub: `${o.ordersToday} ${o.ordersToday === 1 ? "order" : "orders"}` },
-    { k: "New orders", v: String(o.newOrders), sub: "Waiting for a lab check", href: "/console/orders" },
-    { k: "To pack", v: String(o.toPack), sub: "In the lab or packed", href: "/console/orders?status=lab_check" },
+    { k: "To pack", v: String(o.toPack), sub: `${o.newOrders} new, not started`, href: "/console/orders?status=lab_check" },
     { k: "Repairs today", v: String(repairs.length), sub: dayKeyLabel(lagosDayKey()), href: "/console/repairs" },
+    { k: "Running low", v: String(low), sub: `Products with ${LOW_STOCK} or fewer on sale`, href: "/console/products" },
   ];
 
   return (

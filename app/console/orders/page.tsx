@@ -4,6 +4,9 @@ import { Drawer } from "@/components/console/Drawer";
 import { PageHead } from "@/components/console/PageHead";
 import { staffState } from "@/lib/staff";
 import { StatusButtons } from "@/components/console/StatusButtons";
+import { AssignUnit, ReleaseUnit } from "@/components/console/StockButtons";
+import type { CartItem } from "@/lib/cart-math";
+import { freeUnitsFor, orderUnits } from "@/lib/stock";
 import { StatusTag } from "@/components/console/StatusTag";
 import { Icon } from "@/components/icons";
 import { getOrderWithEvents, listOrders, orderCounts } from "@/lib/console-data";
@@ -21,6 +24,7 @@ export default async function ConsoleOrders({ searchParams }: { searchParams: Pr
   const sp = await searchParams;
   const status = (ORDER_STATUSES as readonly string[]).includes(sp.status ?? "") ? sp.status! : "placed";
   const [counts, rows, opened] = await Promise.all([orderCounts(), listOrders(status), sp.open ? getOrderWithEvents(sp.open) : null]);
+  const units = opened ? await unitPanel(opened.order.id, opened.order.items, opened.order.status) : null;
   const here = `/console/orders${status === "placed" ? "" : `?status=${status}`}`;
   const openHref = (id: string) => `/console/orders?${new URLSearchParams({ ...(status === "placed" ? {} : { status }), open: id })}`;
 
@@ -121,12 +125,29 @@ export default async function ConsoleOrders({ searchParams }: { searchParams: Pr
         )}
       </main>
 
-      {opened && <OrderDrawer data={opened} closeHref={here} />}
+      {opened && <OrderDrawer data={opened} units={units!} closeHref={here} />}
     </>
   );
 }
 
-function OrderDrawer({ data: { order: o, events }, closeHref }: { data: NonNullable<Awaited<ReturnType<typeof getOrderWithEvents>>>; closeHref: string }) {
+/** Units held for each line, and units on sale that could fill the lines still short (only while they can change). */
+async function unitPanel(id: string, items: CartItem[], status: string) {
+  const lines = await orderUnits(id, items);
+  const editable = status === "placed" || status === "lab_check";
+  return Promise.all(
+    lines.map(async (l) => ({ ...l, editable, free: editable && l.missing > 0 ? await freeUnitsFor(l.item.slug, l.grade, l.color, l.storage) : [] })),
+  );
+}
+
+function OrderDrawer({
+  data: { order: o, events },
+  units,
+  closeHref,
+}: {
+  data: NonNullable<Awaited<ReturnType<typeof getOrderWithEvents>>>;
+  units: Awaited<ReturnType<typeof unitPanel>>;
+  closeHref: string;
+}) {
   const pickup = o.speed === "pickup";
   const next = nextOrderStatus(o.status);
   const steps = [
@@ -168,6 +189,48 @@ function OrderDrawer({ data: { order: o, events }, closeHref }: { data: NonNulla
             <Row k={`Total · ${methodLabel(o.method)}`} v={naira(o.total)} strong />
           </dl>
         </section>
+
+        {units.some((l) => l.tracked) && (
+          <section className="flex flex-col gap-2">
+            <h3 className="text-[13px] font-bold text-muted-2">Units</h3>
+            {units
+              .filter((l) => l.tracked)
+              .map((l) => (
+                <div key={l.item.id} className="card flex flex-col px-3.5 py-2">
+                  <span className="py-1 text-[13px] font-semibold text-ink-2">
+                    {l.item.name} · {l.item.grade} · {l.item.variant}
+                  </span>
+                  {l.units.map((u) => (
+                    <span key={u.id} className="flex items-center justify-between gap-2 border-t border-line py-1">
+                      <Link href={`/console/units?status=${u.status}&open=${u.id}`} className="font-mono text-[13px] font-medium underline decoration-line underline-offset-4">
+                        {u.serial}
+                      </Link>
+                      <span className="num ml-auto text-[13px] text-muted">{u.battery != null ? `${u.battery}%` : "Sealed"}</span>
+                      {l.editable && <ReleaseUnit orderId={o.id} unitId={u.id} serial={u.serial} />}
+                    </span>
+                  ))}
+                  {l.missing > 0 && (
+                    <div className="flex flex-col gap-2 border-t border-line py-2.5">
+                      <span className="text-[13px] font-semibold text-danger">
+                        {l.missing === 1 ? "Needs a unit" : `Needs ${l.missing} units`}
+                      </span>
+                      {l.editable &&
+                        (l.free.length ? (
+                          <AssignUnit orderId={o.id} options={l.free} />
+                        ) : (
+                          <span className="text-[13px] text-muted">
+                            None on sale in this colour, size and grade.{" "}
+                            <Link href="/console/units" className="font-bold text-accent">
+                              Check the lab
+                            </Link>
+                          </span>
+                        ))}
+                    </div>
+                  )}
+                </div>
+              ))}
+          </section>
+        )}
 
         <section className="flex flex-col gap-1.5">
           <h3 className="text-[13px] font-bold text-muted-2">Customer</h3>

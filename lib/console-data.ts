@@ -1,10 +1,11 @@
 import "server-only";
 import { and, asc, count, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import { getDb } from "@/db";
-import { order, repairBooking, statusEvent, user } from "@/db/schema";
+import { order, repairBooking, statusEvent, unit, user } from "@/db/schema";
 import type { CartItem } from "./cart-math";
 import { lagosDayKey, lagosStartOfDay } from "./lagos";
 import { ORDER_STATUSES, REPAIR_STATUSES } from "./status";
+import { UNIT_STATUSES } from "./units";
 
 export type ConsoleOrder = typeof order.$inferSelect & { items: CartItem[] };
 export type ConsoleRepair = typeof repairBooking.$inferSelect;
@@ -78,4 +79,39 @@ async function events(kind: "order" | "repair", refId: string): Promise<StatusEv
     .leftJoin(user, eq(user.id, statusEvent.byUserId))
     .where(and(eq(statusEvent.kind, kind), eq(statusEvent.refId, refId)))
     .orderBy(asc(statusEvent.at));
+}
+
+export type ConsoleUnit = typeof unit.$inferSelect;
+
+export async function unitCounts(slug?: string) {
+  const db = await getDb();
+  const rows = await db
+    .select({ status: unit.status, n: count() })
+    .from(unit)
+    .where(slug ? eq(unit.slug, slug) : undefined)
+    .groupBy(unit.status);
+  return Object.fromEntries(UNIT_STATUSES.map((s) => [s, rows.find((r) => r.status === s)?.n ?? 0])) as Record<(typeof UNIT_STATUSES)[number], number>;
+}
+
+/** Units in one status, oldest first in the lab (they've waited longest), newest first otherwise. */
+export async function listUnits(status: string, slug?: string) {
+  const db = await getDb();
+  return db
+    .select()
+    .from(unit)
+    .where(and(eq(unit.status, status), slug ? eq(unit.slug, slug) : undefined))
+    .orderBy(status === "in_lab" ? asc(unit.addedAt) : desc(unit.addedAt))
+    .limit(200);
+}
+
+export async function getUnit(id: string) {
+  const db = await getDb();
+  const [row] = await db
+    .select({ unit, checkedBy: user.name, orderStatus: order.status })
+    .from(unit)
+    .leftJoin(user, eq(user.id, unit.checkedByUserId))
+    .leftJoin(order, eq(order.id, unit.orderId))
+    .where(eq(unit.id, id))
+    .limit(1);
+  return row ? { ...row.unit, checkedBy: row.checkedBy, orderStatus: row.orderStatus } : null;
 }

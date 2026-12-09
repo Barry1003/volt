@@ -211,11 +211,13 @@ export const defaultGrade = (condition: Condition) => gradesFor(condition)[0].la
 /** Warranty that comes with a grade label in the cart. */
 export const warrantyFor = (gradeLabel: string) => (gradeLabel === "Brand new" ? "1-year warranty" : "6-month warranty");
 
-export const storageOptions = [
-  { id: "256GB", delta: 0 },
-  { id: "512GB", delta: 180_000 },
-  { id: "1TB", delta: 360_000 },
-] as const;
+const STORAGE_LADDER = ["128GB", "256GB", "512GB", "1TB"];
+
+/** Storage sizes a listing is sold in: its own size and up to two above it, each step ₦180,000 more. */
+export const storagesFor = (p: Pick<Product, "storage">) => {
+  const start = Math.max(0, STORAGE_LADDER.indexOf(p.storage));
+  return STORAGE_LADDER.slice(start, start + 3).map((id, k) => ({ id, delta: k * 180_000 }));
+};
 
 export type HeroSlide = {
   slug: string;

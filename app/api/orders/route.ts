@@ -4,6 +4,7 @@ import { order } from "@/db/schema";
 import { deliveryFee, MAX_QTY, totals } from "@/lib/cart-math";
 import { getProduct } from "@/lib/data";
 import { currentUser, json, off } from "@/lib/session-server";
+import { reserveUnits } from "@/lib/stock";
 import { isEmail, isNigerianPhone } from "@/lib/validate";
 
 const Item = z.object({
@@ -36,7 +37,16 @@ const Order = z.object({
   total: z.number().int(),
 });
 
-/** Records an order (and links it to the signed-in customer, if any). Totals are re-worked here, never taken on trust. */
+class SoldOut extends Error {
+  constructor(public lines: { id: string; name: string; grade: string; variant: string }[]) {
+    super("sold out");
+  }
+}
+
+/**
+ * Records an order (and links it to the signed-in customer, if any) and holds a unit for each item.
+ * Totals are re-worked here, never taken on trust. 409 with `soldOut` when a line can't be filled: nothing is saved.
+ */
 export async function POST(req: Request) {
   if (!accountsEnabled) return off();
   const parsed = Order.safeParse(await req.json().catch(() => null));
@@ -50,9 +60,20 @@ export async function POST(req: Request) {
 
   const user = await currentUser(req);
   const db = await getDb();
-  await db
-    .insert(order)
-    .values({ ...o, userId: user?.id ?? null })
-    .onConflictDoNothing();
+  try {
+    await db.transaction(async (tx) => {
+      const added = await tx
+        .insert(order)
+        .values({ ...o, userId: user?.id ?? null })
+        .onConflictDoNothing()
+        .returning({ id: order.id });
+      if (!added.length) return; // sent twice: the first one already holds the units
+      const short = await reserveUnits(tx, o.id, o.items);
+      if (short.length) throw new SoldOut(short.map((i) => ({ id: i.id, name: i.name, grade: i.grade, variant: i.variant })));
+    });
+  } catch (e) {
+    if (e instanceof SoldOut) return json({ message: "Some items just sold out.", soldOut: e.lines }, 409);
+    throw e;
+  }
   return json({ id: o.id }, 201);
 }
