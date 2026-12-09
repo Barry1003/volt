@@ -74,11 +74,13 @@ export function Booked() {
     <>
       <SiteHeader />
       <main className="mx-auto flex w-full max-w-[640px] flex-1 flex-col items-center gap-5 px-4 pb-16 pt-10 md:gap-6 md:pb-28 md:pt-[72px]">
-        <span className="grid h-14 w-14 animate-scale-in place-items-center rounded-full bg-action md:h-[72px] md:w-[72px]">
-          <Icon name="check" size={30} strokeWidth={2.6} />
+        <span className="grid h-14 w-14 place-items-center rounded-full bg-action md:h-[72px] md:w-[72px]">
+          <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" className="draw-check" aria-hidden>
+            <path d="M5 12.5l4.5 4.5L19 7.5" />
+          </svg>
         </span>
-        <h1 className="animate-fade-up font-display text-[30px] font-bold tracking-[-0.03em] md:text-5xl">Repair booked</h1>
-        <p className="animate-fade-up text-center text-[15px] font-medium leading-[23px] text-ink-2 [animation-delay:80ms] md:text-[17px] md:leading-[27px]">
+        <h1 className="font-display text-[30px] font-bold tracking-[-0.03em] md:text-5xl">Repair booked</h1>
+        <p className="text-center text-[15px] font-medium leading-[23px] text-ink-2 md:text-[17px] md:leading-[27px]">
           Thanks, {b.name.split(" ")[0]}. Your slot is saved. Bring your device and its passcode, or remove the passcode before you come.
         </p>
         <button
@@ -89,18 +91,18 @@ export function Booked() {
               setTimeout(() => setCopied(false), 1600);
             } catch {}
           }}
-          className="flex items-center gap-2.5 rounded-full border border-black/10 bg-white py-2.5 pl-4 pr-3"
+          className="flex min-h-11 items-center gap-2.5 rounded-[10px] border border-line bg-surface py-2.5 pl-4 pr-3 transition hover:border-ink/25"
           aria-label="Copy ticket number"
         >
-          <span className="font-mono text-xs tracking-[0.14em] text-muted-2">TICKET</span>
+          <span className="text-[13px] font-semibold text-muted-2">Ticket</span>
           <span className="font-mono text-[15px] tracking-[0.04em]">{id}</span>
-          <span className="text-xs font-bold text-accent">{copied ? "Copied" : <Icon name="copy" size={16} className="text-muted" />}</span>
+          <span className="text-xs font-bold text-ink-2">{copied ? "Copied" : <Icon name="copy" size={16} className="text-muted" />}</span>
         </button>
 
-        <section className="card w-full animate-fade-up overflow-hidden [animation-delay:160ms]">
+        <section className="card print-up w-full overflow-hidden [animation-delay:120ms]">
           {rows.map(([icon, a, b], k) => (
-            <div key={a} className={`flex items-center gap-4 px-4 py-4 md:px-6 md:py-[18px] ${k ? "border-t border-black/[0.08]" : ""}`}>
-              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-ground">
+            <div key={a} className={`flex items-center gap-4 px-4 py-4 md:px-6 md:py-[18px] ${k ? "border-t border-line" : ""}`}>
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[10px] border border-line">
                 <Icon name={icon} size={20} />
               </span>
               <span className="flex flex-col gap-0.5">

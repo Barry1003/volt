@@ -6,6 +6,7 @@ import { Suspense, useEffect } from "react";
 import { useCart } from "@/lib/cart";
 import { useWishlist } from "@/lib/wishlist";
 import { Icon, IconName } from "./icons";
+import { RollingNumber } from "./RollingNumber";
 
 export function Logo({ size = "md" }: { size?: "md" | "sm" }) {
   const box = size === "md" ? "h-[34px] w-[34px] rounded-[10px]" : "h-[30px] w-[30px] rounded-[9px]";
@@ -27,6 +28,7 @@ export function IconButton({
   href,
   onClick,
   badge,
+  cartTarget,
   className = "",
 }: {
   icon: IconName;
@@ -34,21 +36,23 @@ export function IconButton({
   href?: string;
   onClick?: () => void;
   badge?: number;
+  /** Marks the icon that "add to cart" flies into. */
+  cartTarget?: boolean;
   className?: string;
 }) {
   const inner = (
     <>
       <Icon name={icon} size={18} />
       {badge ? (
-        <span className="num absolute -right-1 -top-1 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-action px-1 text-xs font-bold text-on-action">
-          {badge}
+        <span className="num absolute -right-1.5 -top-1.5 grid h-5 min-w-5 place-items-center rounded-[6px] bg-action px-1 text-xs font-bold text-on-action">
+          <RollingNumber value={String(Math.min(badge, 99))} />
         </span>
       ) : null}
     </>
   );
-  const cls = `relative grid h-11 w-11 place-items-center rounded-full border border-black/[0.08] bg-white/70 text-ink transition hover:bg-white ${className}`;
+  const cls = `relative grid h-11 w-11 place-items-center rounded-[10px] border border-line bg-surface text-ink transition-colors duration-150 hover:border-black/25 ${className}`;
   return href ? (
-    <Link href={href} aria-label={label} className={cls}>
+    <Link href={href} aria-label={label} className={cls} data-cart-target={cartTarget || undefined}>
       {inner}
     </Link>
   ) : (
@@ -89,7 +93,8 @@ function NavLinks() {
         <Link
           key={l.label}
           href={l.href}
-          className={`text-sm transition hover:text-ink ${active(l.href) ? "font-bold text-ink" : "font-medium text-muted-2"}`}
+          aria-current={active(l.href) ? "page" : undefined}
+          className={`relative py-2 text-[15px] transition-colors duration-150 hover:text-ink ${active(l.href) ? "font-semibold text-ink after:absolute after:inset-x-0 after:-bottom-0.5 after:h-0.5 after:rounded-full after:bg-ink" : "font-medium text-muted-2"}`}
         >
           {l.label}
         </Link>
@@ -119,7 +124,8 @@ export function SiteHeader({ mobileHome = false }: { mobileHome?: boolean }) {
   }, [pathname, router]);
   return (
     <header
-      className={`sticky top-0 z-40 border-b border-black/[0.06] bg-ground/85 backdrop-blur-xl ${mobileHome ? "" : "hidden md:block"}`}
+      style={{ viewTransitionName: "site-header" }}
+      className={`sticky top-0 z-40 border-b border-line bg-ground ${mobileHome ? "" : "hidden md:block"}`}
     >
       <div className="mx-auto flex h-[64px] max-w-[1440px] items-center justify-between px-4 md:h-[76px] md:px-8">
         <Logo />
@@ -129,14 +135,14 @@ export function SiteHeader({ mobileHome = false }: { mobileHome?: boolean }) {
         <div className="flex items-center gap-2 md:gap-3">
           <Link
             href="/?focus=search"
-            className="hidden items-center gap-2.5 rounded-full border border-black/[0.08] bg-black/[0.03] py-2.5 pl-4 pr-3 text-sm font-medium text-faint transition hover:border-black/20 xl:flex"
+            className="hidden h-11 items-center gap-2.5 rounded-[10px] border border-line bg-surface pl-3.5 pr-2.5 text-sm font-medium text-muted-2 transition-colors duration-150 hover:border-black/25 xl:flex"
           >
             <Icon name="search" size={18} className="text-muted-2" />
             <span className="w-[190px] whitespace-nowrap">Search phones, laptops…</span>
-            <kbd className="rounded-md bg-black/[0.06] px-1.5 py-0.5 font-mono text-xs text-muted-2">⌘K</kbd>
+            <kbd className="rounded-[6px] border border-line px-1.5 py-0.5 font-sans text-xs font-semibold text-muted-2">⌘K</kbd>
           </Link>
           <IconButton icon="heart" label={`Saved, ${slugs.length} ${slugs.length === 1 ? "item" : "items"}`} href="/?cat=saved" badge={slugs.length} className="hidden sm:grid" />
-          <IconButton icon="cart" label={`Cart, ${count} ${count === 1 ? "item" : "items"}`} href="/cart" badge={count} />
+          <IconButton icon="cart" label={`Cart, ${count} ${count === 1 ? "item" : "items"}`} href="/cart" badge={count} cartTarget />
         </div>
       </div>
     </header>
@@ -155,13 +161,13 @@ export function MobileBar({
 }) {
   const router = useRouter();
   return (
-    <div className="sticky top-0 z-40 flex items-center gap-3 bg-ground/90 px-4 py-2.5 backdrop-blur-xl md:hidden">
+    <div style={{ viewTransitionName: "mobile-bar" }} className="sticky top-0 z-40 flex items-center gap-3 border-b border-line bg-ground/90 px-4 py-2.5 backdrop-blur-xl md:hidden">
       {back && (
         <button
           type="button"
           aria-label="Go back"
           onClick={() => (window.history.length > 1 ? router.back() : router.push("/"))}
-          className="grid h-11 w-11 place-items-center rounded-full border border-black/[0.08] bg-white"
+          className="grid h-11 w-11 place-items-center rounded-[10px] border border-line bg-surface"
         >
           <Icon name="left" size={18} strokeWidth={2} />
         </button>
@@ -174,13 +180,13 @@ export function MobileBar({
 
 export function Footer() {
   return (
-    <footer className="mt-auto bg-ink text-white">
+    <footer className="mt-auto border-t border-line bg-surface text-ink">
       <div className="mx-auto flex max-w-[1440px] flex-col gap-4 px-4 py-7 md:flex-row md:items-center md:justify-between md:px-8">
         <div className="flex items-center gap-2.5">
           <span className="font-display text-xl font-bold tracking-[-0.03em]">volt.</span>
-          <span className="text-sm font-medium text-faint">Phones, laptops and repairs you can trust.</span>
+          <span className="text-sm font-medium text-muted-2">Phones, laptops and repairs, checked in our own lab.</span>
         </div>
-        <div className="flex flex-wrap gap-x-7 gap-y-2 text-sm font-semibold text-white/85">
+        <div className="flex flex-wrap gap-x-7 gap-y-2 text-sm font-semibold text-ink-2">
           <Link href="/">Shop</Link>
           <Link href="/?cat=saved">Saved</Link>
           <Link href="/repairs">Repairs</Link>
@@ -205,24 +211,28 @@ export function MobileTabBar() {
   return (
     <nav
       aria-label="Tabs"
-      className="fixed inset-x-4 bottom-4 z-40 flex h-[60px] items-center justify-between rounded-full border border-black/[0.08] bg-white/90 px-4 shadow-[0_10px_30px_rgba(0,0,0,0.12)] backdrop-blur-xl md:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
     >
-      {tabs.map((t) =>
-        t.on ? (
-          <Link key={t.label} href={t.href} aria-current="page" className="flex items-center gap-1.5 rounded-full bg-action px-4 py-2.5 text-[13px] font-bold text-on-action">
-            <Icon name={t.icon} size={18} />
-            {t.label}
-          </Link>
-        ) : (
-          <Link key={t.label} href={t.href} className="relative flex min-w-11 flex-col items-center gap-0.5 px-1.5 text-xs font-bold text-muted-2">
-            <Icon name={t.icon} size={18} />
-            {t.label}
+      {tabs.map((t) => (
+        <Link
+          key={t.label}
+          href={t.href}
+          aria-current={t.on ? "page" : undefined}
+          data-cart-target={t.label === "Cart" || undefined}
+          className={`relative flex h-14 flex-col items-center justify-center gap-0.5 text-xs font-semibold transition-colors duration-150 ${t.on ? "text-ink" : "text-muted-2"}`}
+        >
+          {t.on && <span className="absolute inset-x-6 top-0 h-0.5 rounded-full bg-ink" />}
+          <span className="relative">
+            <Icon name={t.icon} size={20} strokeWidth={t.on ? 2.2 : 1.8} />
             {t.badge ? (
-              <span className="num absolute -top-1.5 right-0 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-action px-1 text-xs font-bold text-on-action">{t.badge}</span>
+              <span className="num absolute -right-2.5 -top-1.5 grid h-[18px] min-w-[18px] place-items-center rounded-[6px] bg-action px-1 text-xs font-bold text-on-action">
+                {t.badge}
+              </span>
             ) : null}
-          </Link>
-        ),
-      )}
+          </span>
+          {t.label}
+        </Link>
+      ))}
     </nav>
   );
 }
@@ -230,7 +240,7 @@ export function MobileTabBar() {
 /** Fixed bottom action bar for phones (buy, check out, place order). */
 export function MobileActionBar({ children }: { children: React.ReactNode }) {
   return (
-    <div className="fixed inset-x-0 bottom-0 z-40 border-t border-black/[0.08] bg-white px-4 pb-[max(16px,env(safe-area-inset-bottom))] pt-3 md:hidden">
+    <div className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface px-4 pb-[max(16px,env(safe-area-inset-bottom))] pt-3 md:hidden">
       {children}
     </div>
   );

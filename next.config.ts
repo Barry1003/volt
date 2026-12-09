@@ -1,7 +1,10 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  experimental: {
+    // React <ViewTransition> on navigations: page crossfade and the card-to-product photo morph.
+    viewTransition: true,
+  },
 };
 
 export default nextConfig;

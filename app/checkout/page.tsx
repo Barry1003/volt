@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { Logo, MobileActionBar, MobileBar } from "@/components/chrome";
 import { Icon, IconName } from "@/components/icons";
+import { RollingNumber } from "@/components/RollingNumber";
 import { Order, useCart } from "@/lib/cart";
 import { deliveryFee, plural } from "@/lib/cart-math";
 import { careFor, EXPRESS_FEE, naira, STORE_ADDRESS } from "@/lib/data";
@@ -101,7 +102,7 @@ export default function CheckoutPage() {
     <div className="flex flex-col gap-4">
       {items.map((i) => (
         <div key={i.id} className="flex items-center gap-3.5">
-          <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-plate">
+          <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-[10px] bg-plate">
             <Image src={i.image} alt="" fill sizes="64px" className="object-contain p-1.5" />
           </div>
           <div className="flex min-w-0 flex-1 flex-col">
@@ -117,14 +118,14 @@ export default function CheckoutPage() {
           <span className="num text-sm font-bold">{naira((i.price + (i.care ? careFor(i.kind) : 0)) * i.qty)}</span>
         </div>
       ))}
-      <dl className="flex flex-col gap-2.5 border-t border-black/[0.08] pt-4 text-[15px]">
+      <dl className="flex flex-col gap-2.5 border-t border-line pt-4 text-[15px]">
         <div className="flex justify-between">
           <dt className="font-medium text-muted">Subtotal</dt>
           <dd className="num font-bold">{naira(subtotal)}</dd>
         </div>
         <div className="flex justify-between">
           <dt className="font-medium text-muted">Delivery · {speed === "standard" ? "Standard" : speed === "express" ? "Express" : "Pickup"}</dt>
-          <dd className={`num font-bold ${delivery ? "" : "text-accent"}`}>{delivery ? naira(delivery) : "Free"}</dd>
+          <dd className={`num font-bold ${delivery ? "" : "text-success"}`}>{delivery ? naira(delivery) : "Free"}</dd>
         </div>
       </dl>
     </div>
@@ -132,13 +133,13 @@ export default function CheckoutPage() {
 
   return (
     <>
-      <header className="sticky top-0 z-40 hidden border-b border-black/[0.06] bg-ground/85 backdrop-blur-xl md:block">
+      <header className="sticky top-0 z-40 hidden border-b border-line bg-ground md:block">
         <div className="mx-auto flex h-[72px] max-w-[1440px] items-center justify-between px-8">
           <Link href="/cart" className="flex items-center gap-1.5 text-sm font-bold">
             <Icon name="left" size={16} strokeWidth={2} /> Back to cart
           </Link>
           <Logo />
-          <span className="flex items-center gap-1.5 text-sm font-bold text-accent">
+          <span className="flex items-center gap-1.5 text-sm font-semibold text-ink-2">
             <Icon name="lock" size={16} /> Secure checkout
           </span>
         </div>
@@ -146,7 +147,7 @@ export default function CheckoutPage() {
       <MobileBar
         title="Checkout"
         right={
-          <span className="flex items-center gap-1 text-[13px] font-bold text-accent">
+          <span className="flex items-center gap-1 text-[13px] font-semibold text-ink-2">
             <Icon name="lock" size={14} /> Secure
           </span>
         }
@@ -167,7 +168,7 @@ export default function CheckoutPage() {
             <Icon name="down" size={18} className={`text-muted transition-transform ${summaryOpen ? "rotate-180" : ""}`} />
           </button>
           {summaryOpen && (
-            <div id="order-summary" className="animate-fade-up">
+            <div id="order-summary">
               {summary}
             </div>
           )}
@@ -228,7 +229,7 @@ export default function CheckoutPage() {
               <Choice icon="bank" on={method === "transfer"} onClick={() => setMethod("transfer")} title="Bank transfer" sub="Pay to a one-time account" tile />
               <Choice icon="cash" on={method === "cod"} onClick={() => setMethod("cod")} title="Pay on delivery" sub="Cash or transfer at the door" tile />
             </div>
-            <p className="flex items-start gap-2.5 rounded-[14px] bg-ground px-3.5 py-3 text-[13px] font-medium leading-[19px] text-ink-2">
+            <p className="flex items-start gap-2.5 rounded-[10px] border border-line px-3.5 py-3 text-[13px] font-medium leading-[19px] text-ink-2">
               <Icon name="lock" size={16} className="mt-0.5 shrink-0" />
               {method === "card"
                 ? "You’ll enter your card details on the secure payment screen after you place the order. We never store them."
@@ -242,9 +243,9 @@ export default function CheckoutPage() {
         <aside className="card hidden w-[440px] shrink-0 flex-col gap-[18px] px-7 py-7 lg:sticky lg:top-[100px] lg:flex">
           <h2 className="font-display text-[22px] font-semibold tracking-[-0.02em]">Your order</h2>
           {summary}
-          <div className="flex items-center justify-between border-t border-black/[0.08] pt-4">
+          <div className="flex items-center justify-between border-t border-line pt-4">
             <span className="text-[17px] font-bold">Total to pay</span>
-            <span className="num font-display text-[28px] font-bold">{naira(total)}</span>
+            <RollingNumber value={naira(total)} className="num font-display text-[28px] font-bold" />
           </div>
           <button type="submit" className="btn btn-primary py-[18px] text-base">
             <span className="num">Place order · {naira(total)}</span>
@@ -267,7 +268,7 @@ function Section({ n, title, children }: { n: number; title: string; children: R
   return (
     <section className="card flex flex-col gap-4 px-4 py-5 md:gap-[18px] md:px-7 md:py-7">
       <h2 className="flex items-center gap-3">
-        <span className="grid h-6 min-w-6 place-items-center rounded-full bg-ink px-1.5 text-xs font-bold text-white">{n}</span>
+        <span className="grid h-6 min-w-6 place-items-center rounded-[6px] bg-ink px-1.5 text-xs font-bold text-white">{n}</span>
         <span className="font-display text-lg font-semibold tracking-[-0.02em] md:text-xl">{title}</span>
       </h2>
       {children}
@@ -317,7 +318,7 @@ function Choice({
   tile?: boolean;
 }) {
   const radio = (
-    <span className={`grid h-[22px] w-[22px] shrink-0 place-items-center rounded-full border-[1.5px] transition ${on ? "border-ink" : "border-black/25"}`}>
+    <span className={`grid h-[22px] w-[22px] shrink-0 place-items-center rounded-full border-[1.5px] transition ${on ? "border-ink" : "border-ink/25"}`}>
       <span className={`h-2.5 w-2.5 rounded-full bg-ink transition-transform ${on ? "scale-100" : "scale-0"}`} />
     </span>
   );
@@ -343,7 +344,7 @@ function Choice({
             <span className="text-[15px] font-bold">{title}</span>
             <span className="text-[13px] font-medium text-muted">{sub}</span>
           </span>
-          {price && <span className={`num text-[15px] font-bold ${price === "Free" ? "text-accent" : ""}`}>{price}</span>}
+          {price && <span className={`num text-[15px] font-bold ${price === "Free" ? "text-success" : ""}`}>{price}</span>}
         </>
       )}
     </button>

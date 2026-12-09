@@ -1,11 +1,13 @@
 import type { Metadata, Viewport } from "next";
-import { JetBrains_Mono, Manrope, Sora } from "next/font/google";
+import { JetBrains_Mono, Schibsted_Grotesk } from "next/font/google";
+import { ViewTransition } from "react";
 import { CartDrawer } from "@/components/CartDrawer";
 import { CartProvider } from "@/lib/cart";
 import "./globals.css";
 
-const sora = Sora({ variable: "--font-sora", subsets: ["latin"], weight: ["600", "700"] });
-const manrope = Manrope({ variable: "--font-manrope", subsets: ["latin"], weight: ["500", "600", "700"] });
+/* One family for display and text. To go back to the old pair, swap this for Sora + Manrope and point
+   --font-sans / --font-display in globals.css at them. */
+const schibsted = Schibsted_Grotesk({ variable: "--font-schibsted", subsets: ["latin"], weight: ["400", "500", "600", "700", "800"] });
 const mono = JetBrains_Mono({ variable: "--font-jetbrains", subsets: ["latin"], weight: ["500"] });
 
 export const metadata: Metadata = {
@@ -14,15 +16,17 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#F3F3EF",
+  themeColor: "#F5F5F2",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className={`${sora.variable} ${manrope.variable} ${mono.variable} h-full`}>
+    <html lang="en" className={`${schibsted.variable} ${mono.variable} h-full`}>
       <body className="flex min-h-full flex-col">
         <CartProvider>
-          {children}
+          <ViewTransition default="page">
+            <div className="flex min-h-full flex-1 flex-col">{children}</div>
+          </ViewTransition>
           <CartDrawer />
         </CartProvider>
       </body>

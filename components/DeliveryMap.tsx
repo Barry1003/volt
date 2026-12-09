@@ -194,7 +194,7 @@ export function DeliveryMap({
 
           {/* store */}
           <g transform={`translate(${STORE.x} ${STORE.y}) scale(${k})`}>
-            <rect x="-20" y="-20" width="40" height="40" rx="12" fill="#C9FF3C" stroke="#0E0F12" strokeWidth="2" />
+            <rect x="-20" y="-20" width="40" height="40" rx="12" fill="#C8F542" stroke="#0E0F12" strokeWidth="2" />
             <svg x="-11" y="-11" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0A0B0D" strokeWidth="2" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: ICON.bolt }} />
             <Chip y={-46} text="volt. store" />
           </g>
@@ -210,7 +210,7 @@ export function DeliveryMap({
           {/* rider */}
           {showRider && (
             <g style={{ transform: `translate(${rider.x}px, ${rider.y}px) scale(${k})`, transition: "transform 900ms linear" }}>
-              <circle r="34" fill="#C9FF3C" opacity="0.45" className="animate-ping" style={{ transformBox: "fill-box", transformOrigin: "center", animationDuration: "1.8s" }} />
+              <circle r="34" fill="#C8F542" opacity="0.45" className="animate-ping" style={{ transformBox: "fill-box", transformOrigin: "center", animationDuration: "1.8s" }} />
               <circle r="22" fill="#FFFFFF" stroke="#0E0F12" strokeWidth="2.5" />
               <svg x="-12" y="-12" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#0E0F12" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: ICON.bike }} />
             </g>
@@ -219,7 +219,7 @@ export function DeliveryMap({
       </svg>
 
       {/* controls */}
-      <div className="absolute right-3 top-3 flex flex-col overflow-hidden rounded-2xl border border-black/[0.08] bg-white shadow-sm md:right-5 md:top-5">
+      <div className="absolute right-3 top-3 flex flex-col overflow-hidden rounded-[10px] border border-line bg-surface md:right-5 md:top-5">
         <button aria-label="Zoom in" onClick={() => setZoom((z) => Math.min(3, +(z + 0.4).toFixed(1)))} className="grid h-11 w-11 place-items-center border-b border-black/[0.06] hover:bg-ground">
           <Icon name="plus" size={18} strokeWidth={2} />
         </button>
@@ -233,7 +233,7 @@ export function DeliveryMap({
           setZoom((z) => Math.max(z, 1.8));
         }}
         aria-pressed={follow}
-        className={`absolute bottom-3 right-3 flex h-11 items-center gap-2 rounded-full border px-4 text-sm font-bold shadow-sm transition md:bottom-5 md:right-5 ${follow ? "border-ink bg-ink text-white" : "border-black/[0.08] bg-white text-ink"}`}
+        className={`absolute bottom-3 right-3 flex h-11 items-center gap-2 rounded-[10px] border px-4 text-sm font-bold transition md:bottom-5 md:right-5 ${follow ? "border-ink bg-ink text-white" : "border-line bg-surface text-ink"}`}
       >
         <Icon name="locate" size={18} />
         {showRider ? "Follow rider" : "Centre"}
