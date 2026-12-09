@@ -9,11 +9,12 @@ import { Icon, IconName } from "@/components/icons";
 import { RollingNumber } from "@/components/RollingNumber";
 import { Order, useCart } from "@/lib/cart";
 import { deliveryFee, plural } from "@/lib/cart-math";
-import { careFor, EXPRESS_FEE, naira, STORE_ADDRESS } from "@/lib/data";
+import { careFor, naira, STORE_ADDRESS } from "@/lib/data";
 import { shortDate } from "@/lib/dates";
 import { EXPRESS_CUTOFF_HOUR, expressOpen, LAGOS, relDay, standardDeliveryDay } from "@/lib/delivery";
 import { makeId } from "@/lib/ids";
 import { discountFor } from "@/lib/promo";
+import { setFees, useFees } from "@/lib/fees";
 import { submitOrder, type SoldOutLine } from "@/lib/sync";
 import { useNow } from "@/lib/persisted";
 import { isEmail, isNigerianPhone } from "@/lib/validate";
@@ -23,7 +24,9 @@ const STATES = ["Lagos", "Ogun", "Oyo", "FCT Abuja", "Rivers", "Kano", "Enugu", 
 
 export default function CheckoutPage() {
   const { items, itemsTotal, subtotal, ready, saveOrder, remove, promo, setPromo } = useCart();
-  const [promoError, setPromoError] = useState("");
+  /** Why the last try didn't go through, when the server changed something (a promo code, the delivery fee). */
+  const [notice, setNotice] = useState<{ title: string; text: string } | null>(null);
+  const fees = useFees();
   const [placing, setPlacing] = useState(false);
   const [soldOut, setSoldOut] = useState<SoldOutLine[]>([]);
   const soldOutRef = useRef<HTMLDivElement>(null);
@@ -40,8 +43,8 @@ export default function CheckoutPage() {
   const expressOk = now ? expressOpen(now, form.state) : inLagos;
   // Express falls back to standard when it is past noon or the address is outside Lagos.
   const speed: Order["speed"] = speedChoice === "express" && !expressOk ? "standard" : speedChoice;
-  const baseDelivery = deliveryFee(subtotal, "standard");
-  const delivery = deliveryFee(subtotal, speed);
+  const baseDelivery = deliveryFee(subtotal, "standard", fees);
+  const delivery = deliveryFee(subtotal, speed, fees);
   const standardDay = now ? standardDeliveryDay(now) : null;
   const standardTitle = !inLagos ? "Standard · 2 to 4 days" : standardDay && now ? `Standard · ${relDay(standardDay, now)}` : "Standard";
   const standardSub = !inLagos ? `Delivery to ${form.state} by courier` : standardDay ? `Arrives by 6pm, ${shortDate(standardDay)}` : "Arrives by 6pm";
@@ -94,13 +97,21 @@ export default function CheckoutPage() {
     };
     setPlacing(true);
     setSoldOut([]);
-    setPromoError("");
+    setNotice(null);
     const answer = await submitOrder(order);
     if (answer.promo) {
       // The code stopped working since it was added (ended, used up): drop it and show the new total.
       setPlacing(false);
       setPromo(null);
-      setPromoError(answer.promo);
+      setNotice({ title: "Your promo code was removed", text: `${answer.promo} The total below is without it. Nothing was charged.` });
+      requestAnimationFrame(() => soldOutRef.current?.focus());
+      return;
+    }
+    if (answer.fees) {
+      // Staff changed the delivery fees while this page was open: show the new total before placing the order.
+      setPlacing(false);
+      setFees(answer.fees);
+      setNotice({ title: "The delivery fee has changed", text: "We've updated the total below. Check it, then place your order again. Nothing was charged." });
       requestAnimationFrame(() => soldOutRef.current?.focus());
       return;
     }
@@ -214,10 +225,10 @@ export default function CheckoutPage() {
         <div className="flex min-w-0 flex-1 flex-col gap-4 md:gap-5">
           <h1 className="hidden font-display text-[40px] font-bold tracking-[-0.03em] lg:block">Checkout</h1>
 
-          {promoError && (
+          {notice && (
             <div ref={soldOutRef} tabIndex={-1} role="alert" className="card flex flex-col gap-1 border-danger/40 px-4 py-4 outline-none md:px-6">
-              <p className="text-[15px] font-bold">Your promo code was removed</p>
-              <p className="text-sm text-ink-2">{promoError} The total below is without it. Nothing was charged.</p>
+              <p className="text-[15px] font-bold">{notice.title}</p>
+              <p className="text-sm text-ink-2">{notice.text}</p>
             </div>
           )}
           {soldOut.length > 0 && (
@@ -262,7 +273,7 @@ export default function CheckoutPage() {
                 onClick={() => setSpeed("express")}
                 title="Express · today"
                 sub={!inLagos ? "Lagos addresses only" : expressOk ? "Arrives within 4 hours" : `Order before ${EXPRESS_CUTOFF_HOUR}pm for same-day delivery`}
-                price={naira(EXPRESS_FEE)}
+                price={naira(fees.express)}
               />
               <Choice icon="store" on={speed === "pickup"} onClick={() => setSpeed("pickup")} title="Pick up from our store" sub={`Ready in 2 hours, ${STORE_ADDRESS}`} price="Free" />
             </div>

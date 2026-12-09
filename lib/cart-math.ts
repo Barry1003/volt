@@ -45,11 +45,15 @@ export function totals(items: CartItem[]) {
 
 export type Speed = "standard" | "express" | "pickup";
 
-/** Delivery fee: standard is free from FREE_DELIVERY_FROM, express always costs EXPRESS_FEE, pickup is free. */
-export function deliveryFee(subtotal: number, speed: Speed = "standard") {
+/** What delivery costs. Staff change these in Console > Settings; these are the defaults until they do. */
+export type Fees = { standard: number; express: number; freeFrom: number };
+export const DEFAULT_FEES: Fees = { standard: DELIVERY_FEE, express: EXPRESS_FEE, freeFrom: FREE_DELIVERY_FROM };
+
+/** Delivery fee: standard is free from `freeFrom`, express always costs `express`, pickup is free. */
+export function deliveryFee(subtotal: number, speed: Speed = "standard", fees: Fees = DEFAULT_FEES) {
   if (speed === "pickup") return 0;
-  if (speed === "express") return EXPRESS_FEE;
-  return subtotal >= FREE_DELIVERY_FROM ? 0 : DELIVERY_FEE;
+  if (speed === "express") return fees.express;
+  return subtotal >= fees.freeFrom ? 0 : fees.standard;
 }
 
 /** "1 item", "3 items" */

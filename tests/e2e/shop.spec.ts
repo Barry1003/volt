@@ -308,3 +308,63 @@ test("staff create a promo code", async ({ page }, info) => {
   await page.getByRole("switch", { name: `${code} switched on` }).click();
   await expect(page.getByRole("switch", { name: `${code} switched on` })).toHaveAttribute("aria-checked", "false");
 });
+
+test("a checkout with old delivery fees is stopped and shows the new total", async ({ page }) => {
+  // This device last saw a ₦9,000 standard fee; the server still charges the default ₦3,500.
+  await page.route("**/api/fees", (r) => r.fulfill({ json: { standard: 9_000, express: 12_000, freeFrom: 900_000 } }));
+  await page.goto("/product/iphone-13");
+  await visible(page, /^Add to cart/).click();
+  await page.goto("/checkout");
+  await page.fill("[name=name]", "Fee Test");
+  await page.fill("[name=phone]", "0803 412 5590");
+  await page.fill("[name=email]", "fees@example.com");
+  await page.fill("[name=street]", "1 Test Street");
+  await page.fill("[name=area]", "Yaba");
+  await expect(visible(page, /^Place order/)).toContainText("₦429,000");
+  await visible(page, /^Place order/).click();
+  await expect(page.getByRole("alert").filter({ hasText: "The delivery fee has changed" })).toBeVisible();
+  await expect(visible(page, /^Place order/)).toContainText("₦423,500");
+  await visible(page, /^Place order/).click();
+  await page.waitForURL(/\/order\/VLT-/, { timeout: 15_000 });
+});
+
+test("staff check delivery fees and add and remove someone from the team", async ({ browser, baseURL, page }, info) => {
+  // Someone signs in once, so the team can add them.
+  const phone = `082${String(Date.now()).slice(-7)}${info.project.name === "phone" ? 1 : 2}`;
+  const them = await (await browser.newContext({ ...info.project.use, baseURL })).newPage();
+  await them.goto("/sign-in");
+  await them.getByLabel("Phone number").fill(phone);
+  await them.getByRole("button", { name: "Text me a code" }).click();
+  await them.getByLabel("6-digit code").fill("123456");
+  await them.getByLabel("Full name").fill("Tunde Bello");
+  await them.getByRole("button", { name: "Save and continue" }).click();
+  await expect(them).toHaveURL(/\/account$/);
+
+  await signInStaff(page, "/console/settings");
+  // Saving the same fees checks the form without changing what other tests are charged.
+  await page.getByLabel("Express delivery").fill("abc");
+  await page.getByRole("button", { name: "Save delivery fees" }).click();
+  await expect(page.getByText("Enter an amount for express delivery.")).toBeVisible();
+  await page.getByLabel("Express delivery").fill("5,000");
+  await page.getByRole("button", { name: "Save delivery fees" }).click();
+  await expect(page.getByText("Saved. The shop uses these from now on.")).toBeVisible();
+
+  const add = page.getByLabel("Add someone by phone number");
+  await add.fill("0809 999 9999");
+  await page.getByRole("button", { name: "Add to staff" }).click();
+  await expect(page.getByText("No one has signed in with 0809 999 9999 yet")).toBeVisible();
+  await add.fill(phone);
+  await page.getByRole("button", { name: "Add to staff" }).click();
+  const row = page.getByRole("listitem").filter({ hasText: "Tunde Bello" });
+  await expect(row).toBeVisible();
+
+  // They can open the console now.
+  await them.goto("/console");
+  await expect(them.getByRole("heading", { name: "Overview" }).first()).toBeVisible();
+
+  await row.getByRole("button", { name: "Remove" }).click();
+  await row.getByRole("button", { name: "Remove Tunde from staff" }).click();
+  await expect(row).toBeHidden();
+  await them.goto("/console");
+  await expect(them.getByText("Tunde, this account isn’t staff")).toBeVisible();
+});

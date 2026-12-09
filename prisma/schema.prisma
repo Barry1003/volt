@@ -30,15 +30,16 @@ model User {
   createdAt           DateTime @default(now()) @map("created_at")
   updatedAt           DateTime @default(now()) @updatedAt @map("updated_at")
 
-  sessions     Session[]
-  accounts     Account[]
-  orders       Order[]
-  savedItems   SavedItem[]
-  repairs      RepairBooking[]
-  statusEvents StatusEvent[]
-  listings     Listing[]
-  promoCodes   PromoCode[]
-  checkedUnits Unit[]
+  sessions      Session[]
+  accounts      Account[]
+  orders        Order[]
+  savedItems    SavedItem[]
+  repairs       RepairBooking[]
+  statusEvents  StatusEvent[]
+  listings      Listing[]
+  promoCodes    PromoCode[]
+  settingsSaved StoreSettings[]
+  checkedUnits  Unit[]
 
   @@map("user")
 }
@@ -256,4 +257,17 @@ model PromoCode {
   by          User?     @relation(fields: [byUserId], references: [id], onDelete: SetNull, map: "promo_code_by_user_id_user_id_fk")
 
   @@map("promo_code")
+}
+
+/// One row (id 1): what delivery costs. Missing until staff first save Settings; the shop uses DEFAULT_FEES until then.
+model StoreSettings {
+  id               Int      @id @default(1)
+  standardFee      Int      @map("standard_fee")
+  expressFee       Int      @map("express_fee")
+  freeDeliveryFrom Int      @map("free_delivery_from")
+  updatedAt        DateTime @default(now()) @updatedAt @map("updated_at")
+  byUserId         String?  @map("by_user_id")
+  by               User?    @relation(fields: [byUserId], references: [id], onDelete: SetNull, map: "store_settings_by_user_id_user_id_fk")
+
+  @@map("store_settings")
 }

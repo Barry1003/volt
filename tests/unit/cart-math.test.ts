@@ -65,6 +65,14 @@ describe("totals and delivery", () => {
     expect(deliveryFee(10, "pickup")).toBe(0);
   });
 
+  it("uses the fees staff saved", () => {
+    const fees = { standard: 4_000, express: 7_500, freeFrom: 300_000 };
+    expect(deliveryFee(299_999, "standard", fees)).toBe(4_000);
+    expect(deliveryFee(300_000, "standard", fees)).toBe(0);
+    expect(deliveryFee(300_000, "express", fees)).toBe(7_500);
+    expect(deliveryFee(300_000, "pickup", fees)).toBe(0);
+  });
+
   it("writes counts in plain English", () => {
     expect(plural(1, "item")).toBe("1 item");
     expect(plural(3, "item")).toBe("3 items");
