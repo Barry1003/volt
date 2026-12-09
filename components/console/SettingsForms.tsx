@@ -126,23 +126,23 @@ export function AddStaffForm() {
       noValidate
       onSubmit={(e) => {
         e.preventDefault();
-        const phone = String(new FormData(e.currentTarget).get("phone") ?? "");
+        const who = String(new FormData(e.currentTarget).get("who") ?? "");
         start(async () => {
-          const r = await addStaff(phone);
+          const r = await addStaff(who);
           if (r.ok) {
             setError("");
             form.current?.reset();
           } else {
             setError(r.error);
-            form.current?.querySelector<HTMLElement>("[name=phone]")?.focus();
+            form.current?.querySelector<HTMLElement>("[name=who]")?.focus();
           }
         });
       }}
       className="flex flex-col gap-3 sm:flex-row sm:items-start"
     >
       <div className="flex-1">
-        <Labelled label="Add someone by phone number" error={error} hint="The number they sign in with. They need to have signed in once.">
-          {(a) => <input {...a} name="phone" type="tel" inputMode="tel" autoComplete="off" placeholder="0803 412 5590" className="input num" />}
+        <Labelled label="Add someone by phone or email" error={error} hint="The number or Google email they sign in with. They need to have signed in once.">
+          {(a) => <input {...a} name="who" autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder="0803 412 5590 or name@gmail.com" className="input" />}
         </Labelled>
       </div>
       <button type="submit" disabled={pending} className="btn btn-outline min-h-11 shrink-0 px-4 text-sm disabled:opacity-60 sm:mt-[26px]">

@@ -37,6 +37,22 @@ const staffPhones = new Set(
 );
 export const isStaffPhone = (e164: string | null | undefined) => !!e164 && staffPhones.has(e164);
 
+/** Email addresses that become staff when they first sign in with Google (comma-separated). */
+const staffEmails = new Set(
+  (process.env.STAFF_EMAILS ?? "")
+    .split(",")
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean),
+);
+export const isStaffEmail = (email: string | null | undefined) => !!email && staffEmails.has(email.trim().toLowerCase());
+
+/** Google sign-in is offered only once both keys are set (see README, "Google sign-in"). */
+const google =
+  process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET
+    ? { clientId: process.env.GOOGLE_CLIENT_ID, clientSecret: process.env.GOOGLE_CLIENT_SECRET }
+    : null;
+export const googleEnabled = () => !!google;
+
 const baseURL =
   process.env.BETTER_AUTH_URL ?? (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : `http://localhost:${process.env.PORT ?? 3000}`);
 
@@ -57,7 +73,10 @@ async function create() {
     databaseHooks: {
       user: {
         create: {
-          before: async (u) => ({ data: { ...u, role: isStaffPhone((u as { phoneNumber?: string }).phoneNumber) ? "staff" : "customer" } }),
+          before: async (u) => {
+            const staff = isStaffPhone((u as { phoneNumber?: string }).phoneNumber) || isStaffEmail(u.email);
+            return { data: { ...u, role: staff ? "staff" : "customer" } };
+          },
         },
       },
     },
@@ -65,6 +84,7 @@ async function create() {
     // database so every server instance sees them. Off for the in-memory database (local dev and CI), where
     // every test signs in from the same address.
     rateLimit: { enabled: !!process.env.DATABASE_URL, storage: "database", window: 60, max: 100 },
+    ...(google ? { socialProviders: { google: { ...google, prompt: "select_account" as const } } } : {}),
     session: { expiresIn: 60 * 60 * 24 * 30, updateAge: 60 * 60 * 24 },
     plugins: [
       phoneNumber({

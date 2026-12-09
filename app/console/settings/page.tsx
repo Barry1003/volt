@@ -12,10 +12,10 @@ export default async function ConsoleSettings() {
   const db = await getDb();
   const [{ fees, contact }, staff] = await Promise.all([
     getStoreInfo(),
-    db.user.findMany({ where: { role: "staff" }, select: { id: true, name: true, phoneNumber: true }, orderBy: { createdAt: "asc" } }),
+    db.user.findMany({ where: { role: "staff" }, select: { id: true, name: true, phoneNumber: true, email: true }, orderBy: { createdAt: "asc" } }),
   ]);
   const team: TeamMember[] = staff
-    .map((u) => ({ id: u.id, name: u.name, phone: u.phoneNumber ? localPhone(u.phoneNumber) : "", you: u.id === me.user.id }))
+    .map((u) => ({ id: u.id, name: u.name, phone: u.phoneNumber ? localPhone(u.phoneNumber) : u.email.endsWith(".invalid") ? "" : u.email, you: u.id === me.user.id }))
     .sort((a, b) => Number(b.you) - Number(a.you));
 
   return (

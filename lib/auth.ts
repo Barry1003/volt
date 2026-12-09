@@ -32,6 +32,12 @@ export async function verifyCode(phone: string, code: string): Promise<Result & 
   return { ok: true, isNew: !data?.user?.name };
 }
 
+/** Leaves for Google's account picker; Google sends the person back to `next` once signed in. */
+export async function signInWithGoogle(next: string): Promise<Result> {
+  const { error } = await authClient.signIn.social({ provider: "google", callbackURL: next, errorCallbackURL: `/sign-in?error=google&next=${encodeURIComponent(next)}` });
+  return error ? { ok: false, error: message(error, "Google sign-in didn’t start. Try again, or use your phone number.") } : { ok: true };
+}
+
 export async function updateName(name: string): Promise<Result> {
   const { error } = await authClient.updateUser({ name: name.trim() });
   return error ? { ok: false, error: message(error, "We couldn’t save your name. Try again.") } : { ok: true };
@@ -39,15 +45,16 @@ export async function updateName(name: string): Promise<Result> {
 
 export const signOut = () => authClient.signOut();
 
-export type User = { id: string; name: string; phone: string; role: Role };
+/** `email` is empty for phone sign-ups (they get a placeholder address that is never shown). */
+export type User = { id: string; name: string; phone: string; email: string; role: Role };
 
 /** The signed-in user, or null. `pending` is true until the first answer from the server. */
 export function useSession(): { user: User | null; pending: boolean } {
   const { data, isPending } = authClient.useSession();
-  const u = data?.user as { id: string; name: string; phoneNumber?: string | null; role?: string } | undefined;
+  const u = data?.user as { id: string; name: string; email?: string; phoneNumber?: string | null; role?: string } | undefined;
   return {
     pending: isPending,
-    user: u ? { id: u.id, name: u.name, phone: u.phoneNumber ?? "", role: u.role === "staff" ? "staff" : "customer" } : null,
+    user: u ? { id: u.id, name: u.name, phone: u.phoneNumber ?? "", email: u.email && !u.email.endsWith(".invalid") ? u.email : "", role: u.role === "staff" ? "staff" : "customer" } : null,
   };
 }
 
