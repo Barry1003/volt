@@ -1,7 +1,5 @@
-import { and, eq, notInArray } from "drizzle-orm";
 import { z } from "zod";
 import { accountsEnabled, getDb } from "@/db";
-import { savedItem } from "@/db/schema";
 import { getProduct } from "@/lib/data";
 import { currentUser, json, off } from "@/lib/session-server";
 
@@ -13,7 +11,7 @@ export async function GET(req: Request) {
   const user = await currentUser(req);
   if (!user) return signInFirst();
   const db = await getDb();
-  const rows = await db.select({ slug: savedItem.slug }).from(savedItem).where(eq(savedItem.userId, user.id)).orderBy(savedItem.savedAt);
+  const rows = await db.savedItem.findMany({ where: { userId: user.id }, select: { slug: true }, orderBy: { savedAt: "asc" } });
   return json({ slugs: rows.map((r) => r.slug) });
 }
 
@@ -26,7 +24,9 @@ export async function PUT(req: Request) {
   if (!parsed.success) return json({ message: "That list doesn't look right." }, 400);
   const slugs = [...new Set(parsed.data.slugs)].filter((s) => getProduct(s));
   const db = await getDb();
-  await db.delete(savedItem).where(slugs.length ? and(eq(savedItem.userId, user.id), notInArray(savedItem.slug, slugs)) : eq(savedItem.userId, user.id));
-  if (slugs.length) await db.insert(savedItem).values(slugs.map((slug) => ({ userId: user.id, slug }))).onConflictDoNothing();
+  await db.$transaction([
+    db.savedItem.deleteMany({ where: { userId: user.id, slug: { notIn: slugs } } }),
+    db.savedItem.createMany({ data: slugs.map((slug) => ({ userId: user.id, slug })), skipDuplicates: true }),
+  ]);
   return json({ slugs });
 }

@@ -1,0 +1,220 @@
+// volt.'s database. Table and column names are snake_case in Postgres; fields are camelCase in code.
+// Better Auth reads the first five models through its Prisma adapter, so their field names must match its own.
+// After changing this file: `npm run db:generate` (client) and `npm run db:migration -- <name>` (SQL migration).
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../db/generated"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/* ---------- Better Auth ---------- */
+
+model User {
+  id                  String    @id
+  name                String
+  /// Phone sign-ups get a placeholder address (see lib/auth-server.ts); a real one can be added later.
+  email               String    @unique(map: "user_email_unique")
+  emailVerified       Boolean   @default(false) @map("email_verified")
+  image               String?
+  phoneNumber         String?   @unique(map: "user_phone_number_unique") @map("phone_number")
+  phoneNumberVerified Boolean?  @map("phone_number_verified")
+  /// "customer" or "staff". Staff open the console. Set by hand, never from a sign-up form.
+  role                String    @default("customer")
+  createdAt           DateTime  @default(now()) @map("created_at")
+  updatedAt           DateTime  @default(now()) @updatedAt @map("updated_at")
+
+  sessions      Session[]
+  accounts      Account[]
+  orders        Order[]
+  savedItems    SavedItem[]
+  repairs       RepairBooking[]
+  statusEvents  StatusEvent[]
+  listings      Listing[]
+  checkedUnits  Unit[]
+
+  @@map("user")
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime @map("expires_at")
+  token     String   @unique(map: "session_token_unique")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at")
+  ipAddress String?  @map("ip_address")
+  userAgent String?  @map("user_agent")
+  userId    String   @map("user_id")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade, map: "session_user_id_user_id_fk")
+
+  @@index([userId], map: "session_user_idx")
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id
+  accountId             String    @map("account_id")
+  providerId            String    @map("provider_id")
+  userId                String    @map("user_id")
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade, map: "account_user_id_user_id_fk")
+  accessToken           String?   @map("access_token")
+  refreshToken          String?   @map("refresh_token")
+  idToken               String?   @map("id_token")
+  accessTokenExpiresAt  DateTime? @map("access_token_expires_at")
+  refreshTokenExpiresAt DateTime? @map("refresh_token_expires_at")
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now()) @map("created_at")
+  updatedAt             DateTime  @default(now()) @updatedAt @map("updated_at")
+
+  @@index([userId], map: "account_user_idx")
+  @@map("account")
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime @map("expires_at")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at")
+
+  @@index([identifier], map: "verification_identifier_idx")
+  @@map("verification")
+}
+
+/// Better Auth's rate-limit counters, kept in the database so every server instance shares them.
+model RateLimit {
+  id          String @id
+  key         String @unique(map: "rate_limit_key_unique")
+  count       Int
+  lastRequest BigInt @map("last_request")
+
+  @@map("rate_limit")
+}
+
+/* ---------- Shop ---------- */
+
+/// One row per order. Items are kept as placed (name, grade, price at the time), so later price changes don't rewrite history.
+model Order {
+  id       String   @id
+  userId   String?  @map("user_id")
+  user     User?    @relation(fields: [userId], references: [id], onDelete: SetNull, map: "order_user_id_user_id_fk")
+  name     String
+  email    String
+  phone    String
+  area     String
+  street   String?
+  state    String?
+  speed    String
+  method   String
+  items    Json
+  subtotal Int
+  delivery Int
+  total    Int
+  /// lib/status.ts ORDER_STATUSES
+  status   String   @default("placed")
+  placedAt DateTime @default(now()) @map("placed_at")
+  units    Unit[]
+
+  @@index([userId], map: "order_user_idx")
+  @@map("order")
+}
+
+model SavedItem {
+  userId  String   @map("user_id")
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade, map: "saved_item_user_id_user_id_fk")
+  slug    String
+  savedAt DateTime @default(now()) @map("saved_at")
+
+  @@id([userId, slug], map: "saved_item_user_id_slug_pk")
+  @@map("saved_item")
+}
+
+model RepairBooking {
+  id       String   @id
+  userId   String?  @map("user_id")
+  user     User?    @relation(fields: [userId], references: [id], onDelete: SetNull, map: "repair_booking_user_id_user_id_fk")
+  name     String
+  phone    String
+  device   String
+  problem  String
+  price    Int
+  method   String
+  address  String?
+  day      String
+  slot     String
+  ready    String
+  /// lib/status.ts REPAIR_STATUSES
+  status   String   @default("booked")
+  bookedAt DateTime @default(now()) @map("booked_at")
+
+  @@index([userId], map: "repair_user_idx")
+  @@map("repair_booking")
+}
+
+/* ---------- Console ---------- */
+
+/// Every status change on an order or a repair, with who made it: the history in the console drawer.
+model StatusEvent {
+  id       String   @id
+  /// "order" | "repair"
+  kind     String
+  refId    String   @map("ref_id")
+  status   String
+  note     String?
+  byUserId String?  @map("by_user_id")
+  by       User?    @relation(fields: [byUserId], references: [id], onDelete: SetNull, map: "status_event_by_user_id_user_id_fk")
+  at       DateTime @default(now())
+
+  @@index([kind, refId], map: "status_event_ref_idx")
+  @@map("status_event")
+}
+
+/* ---------- Stock ---------- */
+
+/// Shop settings for each listing in lib/data.ts. A product with no row is on sale.
+model Listing {
+  slug      String   @id
+  published Boolean  @default(true)
+  updatedAt DateTime @default(now()) @map("updated_at")
+  byUserId  String?  @map("by_user_id")
+  by        User?    @relation(fields: [byUserId], references: [id], onDelete: SetNull, map: "listing_by_user_id_user_id_fk")
+
+  @@map("listing")
+}
+
+/// One physical device: checked in the lab (lib/lab.ts), then listed; an order reserves it and it is sold
+/// when delivered. A return sends it back to the lab.
+model Unit {
+  id              String    @id
+  slug            String
+  /// IMEI for phones, serial number for laptops
+  serial          String    @unique(map: "unit_serial_unique")
+  color           String
+  storage         String
+  /// new | excellent | good
+  grade           String
+  /// battery health %, read in the lab
+  battery         Int?
+  /// what we paid, naira
+  cost            Int?
+  notes           String?
+  checks          Json      @default("{}")
+  /// lib/units.ts UNIT_STATUSES
+  status          String    @default("in_lab")
+  orderId         String?   @map("order_id")
+  order           Order?    @relation(fields: [orderId], references: [id], onDelete: SetNull, map: "unit_order_id_order_id_fk")
+  checkedAt       DateTime? @map("checked_at")
+  checkedByUserId String?   @map("checked_by_user_id")
+  checkedBy       User?     @relation(fields: [checkedByUserId], references: [id], onDelete: SetNull, map: "unit_checked_by_user_id_user_id_fk")
+  addedAt         DateTime  @default(now()) @map("added_at")
+
+  @@index([slug, status], map: "unit_stock_idx")
+  @@index([orderId], map: "unit_order_idx")
+  @@map("unit")
+}
