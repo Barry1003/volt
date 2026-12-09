@@ -1,9 +1,7 @@
 "use server";
 
-import { and, eq, inArray } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { getDb } from "@/db";
-import { listing, order, unit } from "@/db/schema";
 import type { CartItem } from "@/lib/cart-math";
 import { getProduct } from "@/lib/data";
 import { makeId } from "@/lib/ids";
@@ -20,12 +18,11 @@ export async function addUnit(draft: UnitDraft): Promise<{ ok: true; id: string 
   if (Object.keys(errors).length) return { ok: false, errors };
   const db = await getDb();
   const id = makeId("U", 7);
-  const added = await db
-    .insert(unit)
-    .values({ id, slug: d.slug, serial: d.serial, color: d.color, storage: d.storage, grade: d.grade, cost: d.cost })
-    .onConflictDoNothing()
-    .returning({ id: unit.id });
-  if (!added.length) return { ok: false, errors: { serial: "A unit with this number is already in the system." } };
+  const added = await db.unit.createMany({
+    data: [{ id, slug: d.slug, serial: d.serial, color: d.color, storage: d.storage, grade: d.grade, cost: d.cost }],
+    skipDuplicates: true,
+  });
+  if (!added.count) return { ok: false, errors: { serial: "A unit with this number is already in the system." } };
   refresh();
   return { ok: true, id };
 }
@@ -36,7 +33,7 @@ export type LabInput = { checks: Record<string, boolean>; battery: number | null
 export async function saveLab(id: string, input: LabInput): Promise<ActionResult> {
   await requireStaff();
   const db = await getDb();
-  const [u] = await db.select().from(unit).where(eq(unit.id, id)).limit(1);
+  const u = await db.unit.findUnique({ where: { id } });
   if (!u) return { ok: false, error: "That unit isn't in the system." };
   if (u.status !== "in_lab") return { ok: false, error: "Only units in the lab can be changed. Send it back to the lab first." };
   const p = getProduct(u.slug)!;
@@ -44,10 +41,10 @@ export async function saveLab(id: string, input: LabInput): Promise<ActionResult
   if (bad) return { ok: false, error: bad };
   const allowed = new Set(labItemIds(p.kind));
   const checks = Object.fromEntries(Object.entries(input.checks).filter(([k, v]) => allowed.has(k) && v === true));
-  await db
-    .update(unit)
-    .set({ checks, battery: input.battery, grade: input.grade, notes: input.notes.trim().slice(0, 500) || null })
-    .where(and(eq(unit.id, id), eq(unit.status, "in_lab")));
+  await db.unit.updateMany({
+    where: { id, status: "in_lab" },
+    data: { checks, battery: input.battery, grade: input.grade, notes: input.notes.trim().slice(0, 500) || null },
+  });
   refresh();
   return { ok: true };
 }
@@ -64,19 +61,15 @@ export async function listUnit(id: string, input: LabInput): Promise<ActionResul
   const saved = await saveLab(id, input);
   if (!saved.ok) return saved;
   const db = await getDb();
-  const [u] = await db.select().from(unit).where(eq(unit.id, id)).limit(1);
+  const u = (await db.unit.findUnique({ where: { id } }))!;
   const p = getProduct(u.slug)!;
-  const progress = labProgress(p.kind, u.checks);
+  const progress = labProgress(p.kind, u.checks as Record<string, boolean>);
   if (!progress.complete) return { ok: false, error: `${progress.total - progress.done} lab points are still open.` };
   if (u.grade !== "new" && u.battery == null) return { ok: false, error: "Enter the battery health before listing." };
   if (!batteryFits(u.grade, u.battery))
     return { ok: false, error: `${gradeLabel(u.grade)} needs ${MIN_BATTERY[u.grade as GradeId]}% battery or more. Pick a lower grade or fit a new battery.` };
-  const done = await db
-    .update(unit)
-    .set({ status: "listed", checkedAt: new Date(), checkedByUserId: staff.id })
-    .where(and(eq(unit.id, id), eq(unit.status, "in_lab")))
-    .returning({ id: unit.id });
-  if (!done.length) return { ok: false, error: "Someone else moved this unit. Refresh to see where it is now." };
+  const done = await db.unit.updateMany({ where: { id, status: "in_lab" }, data: { status: "listed", checkedAt: new Date(), checkedByUserId: staff.id } });
+  if (!done.count) return { ok: false, error: "Someone else moved this unit. Refresh to see where it is now." };
   refresh();
   return { ok: true };
 }
@@ -85,12 +78,8 @@ export async function listUnit(id: string, input: LabInput): Promise<ActionResul
 export async function backToLab(id: string): Promise<ActionResult> {
   await requireStaff();
   const db = await getDb();
-  const done = await db
-    .update(unit)
-    .set({ status: "in_lab", checkedAt: null, checkedByUserId: null })
-    .where(and(eq(unit.id, id), eq(unit.status, "listed")))
-    .returning({ id: unit.id });
-  if (!done.length) return { ok: false, error: "Only units on sale can go back to the lab. A reserved unit must be released from its order first." };
+  const done = await db.unit.updateMany({ where: { id, status: "listed" }, data: { status: "in_lab", checkedAt: null, checkedByUserId: null } });
+  if (!done.count) return { ok: false, error: "Only units on sale can go back to the lab. A reserved unit must be released from its order first." };
   refresh();
   return { ok: true };
 }
@@ -100,10 +89,8 @@ export async function setPublished(slug: string, published: boolean): Promise<Ac
   const staff = await requireStaff();
   if (!getProduct(slug)) return { ok: false, error: "That product isn't in the catalogue." };
   const db = await getDb();
-  await db
-    .insert(listing)
-    .values({ slug, published, byUserId: staff.id, updatedAt: new Date() })
-    .onConflictDoUpdate({ target: listing.slug, set: { published, byUserId: staff.id, updatedAt: new Date() } });
+  const set = { published, byUserId: staff.id, updatedAt: new Date() };
+  await db.listing.upsert({ where: { slug }, create: { slug, ...set }, update: set });
   refresh();
   return { ok: true };
 }
@@ -114,24 +101,20 @@ const OPEN_FOR_UNITS = ["placed", "lab_check"];
 export async function assignUnit(orderId: string, unitId: string): Promise<ActionResult> {
   await requireStaff();
   const db = await getDb();
-  const [o] = await db.select().from(order).where(eq(order.id, orderId)).limit(1);
+  const o = await db.order.findUnique({ where: { id: orderId } });
   if (!o || !OPEN_FOR_UNITS.includes(o.status)) return { ok: false, error: "Units can only change while the order is new or in the lab check." };
-  const [u] = await db.select().from(unit).where(eq(unit.id, unitId)).limit(1);
+  const u = await db.unit.findUnique({ where: { id: unitId } });
   if (!u || u.status !== "listed") return { ok: false, error: "That unit isn't on sale any more. Refresh and pick another." };
-  const items = o.items as CartItem[];
+  const items = o.items as unknown as CartItem[];
   const line = items.find((i) => {
     const { color, storage } = parseVariant(i.variant);
     return i.slug === u.slug && gradeIdFromLabel(i.grade) === u.grade && color === u.color && storage === u.storage;
   });
   if (!line) return { ok: false, error: "That unit doesn't match anything in this order." };
-  const held = await db.select({ id: unit.id }).from(unit).where(and(eq(unit.orderId, orderId), eq(unit.slug, u.slug), eq(unit.grade, u.grade), eq(unit.color, u.color), eq(unit.storage, u.storage)));
-  if (held.length >= line.qty) return { ok: false, error: "This line already has its units." };
-  const done = await db
-    .update(unit)
-    .set({ status: "reserved", orderId })
-    .where(and(eq(unit.id, unitId), eq(unit.status, "listed")))
-    .returning({ id: unit.id });
-  if (!done.length) return { ok: false, error: "That unit was just taken. Pick another." };
+  const held = await db.unit.count({ where: { orderId, slug: u.slug, grade: u.grade, color: u.color, storage: u.storage } });
+  if (held >= line.qty) return { ok: false, error: "This line already has its units." };
+  const done = await db.unit.updateMany({ where: { id: unitId, status: "listed" }, data: { status: "reserved", orderId } });
+  if (!done.count) return { ok: false, error: "That unit was just taken. Pick another." };
   refresh();
   return { ok: true };
 }
@@ -140,12 +123,9 @@ export async function assignUnit(orderId: string, unitId: string): Promise<Actio
 export async function releaseUnit(orderId: string, unitId: string): Promise<ActionResult> {
   await requireStaff();
   const db = await getDb();
-  const [o] = await db.select({ status: order.status }).from(order).where(eq(order.id, orderId)).limit(1);
+  const o = await db.order.findUnique({ where: { id: orderId }, select: { status: true } });
   if (!o || !OPEN_FOR_UNITS.includes(o.status)) return { ok: false, error: "Units can only change while the order is new or in the lab check." };
-  await db
-    .update(unit)
-    .set({ status: "listed", orderId: null })
-    .where(and(eq(unit.id, unitId), eq(unit.orderId, orderId), inArray(unit.status, ["reserved"])));
+  await db.unit.updateMany({ where: { id: unitId, orderId, status: "reserved" }, data: { status: "listed", orderId: null } });
   refresh();
   return { ok: true };
 }

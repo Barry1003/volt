@@ -1,6 +1,5 @@
 import { z } from "zod";
 import { accountsEnabled, getDb } from "@/db";
-import { repairBooking } from "@/db/schema";
 import { currentUser, json, off } from "@/lib/session-server";
 import { isNigerianPhone } from "@/lib/validate";
 
@@ -24,9 +23,7 @@ export async function POST(req: Request) {
   if (!parsed.success) return json({ message: "That booking doesn't look right." }, 400);
   const user = await currentUser(req);
   const db = await getDb();
-  await db
-    .insert(repairBooking)
-    .values({ ...parsed.data, userId: user?.id ?? null })
-    .onConflictDoNothing();
+  // Sent twice (a retry): the first one stands.
+  await db.repairBooking.createMany({ data: [{ ...parsed.data, userId: user?.id ?? null }], skipDuplicates: true });
   return json({ id: parsed.data.id }, 201);
 }

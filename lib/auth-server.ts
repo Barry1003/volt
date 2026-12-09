@@ -1,10 +1,9 @@
 import "server-only";
 import { betterAuth } from "better-auth";
-import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { prismaAdapter } from "better-auth/adapters/prisma";
 import { nextCookies } from "better-auth/next-js";
 import { phoneNumber } from "better-auth/plugins/phone-number";
 import { getDb } from "@/db";
-import * as schema from "@/db/schema";
 import { isNigerianPhone, toE164 } from "./validate";
 
 /**
@@ -48,7 +47,7 @@ async function create() {
     // Required in production; the fallback only ever runs locally and in CI.
     secret: process.env.BETTER_AUTH_SECRET ?? (process.env.VERCEL ? undefined : "volt-local-development-secret-not-for-production"),
     trustedOrigins: process.env.VERCEL_BRANCH_URL ? [`https://${process.env.VERCEL_BRANCH_URL}`] : [],
-    database: drizzleAdapter(db, { provider: "pg", schema }),
+    database: prismaAdapter(db, { provider: "postgresql" }),
     user: {
       additionalFields: {
         // Never settable from the client: staff are promoted by hand (see README, Phase 3).

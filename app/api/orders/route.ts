@@ -1,6 +1,5 @@
 import { z } from "zod";
 import { accountsEnabled, getDb } from "@/db";
-import { order } from "@/db/schema";
 import { deliveryFee, MAX_QTY, totals } from "@/lib/cart-math";
 import { getProduct } from "@/lib/data";
 import { currentUser, json, off } from "@/lib/session-server";
@@ -61,13 +60,9 @@ export async function POST(req: Request) {
   const user = await currentUser(req);
   const db = await getDb();
   try {
-    await db.transaction(async (tx) => {
-      const added = await tx
-        .insert(order)
-        .values({ ...o, userId: user?.id ?? null })
-        .onConflictDoNothing()
-        .returning({ id: order.id });
-      if (!added.length) return; // sent twice: the first one already holds the units
+    await db.$transaction(async (tx) => {
+      const added = await tx.order.createMany({ data: [{ ...o, userId: user?.id ?? null }], skipDuplicates: true });
+      if (!added.count) return; // sent twice: the first one already holds the units
       const short = await reserveUnits(tx, o.id, o.items);
       if (short.length) throw new SoldOut(short.map((i) => ({ id: i.id, name: i.name, grade: i.grade, variant: i.variant })));
     });
