@@ -112,7 +112,7 @@ export default function RepairsPage() {
               </div>
             </div>
             <div className="absolute -right-8 top-6 h-[200px] w-[160px] md:right-6 md:top-2 md:h-[340px] md:w-[300px]">
-              <Image src="/products/cracked-phone.webp" alt="Phone with a cracked screen" fill priority sizes="300px" className="object-contain" />
+              <Image src="/products/cracked-phone.webp" alt="Phone with a cracked screen" fill preload sizes="300px" className="object-contain" />
             </div>
           </div>
           <div className="hidden w-[480px] flex-col gap-4 lg:flex">
