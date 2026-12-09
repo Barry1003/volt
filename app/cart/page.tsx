@@ -8,18 +8,21 @@ import { Icon } from "@/components/icons";
 import { RollingNumber } from "@/components/RollingNumber";
 import { CartItem, useCart } from "@/lib/cart";
 import { deliveryFee, plural } from "@/lib/cart-math";
+import { discountFor } from "@/lib/promo";
+import { PromoBox } from "@/components/PromoBox";
 import { careFor, naira, warrantyFor } from "@/lib/data";
 import { useWishlist } from "@/lib/wishlist";
 
 export default function CartPage() {
-  const { items, count, itemsTotal, careTotal, subtotal, ready, setQty, remove, toggleCare } = useCart();
+  const { items, count, itemsTotal, careTotal, subtotal, ready, setQty, remove, toggleCare, promo } = useCart();
   const { toggle: save } = useWishlist();
   const saveForLater = (id: string, slug: string) => {
     save(slug, true);
     remove(id);
   };
   const delivery = deliveryFee(subtotal);
-  const total = subtotal + delivery;
+  const discount = promo ? discountFor(promo, { itemsTotal, subtotal, delivery }) : 0;
+  const total = subtotal + delivery - discount;
   const laptopWithoutCare = items.find((i) => i.kind === "laptop" && !i.care);
 
   return (
@@ -80,7 +83,9 @@ export default function CartPage() {
                 <SumRow k={`Items (${count})`} v={naira(itemsTotal)} />
                 {careTotal > 0 && <SumRow k="Volt Care" v={naira(careTotal)} />}
                 <SumRow k="Delivery" v={delivery ? naira(delivery) : "Free"} accent={!delivery} />
+                {discount > 0 && <SumRow k={`Promo ${promo!.code}`} v={`−${naira(discount)}`} accent />}
               </dl>
+              <PromoBox subtotal={subtotal} />
               <div className="flex items-center justify-between border-t border-line pt-4">
                 <span className="text-[17px] font-bold">Total</span>
                 <RollingNumber value={naira(total)} className="num font-display text-[22px] font-bold md:text-[28px]" />

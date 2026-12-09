@@ -10,12 +10,16 @@ const ITEMS: { href: string; label: string; icon: IconName; count?: "orders" | "
   { href: "/console/repairs", label: "Repairs", icon: "wrench", count: "repairs" },
   { href: "/console/units", label: "Units", icon: "lab", count: "lab" },
   { href: "/console/products", label: "Products", icon: "tag" },
+  { href: "/console/promotions", label: "Promotions", icon: "star" },
 ];
+
+/** Phones: four places and "More" (Products, Promotions). */
+const BOTTOM = [...ITEMS.slice(0, 4), { href: "/console/more", label: "More", icon: "list" as IconName, also: ["/console/products", "/console/promotions"] }];
 
 /** Sidebar links on desktop, a bottom bar on phones. Counts are new orders, booked repairs and units waiting in the lab. */
 export function ConsoleNav({ counts, variant }: { counts: { orders: number; repairs: number; lab: number }; variant: "side" | "bottom" }) {
   const path = usePathname();
-  const on = (href: string) => (href === "/console" ? path === href : path.startsWith(href));
+  const on = (href: string, also: string[] = []) => (href === "/console" ? path === href : [href, ...also].some((h) => path.startsWith(h)));
 
   if (variant === "side") {
     return (
@@ -40,17 +44,17 @@ export function ConsoleNav({ counts, variant }: { counts: { orders: number; repa
 
   return (
     <nav aria-label="Console" className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden">
-      {ITEMS.map((it) => (
+      {BOTTOM.map((it) => (
         <Link
           key={it.href}
           href={it.href}
-          aria-current={on(it.href) ? "page" : undefined}
-          className={`relative flex h-14 flex-col items-center justify-center gap-0.5 text-xs font-semibold ${on(it.href) ? "text-ink" : "text-muted-2"}`}
+          aria-current={on(it.href, "also" in it ? it.also : []) ? "page" : undefined}
+          className={`relative flex h-14 flex-col items-center justify-center gap-0.5 text-xs font-semibold ${on(it.href, "also" in it ? it.also : []) ? "text-ink" : "text-muted-2"}`}
         >
-          {on(it.href) && <span className="absolute inset-x-4 top-0 h-0.5 rounded-full bg-ink" />}
+          {on(it.href, "also" in it ? it.also : []) && <span className="absolute inset-x-4 top-0 h-0.5 rounded-full bg-ink" />}
           <span className="relative">
             <Icon name={it.icon} size={20} />
-            {it.count && counts[it.count] > 0 && (
+            {"count" in it && it.count && counts[it.count] > 0 && (
               <span className="num absolute -right-2.5 -top-1.5 grid h-[18px] min-w-[18px] place-items-center rounded-[6px] bg-ink px-1 text-xs font-bold text-white">
                 {counts[it.count]}
               </span>

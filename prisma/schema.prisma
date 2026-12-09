@@ -12,30 +12,33 @@ datasource db {
   provider = "postgresql"
 }
 
-/* ---------- Better Auth ---------- */
+/**
+ * ---------- Better Auth ----------
+ */
 
 model User {
-  id                  String    @id
+  id                  String   @id
   name                String
   /// Phone sign-ups get a placeholder address (see lib/auth-server.ts); a real one can be added later.
-  email               String    @unique(map: "user_email_unique")
-  emailVerified       Boolean   @default(false) @map("email_verified")
+  email               String   @unique(map: "user_email_unique")
+  emailVerified       Boolean  @default(false) @map("email_verified")
   image               String?
-  phoneNumber         String?   @unique(map: "user_phone_number_unique") @map("phone_number")
-  phoneNumberVerified Boolean?  @map("phone_number_verified")
+  phoneNumber         String?  @unique(map: "user_phone_number_unique") @map("phone_number")
+  phoneNumberVerified Boolean? @map("phone_number_verified")
   /// "customer" or "staff". Staff open the console. Set by hand, never from a sign-up form.
-  role                String    @default("customer")
-  createdAt           DateTime  @default(now()) @map("created_at")
-  updatedAt           DateTime  @default(now()) @updatedAt @map("updated_at")
+  role                String   @default("customer")
+  createdAt           DateTime @default(now()) @map("created_at")
+  updatedAt           DateTime @default(now()) @updatedAt @map("updated_at")
 
-  sessions      Session[]
-  accounts      Account[]
-  orders        Order[]
-  savedItems    SavedItem[]
-  repairs       RepairBooking[]
-  statusEvents  StatusEvent[]
-  listings      Listing[]
-  checkedUnits  Unit[]
+  sessions     Session[]
+  accounts     Account[]
+  orders       Order[]
+  savedItems   SavedItem[]
+  repairs      RepairBooking[]
+  statusEvents StatusEvent[]
+  listings     Listing[]
+  promoCodes   PromoCode[]
+  checkedUnits Unit[]
 
   @@map("user")
 }
@@ -97,29 +100,34 @@ model RateLimit {
   @@map("rate_limit")
 }
 
-/* ---------- Shop ---------- */
+/**
+ * ---------- Shop ----------
+ */
 
 /// One row per order. Items are kept as placed (name, grade, price at the time), so later price changes don't rewrite history.
 model Order {
-  id       String   @id
-  userId   String?  @map("user_id")
-  user     User?    @relation(fields: [userId], references: [id], onDelete: SetNull, map: "order_user_id_user_id_fk")
-  name     String
-  email    String
-  phone    String
-  area     String
-  street   String?
-  state    String?
-  speed    String
-  method   String
-  items    Json
-  subtotal Int
-  delivery Int
-  total    Int
+  id        String   @id
+  userId    String?  @map("user_id")
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull, map: "order_user_id_user_id_fk")
+  name      String
+  email     String
+  phone     String
+  area      String
+  street    String?
+  state     String?
+  speed     String
+  method    String
+  items     Json
+  subtotal  Int
+  delivery  Int
+  total     Int
+  /// Promo code used, and what it took off
+  promoCode String?  @map("promo_code")
+  discount  Int      @default(0)
   /// lib/status.ts ORDER_STATUSES
-  status   String   @default("placed")
-  placedAt DateTime @default(now()) @map("placed_at")
-  units    Unit[]
+  status    String   @default("placed")
+  placedAt  DateTime @default(now()) @map("placed_at")
+  units     Unit[]
 
   @@index([userId], map: "order_user_idx")
   @@map("order")
@@ -157,7 +165,9 @@ model RepairBooking {
   @@map("repair_booking")
 }
 
-/* ---------- Console ---------- */
+/**
+ * ---------- Console ----------
+ */
 
 /// Every status change on an order or a repair, with who made it: the history in the console drawer.
 model StatusEvent {
@@ -175,7 +185,9 @@ model StatusEvent {
   @@map("status_event")
 }
 
-/* ---------- Stock ---------- */
+/**
+ * ---------- Stock ----------
+ */
 
 /// Shop settings for each listing in lib/data.ts. A product with no row is on sale.
 model Listing {
@@ -217,4 +229,31 @@ model Unit {
   @@index([slug, status], map: "unit_stock_idx")
   @@index([orderId], map: "unit_order_idx")
   @@map("unit")
+}
+
+/**
+ * ---------- Promotions ----------
+ */
+
+/// A promo code. `uses` goes up by one with each order that uses it, inside the order's transaction.
+model PromoCode {
+  /// capitals and digits, lib/promo.ts
+  code        String    @id
+  /// percent | amount | delivery
+  kind        String
+  /// percent, or naira for "amount"
+  value       Int       @default(0)
+  /// cap for percent codes, naira
+  maxOff      Int?      @map("max_off")
+  minSubtotal Int       @default(0) @map("min_subtotal")
+  maxUses     Int?      @map("max_uses")
+  uses        Int       @default(0)
+  active      Boolean   @default(true)
+  startsAt    DateTime? @map("starts_at")
+  endsAt      DateTime? @map("ends_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  byUserId    String?   @map("by_user_id")
+  by          User?     @relation(fields: [byUserId], references: [id], onDelete: SetNull, map: "promo_code_by_user_id_user_id_fk")
+
+  @@map("promo_code")
 }

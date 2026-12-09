@@ -146,6 +146,7 @@ export default function OrderPage() {
             <span className="text-[15px] font-medium text-muted">
               {o.method === "card" ? "Card" : o.method === "transfer" ? "Bank transfer" : "Pay on delivery"}
               {o.delivery ? ` · delivery ${naira(o.delivery)}` : ""}
+              {o.discount ? ` · ${o.promoCode} −${naira(o.discount)}` : ""}
             </span>
             <span className="num font-display text-[22px] font-bold">{naira(o.total)}</span>
           </div>

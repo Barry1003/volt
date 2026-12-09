@@ -262,3 +262,49 @@ test("a choice with no units on sale can't be bought", async ({ page, request })
   expect(r.status()).toBe(409);
   expect((await r.json()).soldOut[0].variant).toBe("White Titanium · 256GB");
 });
+
+test("a promo code comes off the order and is checked again when it's placed", async ({ page }) => {
+  await page.goto("/product/iphone-13");
+  await visible(page, /^Add to cart/).click();
+  await page.goto("/cart");
+  await page.getByRole("button", { name: "Have a promo code?" }).click();
+  await page.getByLabel("Promo code").fill("nope123");
+  await page.getByRole("button", { name: "Apply" }).click();
+  await expect(page.getByText("We don’t know that code")).toBeVisible();
+  await page.getByLabel("Promo code").fill("detty5k");
+  await page.getByRole("button", { name: "Apply" }).click();
+  await expect(page.getByText("That code has ended.")).toBeVisible();
+  await page.getByLabel("Promo code").fill("volt10");
+  await page.getByRole("button", { name: "Apply" }).click();
+  // 10% off the ₦420,000 phone.
+  await expect(page.getByText("−₦42,000").first()).toBeVisible();
+
+  await page.goto("/checkout");
+  await page.fill("[name=name]", "Promo Test");
+  await page.fill("[name=phone]", "0803 412 5590");
+  await page.fill("[name=email]", "promo@example.com");
+  await page.fill("[name=street]", "1 Test Street");
+  await page.fill("[name=area]", "Yaba");
+  await expect(visible(page, /^Place order/)).toContainText("₦381,500"); // 420,000 + 3,500 delivery − 42,000
+  await visible(page, /^Place order/).click();
+  await page.waitForURL(/\/order\/VLT-/, { timeout: 15_000 });
+  await expect(page.getByText("VOLT10 −₦42,000")).toBeVisible();
+});
+
+test("staff create a promo code", async ({ page }, info) => {
+  await signInStaff(page, "/console/promotions");
+  await page.getByRole("link", { name: "New code" }).filter({ visible: true }).first().click();
+  const form = page.getByRole("dialog", { name: "New code" });
+  const code = `E2E${Date.now().toString(36).toUpperCase()}${info.project.name === "phone" ? "P" : "D"}`;
+  await form.getByLabel("Code", { exact: true }).fill(code);
+  await form.getByRole("radio", { name: /Naira off/ }).click();
+  await form.getByLabel("Naira off").fill("200");
+  await form.getByRole("button", { name: "Create code" }).click();
+  await expect(form.getByText("from ₦500 to ₦500,000")).toBeVisible();
+  await form.getByLabel("Naira off").fill("2,500");
+  await form.getByRole("button", { name: "Create code" }).click();
+  await expect(page.getByRole("dialog", { name: "New code" })).toBeHidden();
+  await expect(page.getByText(code)).toBeVisible();
+  await page.getByRole("switch", { name: `${code} switched on` }).click();
+  await expect(page.getByRole("switch", { name: `${code} switched on` })).toHaveAttribute("aria-checked", "false");
+});
