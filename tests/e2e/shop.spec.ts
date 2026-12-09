@@ -77,3 +77,18 @@ test("a repair booking needs a name and phone, and is saved", async ({ page }) =
   await page.reload();
   await expect(page.getByRole("heading", { name: "Repair booked" })).toBeVisible();
 });
+
+test("signing in with a phone code opens the account page", async ({ page }) => {
+  await page.goto("/sign-in");
+  await page.getByRole("button", { name: "Text me a code" }).click();
+  await expect(page.locator("#f-err")).toContainText("11-digit");
+  await page.getByLabel("Phone number").fill("0803 412 5590");
+  await page.getByRole("button", { name: "Text me a code" }).click();
+  await page.getByLabel("6-digit code").fill("000000");
+  await expect(page.locator("#f-err")).toContainText("isn’t right");
+  await page.getByLabel("6-digit code").fill("123456");
+  await page.getByLabel("Full name").fill("Adaeze Okafor");
+  await page.getByRole("button", { name: "Save and continue" }).click();
+  await expect(page).toHaveURL(/\/account$/);
+  await expect(page.getByRole("heading", { level: 1 }).filter({ visible: true }).last()).toHaveText("Adaeze Okafor");
+});

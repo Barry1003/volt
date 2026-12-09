@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect } from "react";
+import { useSession } from "@/lib/auth";
 import { useCart } from "@/lib/cart";
+import { useIsClient } from "@/lib/persisted";
 import { useWishlist } from "@/lib/wishlist";
 import { Icon, IconName } from "./icons";
 import { RollingNumber } from "./RollingNumber";
@@ -143,10 +145,19 @@ export function SiteHeader({ mobileHome = false }: { mobileHome?: boolean }) {
           </Link>
           <IconButton icon="heart" label={`Saved, ${slugs.length} ${slugs.length === 1 ? "item" : "items"}`} href="/?cat=saved" badge={slugs.length} className="hidden sm:grid" />
           <IconButton icon="cart" label={`Cart, ${count} ${count === 1 ? "item" : "items"}`} href="/cart" badge={count} cartTarget />
+          <AccountButton />
         </div>
       </div>
     </header>
   );
+}
+
+/** Account when signed in, sign-in otherwise. Plain until the stored session is read, so hydration matches. */
+function AccountButton() {
+  const session = useSession();
+  const ready = useIsClient();
+  const signedIn = ready && !!session;
+  return <IconButton icon="user" label={signedIn ? "Your account" : "Sign in"} href={signedIn ? "/account" : "/sign-in"} className="hidden sm:grid" />;
 }
 
 /** Phone-only top bar for inner pages: back button + title + optional actions. */
@@ -201,17 +212,20 @@ export function MobileTabBar() {
   const pathname = usePathname();
   const params = useSearchParams();
   const { count } = useCart();
+  const session = useSession();
+  const signedIn = useIsClient() && !!session;
   const saved = pathname === "/" && params.get("cat") === "saved";
   const tabs: { label: string; icon: IconName; href: string; on: boolean; badge?: number }[] = [
     { label: "Shop", icon: "compass", href: "/", on: pathname === "/" && !saved },
     { label: "Saved", icon: "heart", href: "/?cat=saved", on: saved },
     { label: "Repairs", icon: "wrench", href: "/repairs", on: pathname.startsWith("/repairs") },
     { label: "Cart", icon: "cart", href: "/cart", on: pathname === "/cart", badge: count },
+    { label: signedIn ? "Account" : "Sign in", icon: "user", href: signedIn ? "/account" : "/sign-in", on: pathname === "/account" || pathname === "/sign-in" },
   ];
   return (
     <nav
       aria-label="Tabs"
-      className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
     >
       {tabs.map((t) => (
         <Link
@@ -221,7 +235,7 @@ export function MobileTabBar() {
           data-cart-target={t.label === "Cart" || undefined}
           className={`relative flex h-14 flex-col items-center justify-center gap-0.5 text-xs font-semibold transition-colors duration-150 ${t.on ? "text-ink" : "text-muted-2"}`}
         >
-          {t.on && <span className="absolute inset-x-6 top-0 h-0.5 rounded-full bg-ink" />}
+          {t.on && <span className="absolute inset-x-4 top-0 h-0.5 rounded-full bg-ink" />}
           <span className="relative">
             <Icon name={t.icon} size={20} strokeWidth={t.on ? 2.2 : 1.8} />
             {t.badge ? (
