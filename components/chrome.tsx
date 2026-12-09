@@ -5,7 +5,6 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect } from "react";
 import { useSession } from "@/lib/auth";
 import { useCart } from "@/lib/cart";
-import { useIsClient } from "@/lib/persisted";
 import { useWishlist } from "@/lib/wishlist";
 import { Icon, IconName } from "./icons";
 import { RollingNumber } from "./RollingNumber";
@@ -152,11 +151,10 @@ export function SiteHeader({ mobileHome = false }: { mobileHome?: boolean }) {
   );
 }
 
-/** Account when signed in, sign-in otherwise. Plain until the stored session is read, so hydration matches. */
+/** Account when signed in, sign-in otherwise (sign-in until the session has loaded). */
 function AccountButton() {
-  const session = useSession();
-  const ready = useIsClient();
-  const signedIn = ready && !!session;
+  const { user } = useSession();
+  const signedIn = !!user;
   return <IconButton icon="user" label={signedIn ? "Your account" : "Sign in"} href={signedIn ? "/account" : "/sign-in"} className="hidden sm:grid" />;
 }
 
@@ -212,8 +210,8 @@ export function MobileTabBar() {
   const pathname = usePathname();
   const params = useSearchParams();
   const { count } = useCart();
-  const session = useSession();
-  const signedIn = useIsClient() && !!session;
+  const { user } = useSession();
+  const signedIn = !!user;
   const saved = pathname === "/" && params.get("cat") === "saved";
   const tabs: { label: string; icon: IconName; href: string; on: boolean; badge?: number }[] = [
     { label: "Shop", icon: "compass", href: "/", on: pathname === "/" && !saved },

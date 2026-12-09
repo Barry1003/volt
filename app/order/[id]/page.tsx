@@ -11,15 +11,18 @@ import { careFor, naira } from "@/lib/data";
 import { clock } from "@/lib/dates";
 import { capitalise, LAGOS, relDay, standardDeliveryDay } from "@/lib/delivery";
 import { useNow } from "@/lib/persisted";
+import { useAccountOrder } from "@/lib/sync";
 
 export default function OrderPage() {
   const { id } = useParams<{ id: string }>();
   const { getOrder, ready } = useCart();
   const [copied, setCopied] = useState(false);
   const now = useNow();
+  const local = ready ? getOrder(id) : null;
+  const remote = useAccountOrder(id, !ready || !!local);
 
-  if (!ready || !now) return <main className="min-h-screen" />;
-  const o = getOrder(id);
+  if (!ready || !now || (!local && remote === undefined)) return <main className="min-h-screen" />;
+  const o = local ?? remote;
   if (!o) {
     return (
       <main className="flex min-h-screen flex-col items-center justify-center gap-3 px-6 text-center">

@@ -8,8 +8,9 @@ import { Icon, IconName } from "@/components/icons";
 import { fullSlots, naira, repairModels, repairProblems, repairSlots, STORE_ADDRESS } from "@/lib/data";
 import { addDays, atTime, clock, shortDate, weekday } from "@/lib/dates";
 import { makeId } from "@/lib/ids";
+import { record } from "@/lib/sync";
 import { useNow } from "@/lib/persisted";
-import { repairStore } from "@/lib/repairs";
+import { RepairBooking, repairStore } from "@/lib/repairs";
 import { isNigerianPhone } from "@/lib/validate";
 
 type Device = "phone" | "laptop" | "tablet";
@@ -65,8 +66,7 @@ export default function RepairsPage() {
     }
     const id = makeId("REP");
     const pad = (n: number) => String(n).padStart(2, "0");
-    repairStore.set((prev) => [
-      {
+    const booking: RepairBooking = {
         id,
         name: contact.name.trim(),
         phone: contact.phone.trim(),
@@ -79,9 +79,9 @@ export default function RepairsPage() {
         slot,
         ready: readyBy ?? "",
         bookedAt: new Date().toISOString(),
-      },
-      ...prev,
-    ]);
+    };
+    repairStore.set((prev) => [booking, ...prev]);
+    record("/api/repairs", booking);
     router.push(`/repairs/booked/${id}`);
   };
 

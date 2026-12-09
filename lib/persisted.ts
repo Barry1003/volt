@@ -49,7 +49,7 @@ export function persisted<T>(key: string, serverValue: T, load?: () => T) {
   };
 
   const use = () => useSyncExternalStore(subscribe, get, () => serverValue);
-  return { get, set, use };
+  return { get, set, use, subscribe };
 }
 
 const noop = () => () => {};

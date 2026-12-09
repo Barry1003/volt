@@ -13,6 +13,7 @@ import { careFor, EXPRESS_FEE, naira, STORE_ADDRESS } from "@/lib/data";
 import { shortDate } from "@/lib/dates";
 import { EXPRESS_CUTOFF_HOUR, expressOpen, LAGOS, relDay, standardDeliveryDay } from "@/lib/delivery";
 import { makeId } from "@/lib/ids";
+import { record } from "@/lib/sync";
 import { useNow } from "@/lib/persisted";
 import { isEmail, isNigerianPhone } from "@/lib/validate";
 
@@ -83,6 +84,7 @@ export default function CheckoutPage() {
       total,
     };
     saveOrder(order);
+    record("/api/orders", order);
     router.push("/checkout/processing");
   };
 

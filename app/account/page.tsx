@@ -3,23 +3,28 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import { Footer, MobileBar, SiteHeader } from "@/components/chrome";
 import { Icon } from "@/components/icons";
 import { signOut, useSession } from "@/lib/auth";
-import { useCart } from "@/lib/cart";
+import { Order, useCart } from "@/lib/cart";
 import { plural } from "@/lib/cart-math";
 import { naira } from "@/lib/data";
 import { shortDate } from "@/lib/dates";
 import { useIsClient } from "@/lib/persisted";
-import { repairStore } from "@/lib/repairs";
+import { RepairBooking, repairStore } from "@/lib/repairs";
 import { localPhone } from "@/lib/validate";
 import { useWishlist } from "@/lib/wishlist";
 
 export default function AccountPage() {
   const ready = useIsClient();
-  const session = useSession();
-  const { orders } = useCart();
-  const repairs = repairStore.use();
+  const { user, pending } = useSession();
+  const { orders: localOrders } = useCart();
+  const localRepairs = repairStore.use();
+  const history = useHistory(user?.id);
+  // This device's copies first (they open the receipt pages), then anything made on other devices.
+  const orders = mergeById(localOrders, history.orders);
+  const repairs = mergeById(localRepairs, history.repairs);
   const { slugs } = useWishlist();
   const router = useRouter();
 
@@ -28,9 +33,9 @@ export default function AccountPage() {
       <SiteHeader />
       <MobileBar title="Account" />
       <main className="mx-auto flex w-full max-w-[880px] flex-1 flex-col gap-5 px-4 pb-24 pt-4 md:gap-6 md:px-8 md:pt-10">
-        {!ready ? (
+        {!ready || pending ? (
           <div className="skeleton h-40 rounded-[16px]" />
-        ) : !session ? (
+        ) : !user ? (
           <section className="card flex flex-col items-center gap-3 px-6 py-16 text-center">
             <span className="grid h-14 w-14 place-items-center rounded-[16px] border border-line">
               <Icon name="user" size={24} />
@@ -46,17 +51,17 @@ export default function AccountPage() {
             <section className="card flex flex-col gap-4 px-5 py-5 md:flex-row md:items-center md:justify-between md:px-7 md:py-6">
               <div className="flex items-center gap-4">
                 <span className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-ink font-display text-lg font-bold text-white">
-                  {(session.user.name || "?").split(" ").map((w) => w[0]).slice(0, 2).join("").toUpperCase()}
+                  {(user.name || "?").split(" ").map((w) => w[0]).slice(0, 2).join("").toUpperCase()}
                 </span>
                 <div className="flex flex-col">
-                  <h1 className="font-display text-[22px] font-bold tracking-[-0.02em] md:text-[28px]">{session.user.name || "Your account"}</h1>
-                  <span className="num text-[15px] font-medium text-ink-2">{localPhone(session.user.phone)}</span>
+                  <h1 className="font-display text-[22px] font-bold tracking-[-0.02em] md:text-[28px]">{user.name || "Your account"}</h1>
+                  <span className="num text-[15px] font-medium text-ink-2">{localPhone(user.phone)}</span>
                 </div>
               </div>
               <button
                 type="button"
-                onClick={() => {
-                  signOut();
+                onClick={async () => {
+                  await signOut();
                   router.replace("/");
                 }}
                 className="btn btn-outline px-5 py-3 text-sm"
@@ -136,6 +141,28 @@ export default function AccountPage() {
     </>
   );
 }
+
+type History = { orders: Order[]; repairs: RepairBooking[] };
+const NO_HISTORY: History = { orders: [], repairs: [] };
+
+/** Orders and repairs on the account, from any device. */
+function useHistory(userId: string | undefined): History {
+  const [h, setH] = useState<{ for: string; data: History } | null>(null);
+  useEffect(() => {
+    if (!userId) return;
+    let live = true;
+    fetch("/api/me/history")
+      .then((r) => (r.ok ? r.json() : NO_HISTORY))
+      .then((data: History) => live && setH({ for: userId, data }))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [userId]);
+  return h && h.for === userId ? h.data : NO_HISTORY;
+}
+
+const mergeById = <T extends { id: string }>(a: T[], b: T[]) => [...a, ...b.filter((x) => !a.some((y) => y.id === x.id))];
 
 function Empty({ text, href, cta }: { text: string; href: string; cta: string }) {
   return (

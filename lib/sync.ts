@@ -1,0 +1,39 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import type { Order } from "./cart";
+
+/**
+ * Sends a copy of something made on this device (an order, a repair booking) to the server.
+ * The device copy stays the source for guests, so a failure here never blocks the customer:
+ * it is logged, and the order still shows on this device.
+ */
+export function record(path: "/api/orders" | "/api/repairs", body: unknown) {
+  fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), keepalive: true })
+    .then((r) => {
+      if (!r.ok && r.status !== 503) console.warn(`[sync] ${path} answered ${r.status}`);
+    })
+    .catch((e) => console.warn(`[sync] ${path} failed`, e));
+}
+
+
+/**
+ * An order that isn't on this device, fetched from the signed-in account.
+ * undefined while looking, null when there is none (signed out, someone else's, or accounts off).
+ */
+export function useAccountOrder(id: string, skip: boolean): Order | null | undefined {
+  const [found, setFound] = useState<{ id: string; order: Order | null } | null>(null);
+  useEffect(() => {
+    if (skip) return;
+    let live = true;
+    fetch(`/api/orders/${encodeURIComponent(id)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((o: Order | null) => live && setFound({ id, order: o }))
+      .catch(() => live && setFound({ id, order: null }));
+    return () => {
+      live = false;
+    };
+  }, [id, skip]);
+  if (skip) return null;
+  return found?.id === id ? found.order : undefined;
+}
