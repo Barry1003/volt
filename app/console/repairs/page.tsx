@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Drawer } from "@/components/console/Drawer";
 import { PageHead } from "@/components/console/PageHead";
+import { staffState } from "@/lib/staff";
 import { StatusButtons } from "@/components/console/StatusButtons";
 import { StatusTag } from "@/components/console/StatusTag";
 import { slotMinutes } from "@/lib/console-format";
@@ -12,6 +13,8 @@ import { nextRepairStatus, REPAIR_FLOW, repairAction, repairIsOpen, repairLabel 
 const BOARD = REPAIR_FLOW.filter((s) => s !== "collected");
 
 export default async function ConsoleRepairs({ searchParams }: { searchParams: Promise<{ status?: string; open?: string }> }) {
+  // Pages render alongside the layout, so each one checks for itself (the layout shows the lock screen).
+  if ((await staffState()).state !== "staff") return null;
   const sp = await searchParams;
   const [all, opened] = await Promise.all([listRepairs(), sp.open ? getRepairWithEvents(sp.open) : null]);
   const today = lagosDayKey();

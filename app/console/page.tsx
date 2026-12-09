@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { PageHead } from "@/components/console/PageHead";
+import { staffState } from "@/lib/staff";
 import { StatusTag } from "@/components/console/StatusTag";
 import { Icon } from "@/components/icons";
 import { overview } from "@/lib/console-data";
@@ -8,6 +9,8 @@ import { dayKeyLabel, lagosDayKey, lagosWhen } from "@/lib/lagos";
 import { slotMinutes } from "@/lib/console-format";
 
 export default async function ConsoleOverview() {
+  // Pages render alongside the layout, so each one checks for itself (the layout shows the lock screen).
+  if ((await staffState()).state !== "staff") return null;
   const o = await overview();
   const repairs = [...o.repairsToday].sort((a, b) => slotMinutes(a.slot) - slotMinutes(b.slot));
   const stats = [
