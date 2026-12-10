@@ -58,16 +58,24 @@ export default function AccountPage() {
                   <span className="num text-[15px] font-medium text-ink-2">{user.phone ? localPhone(user.phone) : user.email}</span>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={async () => {
-                  await signOut();
-                  router.replace("/");
-                }}
-                className="btn btn-outline px-5 py-3 text-sm"
-              >
-                Sign out
-              </button>
+              <div className="flex gap-2">
+                {/* staff only: the way into the store console */}
+                {user.role === "staff" && (
+                  <Link href="/console" className="btn btn-primary flex-1 px-5 py-3 text-sm md:flex-none">
+                    Open staff console
+                  </Link>
+                )}
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await signOut();
+                    router.replace("/");
+                  }}
+                  className="btn btn-outline flex-1 px-5 py-3 text-sm md:flex-none"
+                >
+                  Sign out
+                </button>
+              </div>
             </section>
 
             <section className="card flex flex-col px-5 py-5 md:px-7 md:py-6">
