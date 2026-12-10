@@ -28,9 +28,11 @@
   --radius-card: 16px;
   --radius-media: 24px;
 
-  --font-sans: var(--font-schibsted), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-schibsted), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-jetbrains), ui-monospace, monospace;
+  --font-sans: var(--font-nunito), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-quicksand), var(--font-nunito), ui-sans-serif, system-ui, sans-serif;
+  /* Roboto for figures: prices, counts and machine data (order numbers, IMEI, codes). */
+  --font-num: var(--font-roboto), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-roboto), ui-monospace, monospace;
 
   /* Motion tokens: press 90, hover 150 (out 120), ui 200, move 280, scene 420. One curve, no bounce. */
   --ease-out-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -89,12 +91,17 @@ body {
 }
 
 .num {
-  /* Schibsted's tabular figures give commas a full digit width (₦2 , 450 , 000), so prices use proportional lining figures.
-     Columns that must line up use .tnum. */
+  /* Figures are set in Roboto: proportional lining figures for prices, .tnum for columns that must line up. */
+  font-family: var(--font-num);
   font-variant-numeric: lining-nums proportional-nums;
 }
 .tnum {
+  font-family: var(--font-num);
   font-variant-numeric: tabular-nums;
+}
+.font-mono {
+  /* Machine data (order numbers, IMEI, codes) in Roboto with even digit widths, so they line up like mono. */
+  font-variant-numeric: tabular-nums slashed-zero;
 }
 
 @layer components {

@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { accountsEnabled } from "@/db";
 import { getProduct, products } from "@/lib/data";
+import { photoOverrides } from "@/lib/photos";
 import { hiddenSlugs, stockFor } from "@/lib/stock";
 import { ProductView } from "./ProductView";
 
@@ -21,6 +22,6 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   if (!getProduct(slug)) notFound();
   // With a database, stock is read on every visit; without one the page stays static.
   if (accountsEnabled) await connection();
-  const [stock, hidden] = await Promise.all([stockFor(slug), hiddenSlugs()]);
-  return <ProductView slug={slug} stock={stock} onSale={!hidden.includes(slug)} />;
+  const [stock, hidden, photos] = await Promise.all([stockFor(slug), hiddenSlugs(), photoOverrides()]);
+  return <ProductView slug={slug} stock={stock} onSale={!hidden.includes(slug)} photo={photos[slug]} />;
 }

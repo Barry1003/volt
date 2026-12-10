@@ -27,8 +27,10 @@ const views = [
 ];
 
 /** stock is null when the product isn't tracked by unit (or accounts are off): it then shows as in stock. */
-export function ProductView({ slug, stock, onSale = true }: { slug: string; stock: Stock | null; onSale?: boolean }) {
-  const p = getProduct(slug)!;
+/** photo: a photo uploaded in the console, in place of the built-in one. */
+export function ProductView({ slug, stock, onSale = true, photo }: { slug: string; stock: Stock | null; onSale?: boolean; photo?: string }) {
+  const built = getProduct(slug)!;
+  const p = photo ? { ...built, image: photo } : built;
   const d = details[slug];
   const router = useRouter();
   const { add, count, openDrawer } = useCart();

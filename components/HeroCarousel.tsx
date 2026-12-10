@@ -14,7 +14,7 @@ const SLIDE_MS = 4500;
 const deviceW: Record<string, number> = { "macbook-pro-14-m3": 560, "iphone-15-pro-max": 340, "galaxy-s24-ultra": 440 };
 const stagger = [0, 22, 0, 44];
 
-export function HeroCarousel({ hidden = [] }: { hidden?: string[] }) {
+export function HeroCarousel({ hidden = [], photos = {} }: { hidden?: string[]; photos?: Record<string, string> }) {
   const slides = heroSlides.filter((s) => !hidden.includes(s.slug));
   const [i, setI] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -54,7 +54,7 @@ export function HeroCarousel({ hidden = [] }: { hidden?: string[] }) {
         variant: `${p.colors[0].name} · ${p.storage}`,
         grade: defaultGrade(p.condition),
         price: p.price,
-        image: p.image,
+        image: photos[p.slug] ?? p.image,
         care: false,
       },
       { silent: true },

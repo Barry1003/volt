@@ -43,6 +43,16 @@ Order tracking is simulated too: the rider covers the route in 90 seconds, shown
 2. Add `BETTER_AUTH_SECRET` (any long random string, e.g. `openssl rand -base64 32`).
 3. Redeploy. Every Vercel build with a database runs `prisma migrate deploy` first (`scripts/migrate-on-deploy.mjs`; `SKIP_DB_MIGRATE=1` turns it off), so the tables always match the code.
 
+### Product photos (Neon object storage)
+
+Staff replace a product's photo from Console → Products (tap the photo). The browser shrinks it to 1600px WebP, the server checks it is a real image and puts it in a Neon bucket, and `listing.photo` keeps its key. The shop serves it from `/api/photos/<key>` (cached for good: every upload gets a new key), so the bucket can stay private.
+
+1. Neon console → your project → branch `main` → **Object storage** → **New bucket**: name `product-photos`, access private.
+2. **Connect** → **Storage** → **Parameters only**: copy the four values.
+3. In Vercel add them as `NEON_STORAGE_ENDPOINT` (AWS_ENDPOINT_URL_S3), `NEON_STORAGE_REGION` (AWS_REGION), `NEON_STORAGE_KEY_ID` (AWS_ACCESS_KEY_ID), `NEON_STORAGE_SECRET` (AWS_SECRET_ACCESS_KEY), plus `NEON_STORAGE_BUCKET` if the bucket has another name. Vercel reserves the `AWS_*` names, so they can't be used as they are. Redeploy.
+
+Locally, with none of these set, uploads are kept in memory.
+
 If the database can't be read, shop pages still load with every listing and the default delivery fees, and the error goes to the Vercel logs as `[db] … failed`.
 
 ## Google sign-in

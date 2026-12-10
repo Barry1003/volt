@@ -405,3 +405,36 @@ test("Continue with Google sends you to Google's account picker and back to the 
   expect(g.searchParams.get("redirect_uri")).toMatch(/\/api\/auth\/callback\/google$/);
   expect(g.searchParams.get("prompt")).toBe("select_account");
 });
+
+test("staff replace a product photo and the shop shows it", async ({ page }, info) => {
+  test.skip(info.project.name === "phone", "one upload is enough; both projects share the server");
+  await page.goto("/sign-in?next=/console/products");
+  await page.getByLabel("Phone number").fill("0800 000 0000");
+  await page.getByRole("button", { name: "Text me a code" }).click();
+  await page.getByLabel("6-digit code").fill("123456");
+  const name = page.getByLabel("Full name");
+  if (await name.waitFor({ timeout: 3000 }).then(() => true).catch(() => false)) {
+    await name.fill("Sola Adebayo");
+    await page.getByRole("button", { name: "Save and continue" }).click();
+  }
+  await expect(page).toHaveURL(/\/console\/products$/);
+
+  // Not an image: turned away.
+  const row = page.locator("tr", { hasText: "Pixel 8 Pro" });
+  const input = row.locator("input[type=file]");
+  await input.setInputFiles({ name: "notes.jpg", mimeType: "image/jpeg", buffer: Buffer.from("not a photo") });
+  await expect(row.getByRole("alert")).toBeVisible();
+
+  await input.setInputFiles("public/products/galaxy-s24-ultra.webp");
+  await expect(row.getByText("Uploaded photo")).toBeVisible();
+  const src = await row.getByRole("button", { name: "Change the photo of Pixel 8 Pro" }).locator("img").getAttribute("src");
+  expect(decodeURIComponent(src!)).toContain("/api/photos/products/pixel-8-pro/");
+
+  await page.goto("/product/pixel-8-pro");
+  await expect(page.locator(`img[src*="${encodeURIComponent("/api/photos/products/pixel-8-pro/")}"]`).first()).toBeAttached();
+
+  // Back to the built-in photo.
+  await page.goto("/console/products");
+  await page.locator("tr", { hasText: "Pixel 8 Pro" }).getByRole("button", { name: "use the original" }).click();
+  await expect(page.locator("tr", { hasText: "Pixel 8 Pro" }).getByText("Uploaded photo")).toHaveCount(0);
+});

@@ -158,14 +158,14 @@ export function DeliveryMap({
           <path d="M 640 -500 C 700 -100 760 150 800 280 C 830 360 860 400 900 420 L 1600 820" fill="none" stroke="#FFFFFF" strokeOpacity="0.9" strokeWidth="14" strokeLinecap="round" />
 
           {/* labels */}
-          <g fontFamily="var(--font-jetbrains), monospace" fontSize={11 * k} letterSpacing="0.14em" fill="#9A9DA6">
+          <g fontFamily="var(--font-roboto), monospace" fontSize={11 * k} letterSpacing="0.14em" fill="#9A9DA6">
             <text x="250" y="160" transform="rotate(36 250 160)">IKORODU RD</text>
             <text x="575" y="470" transform="rotate(72 575 470)">HERBERT MACAULAY WAY</text>
             <text x="760" y="160" transform="rotate(60 760 160)">THIRD MAINLAND BRIDGE</text>
             <text x="120" y="488" transform="rotate(-9 120 488)">FUNSHO WILLIAMS AVE</text>
             <text x="395" y="640" transform="rotate(-66 395 640)">MURTALA MUHAMMED WAY</text>
           </g>
-          <g fontFamily="var(--font-jetbrains), monospace" fontSize={13 * k} letterSpacing="0.24em" fill="#6B6E77" fontWeight="500">
+          <g fontFamily="var(--font-roboto), monospace" fontSize={13 * k} letterSpacing="0.24em" fill="#6B6E77" fontWeight="500">
             <text x="70" y="200">ONIPANU</text>
             <text x="310" y="330">FADEYI</text>
             <text x="440" y="400">JIBOWU</text>
@@ -174,7 +174,7 @@ export function DeliveryMap({
             <text x="180" y="640">SURULERE</text>
             <text x="738" y="580" fontSize={10 * k}>UNILAG</text>
           </g>
-          <text x="905" y="330" transform="rotate(-70 905 330)" fontFamily="var(--font-jetbrains), monospace" fontSize={12 * k} letterSpacing="0.3em" fill="#9FB3BB">
+          <text x="905" y="330" transform="rotate(-70 905 330)" fontFamily="var(--font-roboto), monospace" fontSize={12 * k} letterSpacing="0.3em" fill="#9FB3BB">
             LAGOS LAGOON
           </text>
 
@@ -247,7 +247,7 @@ function Chip({ y, text }: { y: number; text: string }) {
   return (
     <g transform={`translate(0 ${y})`}>
       <rect x={-w / 2} y="-14" width={w} height="28" rx="14" fill="#FFFFFF" stroke="#0E0F12" strokeOpacity="0.1" />
-      <text textAnchor="middle" y="5" fontSize="13" fontWeight="700" fill="#0E0F12" fontFamily="var(--font-manrope), sans-serif">
+      <text textAnchor="middle" y="5" fontSize="13" fontWeight="700" fill="#0E0F12" fontFamily="var(--font-roboto), sans-serif">
         {text}
       </text>
     </g>

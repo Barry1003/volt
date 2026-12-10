@@ -44,9 +44,12 @@ type Filters = {
 };
 const emptyFilters: Filters = { brands: [], min: PRICE_MIN, max: PRICE_MAX, condition: null, storage: [] };
 
-/** hidden: slugs taken off sale in the console. */
-export function Explore({ hidden = [] }: { hidden?: string[] }) {
-  const products = useMemo(() => allProducts.filter((p) => !hidden.includes(p.slug)), [hidden]);
+/** hidden: slugs taken off sale in the console. photos: photos uploaded in the console, by slug. */
+export function Explore({ hidden = [], photos = {} }: { hidden?: string[]; photos?: Record<string, string> }) {
+  const products = useMemo(
+    () => allProducts.filter((p) => !hidden.includes(p.slug)).map((p) => (photos[p.slug] ? { ...p, image: photos[p.slug] } : p)),
+    [hidden, photos],
+  );
   const params = useSearchParams();
   const router = useRouter();
   const cat = params.get("cat") ?? "all";
@@ -132,7 +135,7 @@ export function Explore({ hidden = [] }: { hidden?: string[] }) {
           </button>
         </label>
 
-        <HeroCarousel hidden={hidden} />
+        <HeroCarousel hidden={hidden} photos={photos} />
 
         {/* Shop header */}
         <section className="flex flex-col gap-4 md:gap-5">

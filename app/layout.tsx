@@ -1,15 +1,17 @@
 import { AccountSync } from "@/components/AccountSync";
 import type { Metadata, Viewport } from "next";
-import { JetBrains_Mono, Schibsted_Grotesk } from "next/font/google";
+import { Nunito, Quicksand, Roboto } from "next/font/google";
 import { ViewTransition } from "react";
 import { CartDrawer } from "@/components/CartDrawer";
 import { CartProvider } from "@/lib/cart";
 import "./globals.css";
 
-/* One family for display and text. To go back to the old pair, swap this for Sora + Manrope and point
-   --font-sans / --font-display in globals.css at them. */
-const schibsted = Schibsted_Grotesk({ variable: "--font-schibsted", subsets: ["latin"], weight: ["400", "500", "600", "700", "800"] });
-const mono = JetBrains_Mono({ variable: "--font-jetbrains", subsets: ["latin"], weight: ["500"] });
+/* Three families, one job each (all variable, so every weight is one file):
+   Quicksand for headings and the logo, Nunito for body text and controls, Roboto for figures and machine data
+   (prices, order numbers, IMEI, codes). globals.css points --font-display, --font-sans and --font-num at them. */
+const quicksand = Quicksand({ variable: "--font-quicksand", subsets: ["latin", "latin-ext"] });
+const nunito = Nunito({ variable: "--font-nunito", subsets: ["latin", "latin-ext"] });
+const roboto = Roboto({ variable: "--font-roboto", subsets: ["latin", "latin-ext"] });
 
 export const metadata: Metadata = {
   title: "volt. — Phones, laptops and repairs",
@@ -22,7 +24,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className={`${schibsted.variable} ${mono.variable} h-full`}>
+    <html lang="en" className={`${quicksand.variable} ${nunito.variable} ${roboto.variable} h-full`}>
       <body className="flex min-h-full flex-col">
         <CartProvider>
           <ViewTransition default="page">
