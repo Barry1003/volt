@@ -5,6 +5,17 @@ import { useState } from "react";
 import { useReducedMotion } from "@/lib/persisted";
 
 const SLIDE_MS = 5000;
+const OUT_MS = 180;
+const EASE = "cubic-bezier(.2,.8,.2,1)";
+
+/**
+ * Out, then in: the old slide is gone before the new one starts, so two slides' text and devices are never
+ * on screen together (a crossfade stacked the headlines on top of each other).
+ */
+const swap = (current: boolean, inMs: number) =>
+  current
+    ? `opacity ${inMs}ms ${EASE} ${OUT_MS + 40}ms, transform ${inMs}ms ${EASE} ${OUT_MS + 40}ms`
+    : `opacity ${OUT_MS}ms ease-out, transform ${OUT_MS}ms ease-out`;
 
 /** What the sign-in panel cycles through. Every line here repeats a promise made elsewhere on the site. */
 const slides = [
@@ -58,8 +69,8 @@ export function SignInSlides() {
             <div
               key={s.image}
               aria-hidden={k !== i}
-              className="absolute inset-0 transition-[opacity,transform] duration-[600ms] ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none"
-              style={{ opacity: k === i ? 1 : 0, transform: k === i ? "none" : k < i ? "translateX(-24px) scale(.97)" : "translateX(24px) scale(.97)" }}
+              className="absolute inset-0 motion-reduce:!transition-none"
+              style={{ opacity: k === i ? 1 : 0, transform: k === i ? "none" : k < i ? "translateX(-24px) scale(.97)" : "translateX(24px) scale(.97)", transition: swap(k === i, 480) }}
             >
               <Image src={s.image} alt="" fill priority={k === 0} sizes="(min-width: 768px) 460px, 96px" className="object-contain" />
             </div>
@@ -72,8 +83,8 @@ export function SignInSlides() {
             <div
               key={s.line}
               aria-hidden={k !== i}
-              className="col-start-1 row-start-1 flex flex-col gap-1.5 transition-[opacity,transform] duration-[420ms] ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none md:gap-2"
-              style={{ opacity: k === i ? 1 : 0, transform: k === i ? "none" : "translateY(10px)", transitionDelay: k === i ? "120ms" : "0ms" }}
+              className="col-start-1 row-start-1 flex flex-col gap-1.5 motion-reduce:!transition-none md:gap-2"
+              style={{ opacity: k === i ? 1 : 0, transform: k === i ? "none" : "translateY(10px)", transition: swap(k === i, 360) }}
             >
               <p className="font-display text-[24px] font-bold leading-[1.05] tracking-[-0.03em] md:text-[44px]">
                 {s.title[0]} <br className="hidden md:block" />

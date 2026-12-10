@@ -7,7 +7,7 @@ import { nextCookies } from "better-auth/next-js";
 import * as z from "zod";
 import { phoneNumber } from "better-auth/plugins/phone-number";
 import { getDb } from "@/db";
-import { neonAuthUrl, neonChallengeCookies, readNeonGoogleUser } from "./neon-google";
+import { neonAuthUrl, readNeonGoogleUser } from "./neon-google";
 import { isNigerianPhone, toE164 } from "./validate";
 
 /**
@@ -70,14 +70,15 @@ const neonGoogle = {
   endpoints: {
     neonGoogleCallback: createAuthEndpoint(
       "/neon-google/callback",
-      { method: "GET", query: z.object({ next: z.string().optional(), neon_auth_session_verifier: z.string().optional() }), requireRequest: true },
+      { method: "GET", query: z.object({ next: z.string().optional(), neon_auth_session_verifier: z.string().optional() }) },
       async (ctx) => {
         const next = ctx.query.next?.startsWith("/") && !ctx.query.next.startsWith("//") ? ctx.query.next : "/account";
         const failed = `/sign-in?error=google&next=${encodeURIComponent(next)}`;
-        for (const name of neonChallengeCookies) ctx.setCookie(name, "", { path: "/", maxAge: 0, secure: true, sameSite: "lax" });
 
-        const g = await readNeonGoogleUser(ctx.request!);
-        if (!g || !g.emailVerified) throw ctx.redirect(failed);
+        const r = await readNeonGoogleUser(ctx.query.neon_auth_session_verifier);
+        if (!r.ok) throw ctx.redirect(`${failed}&reason=${encodeURIComponent(r.message.slice(0, 160))}`);
+        const g = r.value;
+        if (!g.emailVerified) throw ctx.redirect(`${failed}&reason=${encodeURIComponent("Google didn't confirm this email address.")}`);
 
         const adapter = ctx.context.internalAdapter;
         let user = (await adapter.findUserByEmail(g.email))?.user;

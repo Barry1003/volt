@@ -41,8 +41,9 @@ export async function signInWithGoogle(next: string, mode: "neon" | "own" = "own
     const fail = "Google sign-in didn’t start. Try again, or use your phone number.";
     try {
       const res = await fetch("/api/google", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ next }) });
-      const data = (await res.json().catch(() => null)) as { url?: string } | null;
-      if (!res.ok || !data?.url) return { ok: false, error: message({ status: res.status }, fail) };
+      const data = (await res.json().catch(() => null)) as { url?: string; message?: string } | null;
+      // Neon's reason is shown under the button so a setup problem (like a domain not trusted in Neon) is visible.
+      if (!res.ok || !data?.url) return { ok: false, error: res.status === 503 ? message({ status: 503 }, fail) : data?.message ? `${fail} (${data.message})` : fail };
       window.location.href = data.url;
       return { ok: true };
     } catch {

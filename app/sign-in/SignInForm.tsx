@@ -29,7 +29,7 @@ function SignIn({ demoCode, enabled, google }: Props) {
   const params = useSearchParams();
   const next = safeNext(params.get("next"));
   const [googleBusy, setGoogleBusy] = useState(false);
-  const [googleError, setGoogleError] = useState(params.get("error") === "google" ? "Google sign-in didn’t finish. Try again, or use your phone number." : "");
+  const [googleError, setGoogleError] = useState(params.get("error") === "google" ? `Google sign-in didn’t finish. Try again, or use your phone number.${params.get("reason") ? ` (${params.get("reason")})` : ""}` : "");
   const [step, setStep] = useState<Step>("phone");
   const [phone, setPhone] = useState("");
   const [code, setCode] = useState("");

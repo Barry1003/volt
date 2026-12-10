@@ -8,8 +8,7 @@ export async function POST(req: Request) {
   // Only same-site paths, so ?next= can't send someone to another website after sign-in.
   const next = body.next?.startsWith("/") && !body.next.startsWith("//") ? body.next : "/account";
   const r = await startNeonGoogle(req, next);
-  if (!r.ok) return Response.json({ message: "Google sign-in didn't start." }, { status: r.status === 404 ? 404 : 502 });
-  const res = Response.json({ url: r.url }, { headers: { "cache-control": "no-store" } });
-  for (const c of r.cookies) res.headers.append("set-cookie", c);
-  return res;
+  // Neon's own reason is passed on, so the sign-in page can say what to fix (e.g. a domain not trusted in Neon).
+  if (!r.ok) return Response.json({ message: r.message }, { status: r.status === 404 ? 404 : 502 });
+  return Response.json({ url: r.value }, { headers: { "cache-control": "no-store" } });
 }
