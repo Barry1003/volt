@@ -32,8 +32,23 @@ export async function verifyCode(phone: string, code: string): Promise<Result & 
   return { ok: true, isNew: !data?.user?.name };
 }
 
-/** Leaves for Google's account picker; Google sends the person back to `next` once signed in. */
-export async function signInWithGoogle(next: string): Promise<Result> {
+/**
+ * Leaves for Google's account picker; Google sends the person back to `next` once signed in.
+ * mode "neon": through Neon Auth (app/api/google); "own": Better Auth's own Google provider.
+ */
+export async function signInWithGoogle(next: string, mode: "neon" | "own" = "own"): Promise<Result> {
+  if (mode === "neon") {
+    const fail = "Google sign-in didn’t start. Try again, or use your phone number.";
+    try {
+      const res = await fetch("/api/google", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ next }) });
+      const data = (await res.json().catch(() => null)) as { url?: string } | null;
+      if (!res.ok || !data?.url) return { ok: false, error: message({ status: res.status }, fail) };
+      window.location.href = data.url;
+      return { ok: true };
+    } catch {
+      return { ok: false, error: fail };
+    }
+  }
   const { error } = await authClient.signIn.social({ provider: "google", callbackURL: next, errorCallbackURL: `/sign-in?error=google&next=${encodeURIComponent(next)}` });
   return error ? { ok: false, error: message(error, "Google sign-in didn’t start. Try again, or use your phone number.") } : { ok: true };
 }

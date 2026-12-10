@@ -1,20 +1,20 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/icons";
+import { SignInSlides } from "@/components/SignInSlides";
 import { CODE_LENGTH, RESEND_AFTER_S, safeNext, sendCode, signInWithGoogle, updateName, verifyCode } from "@/lib/auth";
 import { isNigerianPhone, localPhone, toE164 } from "@/lib/validate";
 
 type Step = "phone" | "code" | "name";
 
-type Props = { demoCode?: string; enabled: boolean; google: boolean };
+type Props = { demoCode?: string; enabled: boolean; google: "neon" | "own" | null };
 
 /**
  * demoCode: shown as a hint while texts aren't switched on. enabled: false when the site has no database yet.
- * google: whether "Continue with Google" is offered (both Google keys set).
+ * google: how "Continue with Google" works (Neon Auth or our own Google keys), or null to hide it.
  */
 export function SignInForm(props: Props) {
   return (
@@ -100,7 +100,7 @@ function SignIn({ demoCode, enabled, google }: Props) {
   const withGoogle = async () => {
     setGoogleError("");
     setGoogleBusy(true);
-    const r = await signInWithGoogle(next);
+    const r = await signInWithGoogle(next, google ?? undefined);
     // On success the browser is already on its way to Google.
     if (!r.ok) {
       setGoogleBusy(false);
@@ -118,7 +118,7 @@ function SignIn({ demoCode, enabled, google }: Props) {
 
   return (
     <div className="flex min-h-screen flex-1 flex-col bg-surface md:flex-row">
-      {/* brand panel: the products and the lab promise. A compact header on phones so the form stays in view */}
+      {/* brand panel: a slideshow of the products and promises. A compact header on phones so the form stays in view */}
       <section className="relative flex shrink-0 flex-col overflow-hidden bg-ink text-white md:sticky md:top-0 md:h-screen md:w-1/2 md:justify-between md:px-14 md:py-12">
         <div className="flex items-center justify-between px-5 pt-5 md:p-0">
           <Link href="/" className="flex items-center gap-2.5" aria-label="volt. home">
@@ -131,18 +131,7 @@ function SignIn({ demoCode, enabled, google }: Props) {
             Keep shopping <Icon name="right" size={14} strokeWidth={2} />
           </Link>
         </div>
-        <div className="flex items-end gap-4 px-5 pb-6 pt-4 md:contents">
-          <div className="relative order-2 h-[112px] w-[96px] shrink-0 md:order-none md:mx-auto md:h-[min(46vh,440px)] md:w-full md:max-w-[440px]">
-            <Image src="/products/iphone-15-pro-max-hero.webp" alt="" fill priority sizes="(min-width: 768px) 440px, 96px" className="object-contain" />
-          </div>
-          <div className="flex flex-1 flex-col gap-1.5 md:flex-none md:gap-2">
-            <p className="font-display text-[24px] font-bold leading-[1.05] tracking-[-0.03em] md:text-[44px]">
-              Every phone checked <br className="hidden md:block" />
-              in our own lab.
-            </p>
-            <p className="text-[13px] text-white/60 md:text-[15px]">40-point check · 12-month warranty · Lagos same-day</p>
-          </div>
-        </div>
+        <SignInSlides />
       </section>
 
       <main className="flex flex-1 flex-col px-5 pb-10 pt-8 md:px-12 md:py-8 lg:px-16">

@@ -13,14 +13,30 @@ type Tx = Prisma.TransactionClient;
 /** Slugs taken off sale in the console. Empty when accounts are off. */
 export async function hiddenSlugs(): Promise<string[]> {
   if (!accountsEnabled) return [];
-  const db = await getDb();
-  const rows = await db.listing.findMany({ where: { published: false }, select: { slug: true } });
-  return rows.map((r) => r.slug);
+  // The shop never goes down with the database: if it can't be read, every listing shows.
+  return safeRead("hiddenSlugs", [], async () => {
+    const rows = await (await getDb()).listing.findMany({ where: { published: false }, select: { slug: true } });
+    return rows.map((r) => r.slug);
+  });
+}
+
+/** Runs a read for a shop page; on a database error, logs it and returns the fallback instead of failing the page. */
+export async function safeRead<T>(what: string, fallback: T, read: () => Promise<T>): Promise<T> {
+  try {
+    return await read();
+  } catch (e) {
+    console.error(`[db] ${what} failed; showing the page without it.`, e);
+    return fallback;
+  }
 }
 
 /** What a product page shows: units on sale by colour, storage and grade. null when the product isn't tracked. */
 export async function stockFor(slug: string): Promise<Stock | null> {
   if (!accountsEnabled) return null;
+  return safeRead("stockFor", null, () => readStock(slug));
+}
+
+async function readStock(slug: string): Promise<Stock | null> {
   const db = await getDb();
   const [n, rows] = await Promise.all([
     db.unit.count({ where: { slug } }),
