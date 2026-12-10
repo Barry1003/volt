@@ -1,9 +1,13 @@
 import "server-only";
-import { betterAuth } from "better-auth";
+import { betterAuth, type BetterAuthPlugin } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
+import { createAuthEndpoint } from "better-auth/api";
+import { setSessionCookie } from "better-auth/cookies";
 import { nextCookies } from "better-auth/next-js";
+import * as z from "zod";
 import { phoneNumber } from "better-auth/plugins/phone-number";
 import { getDb } from "@/db";
+import { neonAuthUrl, neonChallengeCookies, readNeonGoogleUser } from "./neon-google";
 import { isNigerianPhone, toE164 } from "./validate";
 
 /**
@@ -46,12 +50,54 @@ const staffEmails = new Set(
 );
 export const isStaffEmail = (email: string | null | undefined) => !!email && staffEmails.has(email.trim().toLowerCase());
 
-/** Google sign-in is offered only once both keys are set (see README, "Google sign-in"). */
+/**
+ * Google sign-in (see README, "Google sign-in"):
+ * - "neon": NEON_AUTH_BASE_URL is set. Neon Auth does the Google part, with Neon's shared keys or your own
+ *   set in the Neon console (lib/neon-google.ts). No Google keys in Vercel.
+ * - "own": GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are set and Neon Auth isn't. Better Auth talks to Google directly.
+ * - null: no "Continue with Google" button.
+ */
 const google =
-  process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET
+  !neonAuthUrl && process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET
     ? { clientId: process.env.GOOGLE_CLIENT_ID, clientSecret: process.env.GOOGLE_CLIENT_SECRET }
     : null;
-export const googleEnabled = () => !!google;
+export type GoogleMode = "neon" | "own" | null;
+export const googleMode = (): GoogleMode => (neonAuthUrl ? "neon" : google ? "own" : null);
+
+/** Finishes "Continue with Google" through Neon Auth: signs the Google account in to volt. (see lib/neon-google.ts). */
+const neonGoogle = {
+  id: "neon-google",
+  endpoints: {
+    neonGoogleCallback: createAuthEndpoint(
+      "/neon-google/callback",
+      { method: "GET", query: z.object({ next: z.string().optional(), neon_auth_session_verifier: z.string().optional() }), requireRequest: true },
+      async (ctx) => {
+        const next = ctx.query.next?.startsWith("/") && !ctx.query.next.startsWith("//") ? ctx.query.next : "/account";
+        const failed = `/sign-in?error=google&next=${encodeURIComponent(next)}`;
+        for (const name of neonChallengeCookies) ctx.setCookie(name, "", { path: "/", maxAge: 0, secure: true, sameSite: "lax" });
+
+        const g = await readNeonGoogleUser(ctx.request!);
+        if (!g || !g.emailVerified) throw ctx.redirect(failed);
+
+        const adapter = ctx.context.internalAdapter;
+        let user = (await adapter.findUserByEmail(g.email))?.user;
+        if (!user) {
+          // databaseHooks.user.create makes listed STAFF_EMAILS staff.
+          user = await adapter.createUser({ email: g.email, emailVerified: true, name: g.name, image: g.image }, { method: "neon-google" });
+        } else if (isStaffEmail(g.email) && (user as { role?: string }).role !== "staff") {
+          // Listed in STAFF_EMAILS after the account was made: promote on the next sign-in.
+          user = (await adapter.updateUser(user.id, { role: "staff" })) ?? user;
+        }
+        if (!user) throw ctx.redirect(failed);
+
+        const session = await adapter.createSession(user.id);
+        if (!session) throw ctx.redirect(failed);
+        await setSessionCookie(ctx, { session, user });
+        throw ctx.redirect(next);
+      },
+    ),
+  },
+} satisfies BetterAuthPlugin;
 
 const baseURL =
   process.env.BETTER_AUTH_URL ?? (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : `http://localhost:${process.env.PORT ?? 3000}`);
@@ -103,6 +149,7 @@ async function create() {
           getTempName: () => "",
         },
       }),
+      ...(neonAuthUrl ? [neonGoogle] : []),
       nextCookies(),
     ],
   });
