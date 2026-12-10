@@ -100,13 +100,40 @@ const neonGoogle = {
   },
 } satisfies BetterAuthPlugin;
 
-const baseURL =
-  process.env.BETTER_AUTH_URL ?? (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : `http://localhost:${process.env.PORT ?? 3000}`);
+/**
+ * This site's own address. Only the origin of BETTER_AUTH_URL is used: a path in it would move every auth route
+ * away from /api/auth (they would all 404). A Neon Auth URL put there by mistake is ignored; it belongs in
+ * NEON_AUTH_BASE_URL.
+ */
+function siteURL() {
+  const fallback = process.env.VERCEL_PROJECT_PRODUCTION_URL && process.env.VERCEL_ENV === "production"
+    ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+    : process.env.VERCEL_URL
+      ? `https://${process.env.VERCEL_URL}`
+      : `http://localhost:${process.env.PORT ?? 3000}`;
+  const raw = process.env.BETTER_AUTH_URL?.trim();
+  if (!raw) return fallback;
+  try {
+    const u = new URL(raw);
+    if (/neon(auth)?\.|neon\.tech/.test(u.hostname)) {
+      console.warn(`[auth] BETTER_AUTH_URL (${u.host}) is a Neon address, not this site: ignoring it. Put the Neon Auth URL in NEON_AUTH_BASE_URL and set BETTER_AUTH_URL to https://<your-domain>, or remove it.`);
+      return fallback;
+    }
+    if (u.pathname !== "/") console.warn(`[auth] BETTER_AUTH_URL has a path (${u.pathname}); using only ${u.origin}.`);
+    return u.origin;
+  } catch {
+    console.warn(`[auth] BETTER_AUTH_URL isn't a valid URL; using ${fallback}.`);
+    return fallback;
+  }
+}
+const baseURL = siteURL();
 
 async function create() {
   const db = await getDb();
   return betterAuth({
     baseURL,
+    // Always here, whatever BETTER_AUTH_URL says (app/api/auth/[...all]).
+    basePath: "/api/auth",
     // Required in production; the fallback only ever runs locally and in CI.
     secret: process.env.BETTER_AUTH_SECRET ?? (process.env.VERCEL ? undefined : "volt-local-development-secret-not-for-production"),
     trustedOrigins: process.env.VERCEL_BRANCH_URL ? [`https://${process.env.VERCEL_BRANCH_URL}`] : [],
