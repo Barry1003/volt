@@ -1,6 +1,8 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { createNeonAuth } from "@neon/auth/next/server";
+import { parseSetCookies } from "@neon/auth/server";
+import { cookies } from "next/headers";
 
 /**
  * "Continue with Google" through Neon Auth (Neon's hosted Better Auth), so the store needs no Google keys of
@@ -32,7 +34,21 @@ const getNeon = () => (neon ??= createNeonAuth({ baseUrl: neonAuthUrl!, cookies:
 
 export type NeonResult<T> = { ok: true; value: T } | { ok: false; status: number; message: string };
 
-/** Asks Neon for Google's sign-in page. Run inside a route handler: Neon's SDK sets its cookies on the response. */
+const clientInfo = JSON.stringify({
+  sdk: "@neon/auth",
+  version: "0.8.2",
+  runtime: "node",
+  runtimeVersion: process.versions.node,
+  platform: process.platform,
+  arch: process.arch,
+  framework: "next",
+});
+
+/**
+ * Asks Neon for Google's sign-in page. The same request Neon's server SDK sends (headers included), made by
+ * hand so Neon's own status and reason reach the logs and the page; the SDK replaces them with a generic
+ * "Feature not available". Run inside a route handler: Neon's challenge cookie is set on the response.
+ */
 export async function startNeonGoogle(req: Request, next: string): Promise<NeonResult<string>> {
   if (!neonAuthUrl) return { ok: false, status: 404, message: "NEON_AUTH_BASE_URL isn't set." };
   const origin = new URL(req.url).origin;
@@ -42,26 +58,45 @@ export async function startNeonGoogle(req: Request, next: string): Promise<NeonR
   failed.searchParams.set("error", "google");
   failed.searchParams.set("next", next);
 
+  let res: Response;
   try {
-    const { data, error } = await getNeon().signIn.social({
-      provider: "google",
-      callbackURL: back.toString(),
-      errorCallbackURL: failed.toString(),
-      disableRedirect: true,
+    res = await fetch(`${neonAuthUrl}/sign-in/social`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        origin,
+        "x-neon-auth-proxy": "nextjs",
+        "x-neon-client-info": clientInfo,
+        "user-agent": req.headers.get("user-agent") ?? "volt",
+      },
+      body: JSON.stringify({ provider: "google", callbackURL: back.toString(), errorCallbackURL: failed.toString(), disableRedirect: true }),
+      cache: "no-store",
     });
-    const url = (data as { url?: string } | null)?.url;
-    if (error || !url) {
-      const e = error as { status?: number; message?: string; code?: string } | null;
-      const message = e?.message || "Neon answered without a Google URL.";
-      console.error(`[neon-google] sign-in/social failed (${e?.status ?? "?"}) from ${origin}: ${message}`);
-      return { ok: false, status: e?.status ?? 502, message };
-    }
-    return { ok: true, value: url };
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
     console.error(`[neon-google] couldn't reach Neon Auth at ${neonAuthUrl}: ${message}`);
-    return { ok: false, status: 502, message: `Couldn't reach Neon Auth: ${message}` };
+    return { ok: false, status: 502, message: `Couldn't reach Neon Auth at ${neonAuthUrl}` };
   }
+  const text = await res.text();
+  let data: { url?: string; message?: string; code?: string; error?: string } | null = null;
+  try {
+    data = JSON.parse(text);
+  } catch {}
+  if (!res.ok || !data?.url) {
+    const reason = data?.message || data?.code || data?.error || text.slice(0, 120) || "no reason given";
+    const message = `Neon Auth ${res.status}: ${reason}`;
+    console.error(`[neon-google] POST ${neonAuthUrl}/sign-in/social from ${origin} → ${message}`);
+    return { ok: false, status: res.status, message };
+  }
+
+  // Neon's one-time challenge cookie, kept on our own domain until Google sends the person back.
+  const jar = await cookies();
+  for (const header of res.headers.getSetCookie()) {
+    for (const c of parseSetCookies(header)) {
+      jar.set(c.name, c.value, { path: c.path ?? "/", httpOnly: c.httpOnly ?? true, secure: true, sameSite: "lax", maxAge: c.maxAge, expires: c.expires });
+    }
+  }
+  return { ok: true, value: data.url };
 }
 
 export type NeonGoogleUser = { email: string; name: string; image: string | null; emailVerified: boolean };
