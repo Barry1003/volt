@@ -223,12 +223,22 @@ test("a unit passes the lab check before it goes on sale", async ({ page }, info
   await signInStaff(page, "/console/units");
   await page.getByRole("link", { name: "Add a unit" }).filter({ visible: true }).first().click();
   const add = page.getByRole("dialog", { name: "Add a unit" });
-  await add.getByLabel("Product").selectOption({ label: "Spectre x360 14" });
+  await add.getByRole("radio", { name: /Spectre x360 14/ }).click();
+  // Nothing is picked for staff where there is a choice, so a device can't go in as the wrong colour by default.
+  await add.getByRole("button", { name: "Add to the lab" }).click();
+  await expect(add.getByText("Pick a colour.")).toBeVisible();
+  await add.getByRole("button", { name: "Slate Blue" }).click();
+  await add.getByRole("button", { name: "1TB" }).click();
   await add.getByRole("button", { name: "Add to the lab" }).click();
   await expect(add.getByText(/Enter the serial number/)).toBeVisible();
   const serial = `E2E${Date.now().toString(36).toUpperCase()}${info.project.name === "phone" ? "P" : "D"}`;
   await add.getByLabel("Serial number").fill(serial);
+  await expect(add.getByText("Looks right")).toBeVisible();
   await add.getByRole("button", { name: "Add to the lab" }).click();
+  // The form stays open for the next device, with the one just added listed and ready to check.
+  await expect(add.getByText("1 added to the lab")).toBeVisible();
+  await expect(add.getByLabel("Serial number")).toHaveValue("");
+  await add.getByRole("link", { name: `Start the lab check on ${serial}` }).click();
 
   const lab = page.getByRole("dialog", { name: serial });
   await expect(lab.getByText("0 of 40 checked")).toBeVisible();
