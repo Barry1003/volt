@@ -7,7 +7,7 @@ import { PageHead } from "@/components/console/PageHead";
 import { BackToLab } from "@/components/console/StockButtons";
 import { Icon } from "@/components/icons";
 import { getUnit, listUnits, unitCounts, type ConsoleUnit } from "@/lib/console-data";
-import { getProduct, gradesFor, naira, products } from "@/lib/data";
+import { conditionLabel, getProduct, gradesFor, naira, products } from "@/lib/data";
 import { labProgress, labSections } from "@/lib/lab";
 import { lagosWhen } from "@/lib/lagos";
 import { staffState } from "@/lib/staff";
@@ -35,7 +35,17 @@ export default async function ConsoleUnits({ searchParams }: { searchParams: Pro
   };
   const choices: ProductChoice[] = products.map((p) => {
     const o = unitOptions(p);
-    return { slug: p.slug, name: p.name, kind: p.kind, colors: o.colors, storages: o.storages, grades: gradesFor(p.condition).map((g) => ({ id: g.id, label: g.label })) };
+    return {
+      slug: p.slug,
+      name: p.name,
+      brand: p.brand,
+      kind: p.kind,
+      image: p.image,
+      condition: conditionLabel[p.condition],
+      colors: p.colors.filter((c) => o.colors.includes(c.name)),
+      storages: o.storages,
+      grades: gradesFor(p.condition).map((g) => ({ id: g.id, label: g.label, note: g.note })),
+    };
   });
 
   return (
