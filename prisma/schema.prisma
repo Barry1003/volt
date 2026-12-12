@@ -37,6 +37,7 @@ model User {
   repairs       RepairBooking[]
   statusEvents  StatusEvent[]
   listings      Listing[]
+  products      Product[]
   promoCodes    PromoCode[]
   settingsSaved StoreSettings[]
   checkedUnits  Unit[]
@@ -190,17 +191,51 @@ model StatusEvent {
  * ---------- Stock ----------
  */
 
-/// Shop settings for each listing in lib/data.ts. A product with no row is on sale.
+/// Shop settings for each listing (built in from lib/data.ts, or added in the console). A product with no row is on sale.
 model Listing {
   slug      String   @id
   published Boolean  @default(true)
-  /// Photo uploaded in the console: an object key in Neon object storage (lib/photos.ts). Null = the photo in lib/data.ts.
-  photo     String?
+  /// Photos uploaded in the console, in the order the shop shows them: object keys in Neon object storage (lib/photos.ts).
+  /// The first is the cover; the rest are the other sides. Empty = the photo in lib/data.ts.
+  photos    String[] @default([])
   updatedAt DateTime @default(now()) @map("updated_at")
   byUserId  String?  @map("by_user_id")
   by        User?    @relation(fields: [byUserId], references: [id], onDelete: SetNull, map: "listing_by_user_id_user_id_fk")
 
   @@map("listing")
+}
+
+/// A product staff added in the console. It joins the built-in ones from lib/data.ts in the shop (lib/catalogue.ts).
+/// Its photos and whether it is on sale live in its Listing row, like a built-in product's.
+model Product {
+  /// From the name, e.g. "galaxy-a55"; never changes, so links and cart lines keep working
+  slug      String   @id
+  /// phone | laptop
+  kind      String
+  brand     String
+  name      String
+  /// NEW | UK USED | REFURBISHED
+  condition String
+  /// naira, for the smallest storage in the best grade it is sold in
+  price     Int
+  /// "was" price, naira; null shows no saving
+  old       Int?
+  /// naira off for the Good grade (used and refurbished only)
+  goodOff   Int      @default(0) @map("good_off")
+  /// [{ id: "128GB", delta: 0 }, ...] naira added for each size
+  storages  Json
+  /// [{ name: "Midnight", hex: "#1E242C" }, ...]
+  colors    Json
+  /// [["Display", "6.1\" OLED"], ...]
+  specs     Json     @default("[]")
+  /// ["Phone", "USB-C cable", ...]
+  box       Json     @default("[]")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at")
+  byUserId  String?  @map("by_user_id")
+  by        User?    @relation(fields: [byUserId], references: [id], onDelete: SetNull, map: "product_by_user_id_user_id_fk")
+
+  @@map("product")
 }
 
 /// One physical device: checked in the lab (lib/lab.ts), then listed; an order reserves it and it is sold

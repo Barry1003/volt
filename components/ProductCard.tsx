@@ -69,7 +69,7 @@ export function ProductCard({ product, priority = false }: { product: Product; p
           >
             {/* Same name as the product page photo, so opening the card morphs the photo into place. */}
             <ViewTransition name={`photo-${product.slug}`} share="product-photo">
-            <div ref={photoRef} className="absolute inset-0">
+            <div ref={photoRef} className="absolute inset-0 bg-plate">
             <Image
               src={product.image}
               alt={product.name}
@@ -77,7 +77,9 @@ export function ProductCard({ product, priority = false }: { product: Product; p
               priority={priority}
               draggable={false}
               sizes="(min-width: 1024px) 340px, (min-width: 768px) 30vw, 45vw"
-              className="object-contain p-[9%] drop-shadow-[0_12px_14px_rgba(0,0,0,0.1)]"
+              // Uploaded photos have a background of their own (usually white): it is blended into the plate instead of
+              // getting a drop shadow, which would outline the photo's edge.
+              className={`object-contain p-[9%] ${product.image.startsWith("/api/photos/") ? "mix-blend-multiply" : "drop-shadow-[0_12px_14px_rgba(0,0,0,0.1)]"}`}
             />
             </div>
             </ViewTransition>

@@ -27,7 +27,7 @@ Open http://localhost:3000. No extra packages are needed. Icons and animations a
 
 ## Where things live
 
-- `lib/data.ts`: products, prices, colours, spec sheets, repair prices. **Edit this to change the stock.**
+- `lib/data.ts`: the built-in products, repair prices. Staff add products, and change any product's name, prices, colours, specs and photos, in Console → Products (saved in the `product` and `listing` tables; `lib/catalogue.ts` merges them).
 - `lib/cart.tsx`: cart and last order, saved in the browser (localStorage).
 - `components/`: header, footer, product card, hero carousel, cart drawer, explore page.
 - `public/products/`: product photos (transparent WebP).
@@ -45,7 +45,7 @@ Order tracking is simulated too: the rider covers the route in 90 seconds, shown
 
 ### Product photos (Neon object storage)
 
-Staff replace a product's photo from Console → Products (tap the photo). The browser shrinks it to 1600px WebP, the server checks it is a real image and puts it in a Neon bucket, and `listing.photo` keeps its key. The shop serves it from `/api/photos/<key>` (cached for good: every upload gets a new key), so the bucket can stay private.
+Staff add photos of every side of a product in Console → Products → a product (or New product). The browser shrinks each to 1600px WebP, the server checks it is a real image and puts it in a Neon bucket, and `listing.photos` keeps the keys in order, cover first. On the product page shoppers drag to turn through them, and can open each one full screen and zoom in. The shop serves it from `/api/photos/<key>` (cached for good: every upload gets a new key), so the bucket can stay private.
 
 1. Neon console → your project → branch `main` → **Object storage** → **New bucket**: name `product-photos`, access private.
 2. **Connect** → **Storage** → **Parameters only**: copy the four values.

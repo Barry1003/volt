@@ -14,10 +14,24 @@ export type Product = {
   condition: Condition;
   storage: string;
   colors: Color[];
+  /** The cover photo: cards, cart, hero. */
   image: string;
-  /** Optional 360° photo set (24–36 shots around the device, in order). Turns the viewer into a true 360. */
-  frames?: string[];
+  /**
+   * Every photo of the product in the order the viewer turns through them: front, back, sides, top, bottom.
+   * The first is the cover. Missing: just `image`. Uploaded in the console (lib/catalogue.ts).
+   */
+  photos?: string[];
+  /** Storage sizes and what each adds, naira. Missing: the built-in ladder (storagesFor). */
+  storages?: Storage[];
+  /** Naira off for the Good grade. Missing: GOOD_OFF. */
+  goodOff?: number;
+  /** Spec sheet and box contents saved in the console (built-in ones not edited there use `details`). */
+  sheet?: { specs: [string, string][]; box: string[] };
+  /** Added in the console, not built in. */
+  custom?: boolean;
 };
+
+export type Storage = { id: string; delta: number };
 
 export const products: Product[] = [
   {
@@ -205,6 +219,23 @@ export const grades = [
 /** Grades a listing can be bought in: a sealed new device is only "Brand new"; used and refurbished ones are Excellent or Good. */
 export const gradesFor = (condition: Condition) => grades.filter((g) => (condition === "NEW" ? g.id === "new" : g.id !== "new"));
 
+/** What the Good grade takes off a built-in listing. */
+export const GOOD_OFF = 130_000;
+
+/** Price of a grade for the smallest storage. `price` is the best grade sold: Brand new, or Excellent for used. */
+export const gradePrice = (p: Pick<Product, "price" | "goodOff">, grade: string) => (grade === "good" ? p.price - (p.goodOff ?? GOOD_OFF) : p.price);
+
+/** Every photo of a product, cover first. */
+export const photosOf = (p: Pick<Product, "image" | "photos">) => (p.photos?.length ? p.photos : [p.image]);
+
+/** Spec sheet, box contents and anatomy callouts for the product page. */
+export function sheetFor(p: Product): { specs: [string, string][]; box: string[]; anatomy: [string, string][] } {
+  const d = details[p.slug];
+  if (d && !p.sheet) return d;
+  const specs = p.sheet?.specs ?? [];
+  return { specs, box: p.sheet?.box ?? [], anatomy: specs.slice(0, 6) };
+}
+
 /** The grade label a product is added to the cart with when no grade was chosen (cards, hero). */
 export const defaultGrade = (condition: Condition) => gradesFor(condition)[0].label;
 
@@ -213,8 +244,9 @@ export const warrantyFor = (gradeLabel: string) => (gradeLabel === "Brand new" ?
 
 const STORAGE_LADDER = ["128GB", "256GB", "512GB", "1TB"];
 
-/** Storage sizes a listing is sold in: its own size and up to two above it, each step ₦180,000 more. */
-export const storagesFor = (p: Pick<Product, "storage">) => {
+/** Storage sizes a listing is sold in: its own list, or its own size and up to two above it, each step ₦180,000 more. */
+export const storagesFor = (p: Pick<Product, "storage" | "storages">): Storage[] => {
+  if (p.storages?.length) return p.storages;
   const start = Math.max(0, STORAGE_LADDER.indexOf(p.storage));
   return STORAGE_LADDER.slice(start, start + 3).map((id, k) => ({ id, delta: k * 180_000 }));
 };

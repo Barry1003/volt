@@ -416,35 +416,56 @@ test("Continue with Google sends you to Google's account picker and back to the 
   expect(g.searchParams.get("prompt")).toBe("select_account");
 });
 
-test("staff replace a product photo and the shop shows it", async ({ page }, info) => {
-  test.skip(info.project.name === "phone", "one upload is enough; both projects share the server");
-  await page.goto("/sign-in?next=/console/products");
-  await page.getByLabel("Phone number").fill("0800 000 0000");
-  await page.getByRole("button", { name: "Text me a code" }).click();
-  await page.getByLabel("6-digit code").fill("123456");
-  const name = page.getByLabel("Full name");
-  if (await name.waitFor({ timeout: 3000 }).then(() => true).catch(() => false)) {
-    await name.fill("Sola Adebayo");
-    await page.getByRole("button", { name: "Save and continue" }).click();
-  }
-  await expect(page).toHaveURL(/\/console\/products$/);
+test("staff add a product with photos of every side, and shoppers can turn it round", async ({ page }, info) => {
+  test.skip(info.project.name === "phone", "one product is enough; both projects share the server");
+  await signInStaff(page, "/console/products");
+  await page.getByRole("link", { name: "New product" }).click();
+  await expect(page).toHaveURL(/\/console\/products\/new$/);
 
-  // Not an image: turned away.
-  const row = page.locator("tr", { hasText: "Pixel 8 Pro" });
-  const input = row.locator("input[type=file]");
+  // Nothing filled in: each field says what it needs.
+  await page.getByRole("button", { name: "Add to the shop" }).click();
+  await expect(page.getByText("Enter the product's name")).toBeVisible();
+  await expect(page.getByText("Add at least one colour.")).toBeVisible();
+
+  // Not an image: that tile says so and nothing else is held up.
+  const input = page.locator("input[type=file]");
   await input.setInputFiles({ name: "notes.jpg", mimeType: "image/jpeg", buffer: Buffer.from("not a photo") });
-  await expect(row.getByRole("alert")).toBeVisible();
+  await expect(page.getByText(/Use a JPG, PNG|Not a photo/)).toBeVisible();
+  await page.getByRole("button", { name: "Remove photo 1" }).click();
 
-  await input.setInputFiles("public/products/galaxy-s24-ultra.webp");
-  await expect(row.getByText("Uploaded photo")).toBeVisible();
-  const src = await row.getByRole("button", { name: "Change the photo of Pixel 8 Pro" }).locator("img").getAttribute("src");
-  expect(decodeURIComponent(src!)).toContain("/api/photos/products/pixel-8-pro/");
+  await input.setInputFiles(["public/products/iphone-13.webp", "public/products/pixel-8-pro.webp", "public/products/galaxy-z-flip5.webp"]);
+  await page.getByLabel("Brand", { exact: true }).fill("Tecno");
+  await page.getByLabel("Name", { exact: true }).fill("Camon 30 Test");
+  await page.getByLabel("Excellent grade").fill("280000");
+  await page.getByLabel("Good grade").fill("250000");
+  await page.getByRole("button", { name: "Black", exact: true }).click();
+  await page.getByLabel("Size 1").fill("256gb");
+  await page.getByLabel("Display value").fill('6.78" AMOLED, 120Hz');
+  await expect(page.getByRole("button", { name: "Add to the shop" })).toBeEnabled({ timeout: 20_000 });
+  await page.getByRole("button", { name: "Add to the shop" }).click();
+  await expect(page).toHaveURL(/added=camon-30-test/);
+  await expect(page.getByText("Camon 30 Test is in the shop.")).toBeVisible();
 
-  await page.goto("/product/pixel-8-pro");
-  await expect(page.locator(`img[src*="${encodeURIComponent("/api/photos/products/pixel-8-pro/")}"]`).first()).toBeAttached();
+  // In the shop: first in the list, all three photos, each shown whole, and dragging turns through them.
+  await page.goto("/");
+  await expect(page.getByText("Camon 30 Test").first()).toBeVisible();
+  await page.goto("/product/camon-30-test");
+  await expect(page.getByRole("heading", { name: "Camon 30 Test" })).toBeVisible();
+  await expect(page.getByText("₦280,000").first()).toBeVisible();
+  const stage = page.getByRole("img", { name: /Camon 30 Test, photo 1 of 3/ });
+  await expect(stage).toBeVisible();
+  await stage.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("img", { name: /photo 2 of 3/ })).toBeVisible();
+  await page.getByRole("button", { name: "Full screen" }).click();
+  await expect(page.getByRole("dialog", { name: "Camon 30 Test photos" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 
-  // Back to the built-in photo.
-  await page.goto("/console/products");
-  await page.locator("tr", { hasText: "Pixel 8 Pro" }).getByRole("button", { name: "use the original" }).click();
-  await expect(page.locator("tr", { hasText: "Pixel 8 Pro" }).getByText("Uploaded photo")).toHaveCount(0);
+  // Deleted again (it has no units), and it leaves the shop.
+  await page.goto("/console/products/camon-30-test");
+  await page.getByRole("button", { name: "Delete this product" }).click();
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(page).toHaveURL(/\/console\/products$/);
+  expect((await page.goto("/product/camon-30-test"))?.status()).toBe(404);
 });

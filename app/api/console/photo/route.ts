@@ -1,25 +1,27 @@
-import { getDb } from "@/db";
-import { getProduct } from "@/lib/data";
 import { makeId } from "@/lib/ids";
 import { MAX_PHOTO_BYTES, photoKey, photoUrl, sniffPhotoType } from "@/lib/photo-rules";
-import { deletePhoto, photoStore, putPhoto, STORAGE_VARS } from "@/lib/photos";
+import { photoStore, putPhoto, STORAGE_VARS } from "@/lib/photos";
 import { requireStaff } from "@/lib/staff";
 
 const fail = (error: string, status = 400) => Response.json({ ok: false, error }, { status });
+const SLUG = /^[a-z0-9-]{1,80}$/;
 
-/** Staff upload a product photo (form fields: slug, photo). It replaces the shop photo straight away. */
+/**
+ * Staff upload one product photo (form fields: photo, and slug when the product already exists).
+ * It is only stored here: the photo joins a product when its photo list is saved (app/console/product-actions.ts),
+ * so a half-finished new product never shows in the shop.
+ */
 export async function POST(req: Request) {
-  let staff;
   try {
-    staff = await requireStaff();
+    await requireStaff();
   } catch {
-    return fail("Only volt staff can change photos.", 403);
+    return fail("Only volt staff can upload photos.", 403);
   }
   if (photoStore === "off") return fail(`Photo storage isn't set up. Add ${STORAGE_VARS.join(", ")} in Vercel.`, 503);
   const form = await req.formData().catch(() => null);
-  const slug = String(form?.get("slug") ?? "");
+  const slug = String(form?.get("slug") || "new");
   const file = form?.get("photo");
-  if (!getProduct(slug)) return fail("That product isn't in the catalogue.");
+  if (!SLUG.test(slug)) return fail("That product isn't in the catalogue.");
   if (!(file instanceof File) || !file.size) return fail("Pick a photo to upload.");
   if (file.size > MAX_PHOTO_BYTES) return fail("That photo is too big. Use one under 4 MB.");
   const body = new Uint8Array(await file.arrayBuffer());
@@ -33,29 +35,5 @@ export async function POST(req: Request) {
     console.error("[photos] upload failed", e);
     return fail("The photo couldn't be saved to storage. Check the NEON_STORAGE_* keys and the bucket name.", 502);
   }
-  const db = await getDb();
-  const before = await db.listing.findUnique({ where: { slug }, select: { photo: true } });
-  const set = { photo: key, byUserId: staff.id, updatedAt: new Date() };
-  await db.listing.upsert({ where: { slug }, create: { slug, ...set }, update: set });
-  if (before?.photo) await deletePhoto(before.photo);
-  return Response.json({ ok: true, url: photoUrl(key) });
-}
-
-/** Goes back to the built-in photo for a product. */
-export async function DELETE(req: Request) {
-  let staff;
-  try {
-    staff = await requireStaff();
-  } catch {
-    return fail("Only volt staff can change photos.", 403);
-  }
-  const slug = new URL(req.url).searchParams.get("slug") ?? "";
-  if (!getProduct(slug)) return fail("That product isn't in the catalogue.");
-  const db = await getDb();
-  const before = await db.listing.findUnique({ where: { slug }, select: { photo: true } });
-  if (before?.photo) {
-    await db.listing.update({ where: { slug }, data: { photo: null, byUserId: staff.id, updatedAt: new Date() } });
-    await deletePhoto(before.photo);
-  }
-  return Response.json({ ok: true });
+  return Response.json({ ok: true, key, url: photoUrl(key) });
 }

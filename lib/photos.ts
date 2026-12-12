@@ -1,6 +1,5 @@
 import "server-only";
-import { accountsEnabled, getDb } from "@/db";
-import { safeRead } from "./stock";
+import { accountsEnabled } from "@/db";
 import { PHOTO_TYPES, photoKey, photoUrl } from "./photo-rules";
 
 /**
@@ -76,15 +75,6 @@ export async function deletePhoto(key: string) {
   } catch (e) {
     console.error("[photos] couldn't delete", key, e);
   }
-}
-
-/** Uploaded photos by product slug, as URLs the shop can show. Empty when accounts are off or the read fails. */
-export async function photoOverrides(): Promise<Record<string, string>> {
-  if (!accountsEnabled) return {};
-  return safeRead("photoOverrides", {}, async () => {
-    const rows = await (await getDb()).listing.findMany({ where: { photo: { not: null } }, select: { slug: true, photo: true } });
-    return Object.fromEntries(rows.map((r) => [r.slug, photoUrl(r.photo!)]));
-  });
 }
 
 export { PHOTO_TYPES, photoKey, photoUrl };

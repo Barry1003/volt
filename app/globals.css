@@ -159,6 +159,24 @@ body {
   border: 1px solid var(--color-line);
   border-radius: var(--radius-card);
 }
+/* Prev / next over a product photo: square, white, never covering the device's middle. */
+.stage-arrow {
+  position: absolute;
+  top: 50%;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  translate: 0 -50%;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--color-line);
+  background: var(--color-surface);
+  transition: background-color 150ms, transform 150ms cubic-bezier(.2,.8,.2,1);
+}
+.stage-arrow:hover { background: var(--color-soft); }
+.stage-arrow:active { transform: scale(0.94); }
+
 .option {
   background: var(--color-surface);
   border: 1px solid var(--color-line);
