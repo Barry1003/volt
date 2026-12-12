@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useCart } from "@/lib/cart";
-import { defaultGrade, getProduct, heroSlides, naira } from "@/lib/data";
+import { defaultGrade, heroSlides, naira, type Product } from "@/lib/data";
 import { useReducedMotion } from "@/lib/persisted";
 import { Icon } from "./icons";
 
@@ -14,8 +14,10 @@ const SLIDE_MS = 4500;
 const deviceW: Record<string, number> = { "macbook-pro-14-m3": 560, "iphone-15-pro-max": 340, "galaxy-s24-ultra": 440 };
 const stagger = [0, 22, 0, 44];
 
-export function HeroCarousel({ hidden = [] }: { hidden?: string[] }) {
-  const slides = heroSlides.filter((s) => !hidden.includes(s.slug));
+/** products: what is on sale; a slide whose product is off sale is left out. */
+export function HeroCarousel({ products }: { products: Product[] }) {
+  const getProduct = (slug: string) => products.find((p) => p.slug === slug);
+  const slides = heroSlides.filter((s) => getProduct(s.slug));
   const [i, setI] = useState(0);
   const [paused, setPaused] = useState(false);
   // Autoplay stops for good once someone picks a slide, and never runs with reduced motion.

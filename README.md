@@ -27,7 +27,7 @@ Open http://localhost:3000. No extra packages are needed. Icons and animations a
 
 ## Where things live
 
-- `lib/data.ts`: products, prices, colours, spec sheets, repair prices. **Edit this to change the stock.**
+- `lib/data.ts`: the built-in products, repair prices. Staff add products, and change any product's name, prices, colours, specs and photos, in Console → Products (saved in the `product` and `listing` tables; `lib/catalogue.ts` merges them).
 - `lib/cart.tsx`: cart and last order, saved in the browser (localStorage).
 - `components/`: header, footer, product card, hero carousel, cart drawer, explore page.
 - `public/products/`: product photos (transparent WebP).
@@ -42,6 +42,16 @@ Order tracking is simulated too: the rider covers the route in 90 seconds, shown
 1. Connect the Neon database: `DATABASE_URL` (Neon's Vercel integration also adds `DATABASE_URL_UNPOOLED`, used for migrations).
 2. Add `BETTER_AUTH_SECRET` (any long random string, e.g. `openssl rand -base64 32`).
 3. Redeploy. Every Vercel build with a database runs `prisma migrate deploy` first (`scripts/migrate-on-deploy.mjs`; `SKIP_DB_MIGRATE=1` turns it off), so the tables always match the code.
+
+### Product photos (Neon object storage)
+
+Staff add photos of every side of a product in Console → Products → a product (or New product). The browser shrinks each to 1600px WebP, the server checks it is a real image and puts it in a Neon bucket, and `listing.photos` keeps the keys in order, cover first. On the product page shoppers drag to turn through them, and can open each one full screen and zoom in. The shop serves it from `/api/photos/<key>` (cached for good: every upload gets a new key), so the bucket can stay private.
+
+1. Neon console → your project → branch `main` → **Object storage** → **New bucket**: name `product-photos`, access private.
+2. **Connect** → **Storage** → **Parameters only**: copy the four values.
+3. In Vercel add them as `NEON_STORAGE_ENDPOINT` (AWS_ENDPOINT_URL_S3), `NEON_STORAGE_REGION` (AWS_REGION), `NEON_STORAGE_KEY_ID` (AWS_ACCESS_KEY_ID), `NEON_STORAGE_SECRET` (AWS_SECRET_ACCESS_KEY), plus `NEON_STORAGE_BUCKET` if the bucket has another name. Vercel reserves the `AWS_*` names, so they can't be used as they are. Redeploy.
+
+Locally, with none of these set, uploads are kept in memory.
 
 If the database can't be read, shop pages still load with every listing and the default delivery fees, and the error goes to the Vercel logs as `[db] … failed`.
 

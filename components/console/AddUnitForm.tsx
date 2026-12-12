@@ -7,6 +7,7 @@ import { addUnit } from "@/app/console/stock-actions";
 import { Icon } from "@/components/icons";
 import { isImei, isSerial, type UnitDraft } from "@/lib/units";
 import { ScanButton } from "./ScanButton";
+import { Choice, ChoiceButton } from "./fields";
 
 export type ProductChoice = {
   slug: string;
@@ -259,24 +260,6 @@ export function AddUnitForm({ products, initialSlug, closeHref }: { products: Pr
         </button>
       </div>
     </form>
-  );
-}
-
-function Choice({ label, hint, error, children }: { label: string; hint?: string; error?: string; children: React.ReactNode }) {
-  return (
-    <fieldset className="flex flex-col gap-2">
-      <legend className="mb-2 text-[13px] font-bold text-ink-2">{label}</legend>
-      <div className="flex flex-wrap gap-1.5">{children}</div>
-      {error ? <p className="text-[13px] font-medium text-danger">{error}</p> : hint ? <p className="text-[13px] text-muted">{hint}</p> : null}
-    </fieldset>
-  );
-}
-
-function ChoiceButton({ on, onClick, wide, children }: { on: boolean; onClick: () => void; wide?: boolean; children: React.ReactNode }) {
-  return (
-    <button type="button" aria-pressed={on} onClick={onClick} className={`chip min-h-11 ${wide ? "flex-1 py-2 text-left" : ""}`}>
-      {children}
-    </button>
   );
 }
 

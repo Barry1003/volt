@@ -7,7 +7,8 @@ import { PageHead } from "@/components/console/PageHead";
 import { BackToLab } from "@/components/console/StockButtons";
 import { Icon } from "@/components/icons";
 import { getUnit, listUnits, unitCounts, type ConsoleUnit } from "@/lib/console-data";
-import { conditionLabel, getProduct, gradesFor, naira, products } from "@/lib/data";
+import { getCatalogue } from "@/lib/catalogue";
+import { conditionLabel, gradesFor, naira, type Product } from "@/lib/data";
 import { labProgress, labSections } from "@/lib/lab";
 import { lagosWhen } from "@/lib/lagos";
 import { staffState } from "@/lib/staff";
@@ -18,7 +19,8 @@ type SP = { status?: string; product?: string; open?: string; add?: string };
 export default async function ConsoleUnits({ searchParams }: { searchParams: Promise<SP> }) {
   // Pages render alongside the layout, so each one checks for itself (the layout shows the lock screen).
   if ((await staffState()).state !== "staff") return null;
-  const sp = await searchParams;
+  const [sp, products] = await Promise.all([searchParams, getCatalogue()]);
+  const getProduct = (slug: string) => products.find((p) => p.slug === slug);
   const status = (UNIT_STATUSES as readonly string[]).includes(sp.status ?? "") ? sp.status! : "in_lab";
   const product = sp.product && getProduct(sp.product) ? getProduct(sp.product) : undefined;
   const [counts, rows, opened] = await Promise.all([unitCounts(product?.slug), listUnits(status, product?.slug), sp.open ? getUnit(sp.open) : null]);
@@ -128,7 +130,7 @@ export default async function ConsoleUnits({ searchParams }: { searchParams: Pro
                       <td className="num px-4 py-2.5 text-right">{u.battery != null ? `${u.battery}%` : "–"}</td>
                       <td className="px-4 py-2.5">
                         <Link href={query({ open: u.id })} scroll={false} className="flex items-center justify-between gap-2">
-                          <ThirdCell u={u} />
+                          <ThirdCell u={u} p={getProduct(u.slug)} />
                           <Icon name="right" size={16} className="text-muted-2" />
                         </Link>
                       </td>
@@ -148,7 +150,7 @@ export default async function ConsoleUnits({ searchParams }: { searchParams: Pro
                       <span className="flex items-center justify-between gap-2">
                         <span className="font-mono text-[13px] font-medium">{u.serial}</span>
                         <span className="text-[13px] text-muted">
-                          <ThirdCell u={u} />
+                          <ThirdCell u={u} p={getProduct(u.slug)} />
                         </span>
                       </span>
                       <span className="truncate text-[15px] font-bold">{p?.name ?? u.slug}</span>
@@ -170,13 +172,12 @@ export default async function ConsoleUnits({ searchParams }: { searchParams: Pro
           <AddUnitForm products={choices} initialSlug={product?.slug} closeHref={here} />
         </Drawer>
       )}
-      {!sp.add && opened && <UnitDrawer u={opened} closeHref={here} />}
+      {!sp.add && opened && <UnitDrawer u={opened} p={getProduct(opened.slug)} closeHref={here} />}
     </>
   );
 }
 
-function ThirdCell({ u }: { u: ConsoleUnit }) {
-  const p = getProduct(u.slug);
+function ThirdCell({ u, p }: { u: ConsoleUnit; p?: Product }) {
   if (u.status === "in_lab" && p) {
     const { done, total } = labProgress(p.kind, u.checks);
     return <span className="num">{done === 0 ? "Not started" : `${done} of ${total}`}</span>;
@@ -185,8 +186,7 @@ function ThirdCell({ u }: { u: ConsoleUnit }) {
   return <span className="font-mono text-[13px]">{u.orderId ?? "–"}</span>;
 }
 
-function UnitDrawer({ u, closeHref }: { u: NonNullable<Awaited<ReturnType<typeof getUnit>>>; closeHref: string }) {
-  const p = getProduct(u.slug);
+function UnitDrawer({ u, p, closeHref }: { u: NonNullable<Awaited<ReturnType<typeof getUnit>>>; p?: Product; closeHref: string }) {
   if (!p) return null;
   const grades = gradesFor(p.condition).map((g) => ({ id: g.id, label: g.label, min: MIN_BATTERY[g.id] }));
 

@@ -3,33 +3,27 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState, ViewTransition } from "react";
+import { useRef, useState } from "react";
 import { Footer, IconButton, MobileActionBar, MobileBar, SiteHeader } from "@/components/chrome";
 import { Icon, IconName } from "@/components/icons";
 import { ProductCard } from "@/components/ProductCard";
 import { RollingNumber } from "@/components/RollingNumber";
-import { Spin360 } from "@/components/Spin360";
+import { ProductGallery } from "@/components/ProductGallery";
 import { useCart } from "@/lib/cart";
 import { useFees } from "@/lib/store-info";
-import { anatomyImage, careFor, conditionLabel, details, getProduct, grades, gradesFor, naira, products, storagesFor } from "@/lib/data";
+import { anatomyImage, careFor, conditionLabel, gradePrice, grades, gradesFor, naira, photosOf, type Product, sheetFor, storagesFor } from "@/lib/data";
 import { conditionTag } from "@/components/ProductCard";
 import { flyToCart } from "@/lib/motion";
 import { useWishlist } from "@/lib/wishlist";
 import { inStock, type Stock, stockKey } from "@/lib/units";
 import { shortDate } from "@/lib/dates";
 
-/** Same photo, framed four ways: full view plus three close-ups. */
-const views = [
-  { scale: 1, origin: "50% 50%" },
-  { scale: 2.2, origin: "22% 18%" },
-  { scale: 2, origin: "78% 35%" },
-  { scale: 1.8, origin: "50% 85%" },
-];
-
-/** stock is null when the product isn't tracked by unit (or accounts are off): it then shows as in stock. */
-export function ProductView({ slug, stock, onSale = true }: { slug: string; stock: Stock | null; onSale?: boolean }) {
-  const p = getProduct(slug)!;
-  const d = details[slug];
+/**
+ * product: built in or added in the console, with its uploaded photos (lib/catalogue.ts).
+ * stock is null when the product isn't tracked by unit (or accounts are off): it then shows as in stock.
+ */
+export function ProductView({ product: p, related, stock, onSale = true }: { product: Product; related: Product[]; stock: Stock | null; onSale?: boolean }) {
+  const d = sheetFor(p);
   const router = useRouter();
   const { add, count, openDrawer } = useCart();
   const fees = useFees();
@@ -53,21 +47,18 @@ export function ProductView({ slug, stock, onSale = true }: { slug: string; stoc
     }
   };
 
-  const base = p.condition === "NEW" ? p.price - grades[0].delta : p.price;
   const [grade, setGrade] = useState<(typeof grades)[number]["id"]>(p.condition === "NEW" ? "new" : "excellent");
   const [color, setColor] = useState(0);
   const storages = storagesFor(p);
   const [storage, setStorage] = useState(storages[0].id);
   const [care, setCare] = useState(false);
   const [qty, setQty] = useState(1);
-  const [view, setView] = useState(0);
   const [showGrades, setShowGrades] = useState(false);
-  const [hint, setHint] = useState(true);
 
   const g = grades.find((x) => x.id === grade)!;
   const sDelta = storages.find((s) => s.id === storage)!.delta;
-  const price = base + g.delta + sDelta;
-  const old = p.old + sDelta;
+  const price = gradePrice(p, grade) + sDelta;
+  const old = Math.max(p.old, p.price) + sDelta;
   const careFee = careFor(p.kind);
   const pick = { grade, storage, color: p.colors[color].name };
   // How many can be bought for this choice: null means no limit (not tracked).
@@ -97,8 +88,6 @@ export function ProductView({ slug, stock, onSale = true }: { slug: string; stoc
     flyToCart(galleryRef.current?.querySelector("img")?.parentElement ?? galleryRef.current, openDrawer);
   };
 
-  const related = products.filter((x) => x.slug !== p.slug && x.kind === p.kind).concat(products.filter((x) => x.kind !== p.kind)).slice(0, 4);
-
   return (
     <>
       <SiteHeader />
@@ -121,62 +110,26 @@ export function ProductView({ slug, stock, onSale = true }: { slug: string; stoc
         </nav>
 
         <div className="flex flex-col gap-6 lg:flex-row lg:gap-10">
-          {/* Gallery */}
-          <div className="flex min-w-0 flex-1 flex-col gap-3 md:gap-3.5">
-            <div ref={galleryRef} className="relative h-[330px] overflow-hidden rounded-[24px] border border-line bg-plate md:h-[620px]">
-              <ViewTransition name={`photo-${p.slug}`} share="product-photo">
-              <div className="absolute inset-0">
-              <Spin360
-                key={p.slug}
-                image={p.image}
-                frames={p.frames}
-                alt={p.name}
-                zoom={views[view]}
-                priority
-                onDragStateChange={(d) => d && setHint(false)}
-              />
-              </div>
-              </ViewTransition>
-              <span className={`tag absolute left-3.5 top-3.5 md:left-5 md:top-5 ${conditionTag[g.id === "new" ? "NEW" : p.condition]}`}>
-                {g.label === "Brand new" ? "Brand new" : `${conditionLabel[p.condition]} · ${g.label}`}
-              </span>
-              <div className="absolute right-5 top-5 hidden gap-2 md:flex">
-                <IconButton icon="share" label={shared ? "Link copied" : "Share"} onClick={share} className="!bg-white" />
-                <IconButton icon="heart" label={saved ? "Remove from saved" : "Save"} onClick={() => toggle(p.slug)} className={`!bg-white ${saved ? "!text-[#e0245e]" : ""}`} />
-              </div>
-              <span
-                className={`pointer-events-none absolute bottom-3.5 right-3.5 flex items-center gap-2 rounded-[8px] border border-line bg-surface px-3 py-2 text-[13px] font-semibold transition-opacity duration-200 md:bottom-5 md:left-1/2 md:right-auto md:-translate-x-1/2 ${hint ? "opacity-100" : "opacity-0"}`}
-              >
-                <Icon name="rotate" size={16} />
-                <span className="hidden md:inline">Drag to rotate · 360°</span>
-                <span className="md:hidden">Drag to rotate</span>
-              </span>
-            </div>
-            <div className="flex justify-center gap-1.5 md:hidden">
-              {views.map((_, k) => (
-                <button key={k} aria-label={`View ${k + 1}`} aria-current={k === view} onClick={() => setView(k)} className="grid h-11 w-8 place-items-center">
-                  <span className={`h-1.5 w-5 origin-center rounded-full transition-[transform,background-color] duration-200 ${k === view ? "scale-x-100 bg-ink" : "scale-x-[.3] bg-ink/25"}`} />
-                </button>
-              ))}
-            </div>
-            <div className="hidden gap-3 md:flex">
-              {views.map((v, k) => (
-                <button
-                  key={k}
-                  onClick={() => setView(k)}
-                  aria-label={`Show view ${k + 1}`}
-                  aria-current={k === view}
-                  className={`relative h-28 flex-1 overflow-hidden rounded-[10px] bg-plate transition-shadow duration-150 ${k === view ? "ring-2 ring-ink" : "ring-1 ring-line hover:ring-black/25"}`}
-                >
-                  <Image src={p.image} alt="" fill sizes="160px" className="object-contain p-2" style={{ transform: `scale(${v.scale})`, transformOrigin: v.origin }} />
-                </button>
-              ))}
-              <a href="#in-the-box" className="flex h-28 flex-1 flex-col items-center justify-center gap-1.5 rounded-[10px] bg-surface text-[13px] font-semibold ring-1 ring-line">
-                <Icon name="box" size={22} />
-                In the box
-              </a>
-            </div>
-          </div>
+          {/* Gallery: every photo shown whole; drag to turn the device round through them */}
+          <ProductGallery
+            key={p.slug}
+            photos={photosOf(p)}
+            alt={p.name}
+            slug={p.slug}
+            stageRef={galleryRef}
+            boxHref={d.box.length ? "#in-the-box" : undefined}
+            overlay={
+              <>
+                <span className={`tag pointer-events-none absolute left-3.5 top-3.5 z-[1] md:left-5 md:top-5 ${conditionTag[g.id === "new" ? "NEW" : p.condition]}`}>
+                  {g.label === "Brand new" ? "Brand new" : `${conditionLabel[p.condition]} · ${g.label}`}
+                </span>
+                <div className="absolute right-5 top-5 z-[1] hidden gap-2 md:flex">
+                  <IconButton icon="share" label={shared ? "Link copied" : "Share"} onClick={share} className="!bg-white" />
+                  <IconButton icon="heart" label={saved ? "Remove from saved" : "Save"} onClick={() => toggle(p.slug)} className={`!bg-white ${saved ? "!text-[#e0245e]" : ""}`} />
+                </div>
+              </>
+            }
+          />
 
           {/* Buy panel */}
           <div className="flex w-full flex-col gap-6 lg:w-[516px] lg:shrink-0">
@@ -191,7 +144,7 @@ export function ProductView({ slug, stock, onSale = true }: { slug: string; stoc
               </p>
               <div className="flex flex-wrap items-center gap-3">
                 <RollingNumber value={naira(price)} className="num font-display text-2xl font-bold md:text-[32px]" />
-                <span className="num text-sm font-medium text-faint line-through md:text-base">{naira(old)}</span>
+                {old > price && <span className="num text-sm font-medium text-faint line-through md:text-base">{naira(old)}</span>}
                 {old > price && <span className="num tag bg-ink text-white">You save {naira(old - price)}</span>}
               </div>
             </div>
@@ -208,7 +161,7 @@ export function ProductView({ slug, stock, onSale = true }: { slug: string; stoc
                 {offered.map((x) => (
                   <button key={x.id} type="button" aria-pressed={grade === x.id} onClick={() => setGrade(x.id)} className="option flex flex-col gap-1 p-3 md:p-3.5">
                     <span className="text-sm font-bold">{x.label}</span>
-                    <span className="num font-display text-[13px] font-semibold md:text-[15px]">{naira(base + x.delta + sDelta)}</span>
+                    <span className="num font-display text-[13px] font-semibold md:text-[15px]">{naira(gradePrice(p, x.id) + sDelta)}</span>
                     <span className="hidden text-xs font-medium leading-[17px] text-muted md:block">{x.note}</span>
                   </button>
                 ))}
@@ -314,9 +267,11 @@ export function ProductView({ slug, stock, onSale = true }: { slug: string; stoc
           </div>
         </div>
 
-        <Anatomy image={anatomyImage[p.slug] ?? p.image} items={d.anatomy} name={p.name} kind={p.kind} />
+        {d.anatomy.length >= 2 && (
+          <Anatomy image={p.photos?.length ? p.image : (anatomyImage[p.slug] ?? p.image)} items={d.anatomy} name={p.name} kind={p.kind} />
+        )}
 
-        <div className="grid gap-4 md:gap-6 lg:grid-cols-3">
+        <div className={`grid gap-4 md:gap-6 ${["lg:grid-cols-1", "lg:grid-cols-2", "lg:grid-cols-3"][(d.specs.length ? 1 : 0) + (d.box.length ? 1 : 0)]}`}>
           <Panel title="Condition report">
             <p className="-mt-2 mb-1 text-sm font-medium text-muted">
               {stock?.checkedAt ? `Latest lab check ${shortDate(new Date(stock.checkedAt))}` : "Checked by our lab before it ships"}
@@ -331,9 +286,12 @@ export function ProductView({ slug, stock, onSale = true }: { slug: string; stoc
               ]}
             />
           </Panel>
-          <Panel title="Specifications">
-            <Table rows={d.specs} />
-          </Panel>
+          {d.specs.length > 0 && (
+            <Panel title="Specifications">
+              <Table rows={d.specs} />
+            </Panel>
+          )}
+          {d.box.length > 0 && (
           <Panel title="In the box" id="in-the-box">
             <ul className="flex flex-col gap-3">
               {d.box.map((b) => (
@@ -346,6 +304,7 @@ export function ProductView({ slug, stock, onSale = true }: { slug: string; stoc
               ))}
             </ul>
           </Panel>
+          )}
         </div>
 
         <section className="flex flex-col gap-4 md:gap-5">

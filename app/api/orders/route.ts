@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { accountsEnabled, getDb } from "@/db";
 import { deliveryFee, MAX_QTY, totals } from "@/lib/cart-math";
-import { getProduct } from "@/lib/data";
+import { getCatalogue } from "@/lib/catalogue";
 import { getFees } from "@/lib/store-server";
 import { currentUser, json, off } from "@/lib/session-server";
 import { redeemPromo } from "@/lib/promo-server";
@@ -57,7 +57,8 @@ export async function POST(req: Request) {
   const parsed = Order.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return json({ message: "That order doesn't look right.", issues: parsed.error.issues.map((i) => i.path.join(".")) }, 400);
   const o = parsed.data;
-  if (o.items.some((i) => !getProduct(i.slug))) return json({ message: "An item in the order isn't sold here." }, 400);
+  const sold = new Set((await getCatalogue()).map((p) => p.slug));
+  if (o.items.some((i) => !sold.has(i.slug))) return json({ message: "An item in the order isn't sold here." }, 400);
   // Prices per grade and storage are only checked once payments are real (Phase 4); the sums are checked now.
   const { subtotal, itemsTotal } = totals(o.items);
   const fees = await getFees();

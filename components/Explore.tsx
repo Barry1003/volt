@@ -3,8 +3,8 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { conditionLabel, Condition, naira, nairaShort, Product, products as allProducts } from "@/lib/data";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { conditionLabel, Condition, naira, nairaShort, Product } from "@/lib/data";
 import { useWishlist } from "@/lib/wishlist";
 import { Footer, MobileTabBar, SEARCH_EVENT, SiteHeader } from "./chrome";
 import { HeroCarousel } from "./HeroCarousel";
@@ -26,7 +26,8 @@ const PAGE = 6;
 
 const PRICE_MIN = 250_000;
 const PRICE_MAX = 2_500_000;
-const brands = Array.from(new Set(allProducts.map((p) => p.brand)));
+/** The products on sale, for the filter lists. */
+const Catalogue = createContext<Product[]>([]);
 const storages = ["128GB", "256GB", "512GB", "1TB"];
 const sorts = [
   { id: "popular", label: "Most popular" },
@@ -44,9 +45,8 @@ type Filters = {
 };
 const emptyFilters: Filters = { brands: [], min: PRICE_MIN, max: PRICE_MAX, condition: null, storage: [] };
 
-/** hidden: slugs taken off sale in the console. */
-export function Explore({ hidden = [] }: { hidden?: string[] }) {
-  const products = useMemo(() => allProducts.filter((p) => !hidden.includes(p.slug)), [hidden]);
+/** products: what is on sale, built in and added in the console, with their uploaded photos (lib/catalogue.ts). */
+export function Explore({ products }: { products: Product[] }) {
   const params = useSearchParams();
   const router = useRouter();
   const cat = params.get("cat") ?? "all";
@@ -86,7 +86,8 @@ export function Explore({ hidden = [] }: { hidden?: string[] }) {
       if (cat === "saved" && !saved.includes(p.slug)) return false;
       if (q && !`${p.brand} ${p.name} ${p.specs}`.toLowerCase().includes(q.toLowerCase())) return false;
       if (f.brands.length && !f.brands.includes(p.brand)) return false;
-      if (p.price < f.min || p.price > f.max) return false;
+      // The ends of the range are open: a product cheaper or dearer than the slider still shows until it is moved.
+      if ((f.min > PRICE_MIN && p.price < f.min) || (f.max < PRICE_MAX && p.price > f.max)) return false;
       if (f.condition && p.condition !== f.condition) return false;
       if (f.storage.length && !f.storage.includes(p.storage)) return false;
       return true;
@@ -113,7 +114,7 @@ export function Explore({ hidden = [] }: { hidden?: string[] }) {
   const loadMore = () => setPage({ key: listKey, n: shown + PAGE });
 
   return (
-    <>
+    <Catalogue.Provider value={products}>
       <SiteHeader mobileHome />
       <main className="mx-auto flex w-full max-w-[1440px] flex-col gap-6 px-4 pb-32 pt-3 md:gap-10 md:px-8 md:pb-20 md:pt-7">
         {/* mobile search */}
@@ -132,7 +133,7 @@ export function Explore({ hidden = [] }: { hidden?: string[] }) {
           </button>
         </label>
 
-        <HeroCarousel hidden={hidden} />
+        <HeroCarousel products={products} />
 
         {/* Shop header */}
         <section className="flex flex-col gap-4 md:gap-5">
@@ -247,7 +248,7 @@ export function Explore({ hidden = [] }: { hidden?: string[] }) {
       <Footer />
       <MobileTabBar />
       {sheet && <FilterSheet f={f} setF={setF} count={list.length} close={() => setSheet(false)} />}
-    </>
+    </Catalogue.Provider>
   );
 }
 
@@ -353,6 +354,8 @@ function FilterControls({ f, setF, chips = false }: { f: Filters; setF: React.Di
   const toggle = (key: "brands" | "storage", v: string) =>
     setF((x) => ({ ...x, [key]: x[key].includes(v) ? x[key].filter((y) => y !== v) : [...x[key], v] }));
   const pct = (v: number) => ((v - PRICE_MIN) / (PRICE_MAX - PRICE_MIN)) * 100;
+  const all = useContext(Catalogue);
+  const brands = Array.from(new Set(all.map((p) => p.brand)));
 
   return (
     <>
@@ -376,7 +379,7 @@ function FilterControls({ f, setF, chips = false }: { f: Filters; setF: React.Di
                   {on && <Icon name="check" size={12} strokeWidth={2.6} />}
                 </span>
                 <span className={`flex-1 text-sm ${on ? "font-bold" : "font-medium text-ink-2"}`}>{b}</span>
-                <span className="num text-xs font-medium text-muted-2">{allProducts.filter((p) => p.brand === b).length}</span>
+                <span className="num text-xs font-medium text-muted-2">{all.filter((p) => p.brand === b).length}</span>
               </label>
             );
           })

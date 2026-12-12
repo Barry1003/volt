@@ -46,8 +46,7 @@ export function parseVariant(variant: string) {
 export type UnitDraft = { slug: string; serial: string; color: string; storage: string; grade: string; cost?: number | null };
 
 /** What is wrong with a new unit, field by field, or nothing. Used by the console form and its server action. */
-export function checkUnitDraft(u: UnitDraft): Partial<Record<keyof UnitDraft, string>> {
-  const p = getProduct(u.slug);
+export function checkUnitDraft(u: UnitDraft, p: Product | undefined = getProduct(u.slug)): Partial<Record<keyof UnitDraft, string>> {
   if (!p) return { slug: "Pick the product this device is." };
   const e: Partial<Record<keyof UnitDraft, string>> = {};
   if (p.kind === "phone" ? !isImei(u.serial) : !isSerial(u.serial))

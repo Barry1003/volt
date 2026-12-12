@@ -3,7 +3,7 @@
 import { refresh } from "next/cache";
 import { getDb } from "@/db";
 import type { CartItem } from "@/lib/cart-math";
-import { getProduct } from "@/lib/data";
+import { findProduct } from "@/lib/catalogue";
 import { makeId } from "@/lib/ids";
 import { labItemIds, labProgress } from "@/lib/lab";
 import { requireStaff } from "@/lib/staff";
@@ -14,7 +14,7 @@ import type { ActionResult } from "./actions";
 export async function addUnit(draft: UnitDraft): Promise<{ ok: true; id: string } | { ok: false; errors: Partial<Record<keyof UnitDraft, string>> }> {
   await requireStaff();
   const d = { ...draft, serial: cleanSerial(draft.serial), cost: draft.cost ?? null };
-  const errors = checkUnitDraft(d);
+  const errors = checkUnitDraft(d, await findProduct(d.slug));
   if (Object.keys(errors).length) return { ok: false, errors };
   const db = await getDb();
   const id = makeId("U", 7);
@@ -36,7 +36,7 @@ export async function saveLab(id: string, input: LabInput): Promise<ActionResult
   const u = await db.unit.findUnique({ where: { id } });
   if (!u) return { ok: false, error: "That unit isn't in the system." };
   if (u.status !== "in_lab") return { ok: false, error: "Only units in the lab can be changed. Send it back to the lab first." };
-  const p = getProduct(u.slug)!;
+  const p = (await findProduct(u.slug))!;
   const bad = checkLab(p.condition, input);
   if (bad) return { ok: false, error: bad };
   const allowed = new Set(labItemIds(p.kind));
@@ -62,7 +62,7 @@ export async function listUnit(id: string, input: LabInput): Promise<ActionResul
   if (!saved.ok) return saved;
   const db = await getDb();
   const u = (await db.unit.findUnique({ where: { id } }))!;
-  const p = getProduct(u.slug)!;
+  const p = (await findProduct(u.slug))!;
   const progress = labProgress(p.kind, u.checks as Record<string, boolean>);
   if (!progress.complete) return { ok: false, error: `${progress.total - progress.done} lab points are still open.` };
   if (u.grade !== "new" && u.battery == null) return { ok: false, error: "Enter the battery health before listing." };
@@ -87,7 +87,7 @@ export async function backToLab(id: string): Promise<ActionResult> {
 /** Puts a listing on sale or takes it off. Off sale, it leaves the shop and can't be bought. */
 export async function setPublished(slug: string, published: boolean): Promise<ActionResult> {
   const staff = await requireStaff();
-  if (!getProduct(slug)) return { ok: false, error: "That product isn't in the catalogue." };
+  if (!(await findProduct(slug))) return { ok: false, error: "That product isn't in the catalogue." };
   const db = await getDb();
   const set = { published, byUserId: staff.id, updatedAt: new Date() };
   await db.listing.upsert({ where: { slug }, create: { slug, ...set }, update: set });
