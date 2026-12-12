@@ -196,14 +196,20 @@ const ROOM = { tabs: "pb-24", action: "pb-28", both: "pb-56" } as const;
 export function Footer({ room = "tabs" }: { room?: keyof typeof ROOM }) {
   const c = useContact();
   const socials = SOCIALS.filter((s) => c[s.key]);
-  const head = "text-[13px] font-bold text-muted";
-  const link = "flex min-h-11 items-center text-[15px] font-semibold text-ink-2 transition-colors duration-150 hover:text-ink md:min-h-9";
+  // Black footer: white text at three strengths; lime only on the logo mark.
+  const head = "text-[13px] font-bold text-white/50";
+  const link = "flex min-h-11 items-center text-[15px] font-semibold text-white/80 transition-colors duration-150 hover:text-white md:min-h-9";
   return (
-    <footer className="mt-auto border-t border-line bg-surface text-ink">
+    <footer className="mt-auto bg-ink text-white [&_:focus-visible]:outline-white">
       <div className={`mx-auto flex max-w-[1440px] flex-col gap-8 px-4 pt-8 md:px-8 md:pb-10 md:pt-10 ${ROOM[room]}`}>
         <div className="flex flex-col gap-1.5">
-          <span className="font-display text-xl font-bold tracking-[-0.03em]">volt.</span>
-          <span className="max-w-[320px] text-[15px] text-ink-2">Phones, laptops and repairs, checked in our own lab.</span>
+          <span className="flex items-center gap-2">
+            <span className="grid h-[26px] w-[26px] place-items-center rounded-[8px] bg-action text-on-action">
+              <Icon name="bolt" size={14} />
+            </span>
+            <span className="font-display text-xl font-bold tracking-[-0.03em]">volt.</span>
+          </span>
+          <span className="max-w-[320px] text-[15px] text-white/70">Phones, laptops and repairs, checked in our own lab.</span>
         </div>
         <div className="grid grid-cols-2 gap-x-6 gap-y-7 md:grid-cols-4">
           <nav aria-label="Shop" className="flex flex-col">
@@ -230,12 +236,12 @@ export function Footer({ room = "tabs" }: { room?: keyof typeof ROOM }) {
                 {c.email}
               </a>
             )}
-            {!c.whatsapp && !c.phone && !c.email && <p className="pt-2 text-[15px] text-ink-2">Visit the store and ask for help at the counter.</p>}
+            {!c.whatsapp && !c.phone && !c.email && <p className="pt-2 text-[15px] text-white/70">Visit the store and ask for help at the counter.</p>}
           </div>
           <div className="flex flex-col">
             <h2 className={`${head} pb-1`}>Visit</h2>
-            {c.address && <p className="pt-2.5 text-[15px] font-semibold text-ink-2 md:pt-1.5">{c.address}</p>}
-            <p className="pt-1 text-[13px] text-muted">Pickups and walk-in repairs</p>
+            {c.address && <p className="pt-2.5 text-[15px] font-semibold text-white/80 md:pt-1.5">{c.address}</p>}
+            <p className="pt-1 text-[13px] text-white/50">Pickups and walk-in repairs</p>
           </div>
           {socials.length > 0 && (
             <div className="flex flex-col">
@@ -248,7 +254,7 @@ export function Footer({ room = "tabs" }: { room?: keyof typeof ROOM }) {
             </div>
           )}
         </div>
-        <p className="border-t border-line pt-5 text-[13px] text-muted">© {new Date().getFullYear()} volt.</p>
+        <p className="border-t border-white/10 pt-5 text-[13px] text-white/50">© {new Date().getFullYear()} volt.</p>
       </div>
     </footer>
   );

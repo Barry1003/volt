@@ -194,6 +194,8 @@ model StatusEvent {
 model Listing {
   slug      String   @id
   published Boolean  @default(true)
+  /// Photo uploaded in the console: an object key in Neon object storage (lib/photos.ts). Null = the photo in lib/data.ts.
+  photo     String?
   updatedAt DateTime @default(now()) @map("updated_at")
   byUserId  String?  @map("by_user_id")
   by        User?    @relation(fields: [byUserId], references: [id], onDelete: SetNull, map: "listing_by_user_id_user_id_fk")
