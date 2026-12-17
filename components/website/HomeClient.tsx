@@ -93,12 +93,14 @@ export function HomeClient({
 function HeroSection({ products }: { products: FeaturedProduct[] }) {
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
   useEffect(() => {
-    if (paused || products.length < 2) return;
+    if (paused || hovered || focused || products.length < 2) return;
     const media = window.matchMedia("(prefers-reduced-motion: reduce)");
     const timer = window.setInterval(() => { if (!media.matches && !document.hidden) setIndex(i => (i + 1) % products.length); }, 5500);
     return () => window.clearInterval(timer);
-  }, [paused, products.length]);
+  }, [paused, hovered, focused, products.length]);
   const product = products[index % Math.max(1, products.length)];
   const move = (delta: number) => setIndex(i => (i + delta + products.length) % Math.max(1, products.length));
   const wrapRef = useRef<HTMLElement>(null);
@@ -115,17 +117,17 @@ function HeroSection({ products }: { products: FeaturedProduct[] }) {
             <Link href="/about" className="inline-flex items-center rounded-md border border-white/40 px-7 py-4 font-bold text-white">Meet Volt</Link>
           </div>
         </div>
-        {product && <div className="relative flex min-w-0 flex-col" onMouseEnter={()=>setPaused(true)} onMouseLeave={()=>setPaused(false)} onFocusCapture={()=>setPaused(true)} onBlurCapture={e=>{if (!e.currentTarget.contains(e.relatedTarget)) setPaused(false);}}>
+        {product && <div className="relative flex min-w-0 flex-col" onMouseEnter={()=>setHovered(true)} onMouseLeave={()=>setHovered(false)} onFocusCapture={()=>setFocused(true)} onBlurCapture={e=>{if (!e.currentTarget.contains(e.relatedTarget)) setFocused(false);}}>
           <div className="relative aspect-[5/4] overflow-hidden bg-transparent">
             <span aria-hidden="true" className="absolute left-5 top-4 text-[10px] font-semibold tracking-[0.2em] text-white/60">{String(index + 1).padStart(2, "0")} / FEATURED DEVICE</span>
-            <div key={product.slug} className="absolute inset-[8%] volt-hero-enter motion-reduce:!transform-none" style={{transform: `translateY(${p * -32}px) scale(${1 + p * 0.08})`}}>
-              <Image src={product.image} alt={product.name} fill priority sizes="(min-width: 768px) 55vw, 90vw" className="object-contain drop-shadow-[0_24px_32px_rgba(0,0,0,0.45)]"/>
-            </div>
+            {products.map((item,i)=><div key={item.slug} aria-hidden={i!==index} className={`absolute inset-[8%] volt-carousel-layer ${i===index ? "volt-carousel-active" : ""}`} style={{transform: `translateY(${p * -32}px) scale(${1 + p * 0.08})`}}>
+              <Image src={item.image} alt={i===index ? item.name : ""} fill priority={i===0} sizes="(min-width: 768px) 55vw, 90vw" className="object-contain drop-shadow-[0_24px_32px_rgba(0,0,0,0.45)]"/>
+            </div>)}
             <span aria-hidden="true" className="absolute bottom-5 right-5 text-[10px] tracking-[0.18em] text-white/60">VOLT / SELECT</span>
           </div>
           {products.length > 1 && <div className="flex items-center justify-between gap-4 py-2" aria-label="Featured device carousel"><div className="flex gap-2">{products.map((item,i)=><button key={item.slug} type="button" aria-label={`Show ${item.name}`} aria-pressed={i===index} onClick={()=>{setIndex(i);setPaused(true);}} className={`h-8 w-8 rounded-full border text-xs ${i===index ? "border-action text-action" : "border-white/30 text-white/70"}`}>{i+1}</button>)}</div><div className="flex gap-2"><button type="button" aria-label={paused ? "Play carousel" : "Pause carousel"} onClick={()=>setPaused(v=>!v)} className="h-10 w-10 rounded-full border border-white/30">{paused ? "▶" : "Ⅱ"}</button><button type="button" aria-label="Previous device" onClick={()=>move(-1)} className="h-10 w-10 rounded-full border border-white/30">←</button><button type="button" aria-label="Next device" onClick={()=>move(1)} className="h-10 w-10 rounded-full border border-white/30">→</button></div></div>}
           <Link href={`/product/${product.slug}`} className="flex items-center justify-between gap-4 border-b border-white/20 py-5">
-            <div><p className="text-xs uppercase tracking-widest text-white/60">{product.brand}</p><p className="mt-1 text-xl font-semibold">{product.name}</p><p className="num mt-1 text-action">{naira(product.price)}</p></div>
+            <div key={product.slug} className="volt-hero-enter"><p className="text-xs uppercase tracking-widest text-white/60">{product.brand}</p><p className="mt-1 text-xl font-semibold">{product.name}</p><p className="mt-1 text-sm text-white/75">{product.specs}</p><p className="num mt-1 text-action">{naira(product.price)}</p></div>
             <Icon name="arrow" size={24}/>
           </Link>
         </div>}
@@ -134,59 +136,17 @@ function HeroSection({ products }: { products: FeaturedProduct[] }) {
   );
 }
 
-// A reversible scroll sequence using catalogue photography, not simulated internal parts.
+// The anatomy stage is intentionally withheld until verified component assets exist.
 function DeviceStory({ products }: { products: FeaturedProduct[] }) {
-  const ref = useRef<HTMLElement>(null);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const media = window.matchMedia("(prefers-reduced-motion: reduce), (max-width: 767px)");
-    let frame = 0;
-    const update = () => {
-      frame = 0;
-      const rect = el.getBoundingClientRect();
-      const p = media.matches ? 0 : Math.min(1, Math.max(0, -rect.top / Math.max(1, rect.height - window.innerHeight)));
-      const smooth = (v: number) => { const t = Math.max(0, Math.min(1, v)); return t*t*(3-2*t); };
-      const spread = smooth(p / 0.38) * (1 - smooth((p - 0.48) / 0.18));
-      el.style.setProperty("--spread", String(spread));
-      el.style.setProperty("--progress", String(p));
-      const quality = smooth((p - 0.58) / 0.16);
-      el.style.setProperty("--quality", String(quality));
-      el.style.setProperty("--quality-visibility", quality > 0 ? "visible" : "hidden");
-      el.style.setProperty("--collection-visibility", quality >= 1 ? "hidden" : "visible");
-      el.style.setProperty("--collection-pointer", quality > 0.5 ? "none" : "auto");
-      el.style.setProperty("--labels", String(smooth((p - 0.18) / 0.18) * (1-smooth((p-0.48)/0.18))));
-    };
-    const schedule = () => { if (!frame) frame = requestAnimationFrame(update); };
-    update();
-    window.addEventListener("scroll", schedule, {passive:true});
-    window.addEventListener("resize", schedule);
-    media.addEventListener("change", schedule);
-    return () => { cancelAnimationFrame(frame); window.removeEventListener("scroll", schedule); window.removeEventListener("resize", schedule); media.removeEventListener("change", schedule); };
-  }, []);
   if (!products.length) return null;
-  return (
-    <section ref={ref} className="volt-story bg-[#101214] text-white" aria-labelledby="volt-story-title">
-      <div className="volt-story-stage">
-        <div className="volt-story-copy">
-          <p className="text-xs font-bold uppercase tracking-[0.24em] text-action">02 / The collection</p>
-          <h2 id="volt-story-title" className="mt-4 text-[clamp(2.5rem,5vw,5rem)] font-bold leading-[0.95] tracking-[-0.06em]">Look closer.<br/>Choose better.</h2>
-          <p className="mt-4 max-w-sm text-base leading-relaxed text-white/75">Explore the details, specifications and condition of your next device.</p>
-          <Link href="/shop" className="mt-6 inline-flex items-center gap-3 border-b border-action pb-2 font-bold text-action">Discover the collection <Icon name="arrow" size={18}/></Link>
-        </div>
-        <div className="volt-story-visual">
-          {products.slice(0,4).map((product,i)=>(
-            <Link key={product.slug} href={`/product/${product.slug}`} className={`volt-story-device volt-story-device-${i}`}>
-              <div className="volt-story-photo"><Image src={product.image} alt={product.name} fill sizes="(min-width: 768px) 35vw, 45vw" className="object-contain"/></div>
-              <div className="volt-story-label"><span className="text-[10px] uppercase tracking-widest text-action">0{i+1} / {conditionLabel[product.condition]}</span><span className="block font-bold">{product.name}</span><span className="block text-xs text-white/70">{product.specs}</span></div>
-            </Link>
-          ))}
-        </div>
-        <div className="volt-story-quality"><p className="text-xs font-bold uppercase tracking-[0.24em] text-action">03 / Why buy Volt</p><h3 className="mt-3 text-3xl font-bold tracking-tight md:text-5xl">Quality you can compare.</h3><div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2">{products.slice(0,4).map(product=><Link key={product.slug} href={`/product/${product.slug}`} className="flex items-center gap-4 border-b border-white/20 pb-4"><div className="relative h-24 w-24 shrink-0"><Image src={product.image} alt="" fill sizes="96px" className="object-contain"/></div><div><p className="text-xs uppercase tracking-widest text-action">{conditionLabel[product.condition]}</p><p className="font-bold">{product.name}</p><p className="text-sm text-white/75">{product.specs}</p><p className="mt-1 font-bold">{naira(product.price)}</p></div></Link>)}</div><p className="mt-6 text-sm text-white/75">Compare specifications, condition and price before you choose. Explore each device for its full details.</p><Link href="/shop" className="mt-4 inline-block border-b border-action pb-1 font-bold text-action">Shop the collection →</Link></div>
-        <div className="volt-story-progress" aria-hidden="true"><span/></div>
-      </div>
-    </section>
-  );
+  return <section className="bg-[#101214] px-6 py-16 text-white md:px-12" aria-labelledby="volt-story-title">
+    <div className="mx-auto max-w-[1280px] border-t border-white/20 pt-12">
+      <p className="text-xs font-bold uppercase tracking-[0.24em] text-action">02 / The collection</p>
+      <h2 id="volt-story-title" className="mt-4 text-4xl font-bold tracking-tight md:text-6xl">Look closer. Choose better.</h2>
+      <p className="mt-4 max-w-lg text-white/75">Explore device specifications and condition on each product page.</p>
+      <div className="mt-8 flex flex-wrap gap-4">{products.map(product=><Link key={product.slug} href={`/product/${product.slug}`} className="border-b border-white/40 pb-2 text-sm font-bold">{product.name} →</Link>)}</div>
+    </div>
+  </section>;
 }
 
 function TrustStrip() {
