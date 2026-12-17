@@ -8,8 +8,6 @@ import {
   useState,
   useCallback,
   useMemo,
-  Suspense,
-  lazy,
 } from "react";
 import { Icon } from "@/components/icons";
 import { FadeIn } from "./FadeIn";
@@ -41,14 +39,6 @@ const conditionLabel: Record<Condition, string> = {
   "UK USED": "UK used",
   REFURBISHED: "Refurbished",
 };
-
-/* ---------- Lazy-loaded 3D scene ---------- */
-
-const ProductAnatomyCanvas = lazy(() =>
-  import("./three/ProductAnatomyScene").then((m) => ({
-    default: m.ProductAnatomyCanvas,
-  })),
-);
 
 /* ---------- Specification data for the anatomy section ---------- */
 
@@ -219,10 +209,10 @@ function HeroCarousel({ products }: { products: FeaturedProduct[] }) {
       <div className="absolute inset-0 bg-gradient-to-t from-[#050607] via-transparent to-[#050607]/60" />
 
       {/* Content */}
-      <div className="relative mx-auto flex h-[100svh] max-w-[1400px] items-center px-5 md:px-8">
-        <div className="grid w-full grid-cols-1 items-center gap-8 md:grid-cols-2">
+      <div className="relative mx-auto flex h-[100svh] max-w-[1400px] items-center px-5 pt-20 md:px-8 md:pt-0">
+        <div className="grid w-full grid-cols-1 items-center gap-4 md:grid-cols-2 md:gap-8">
           {/* Left — text */}
-          <div className="relative z-10 flex flex-col gap-6 md:gap-8">
+          <div className="relative z-10 flex flex-col gap-5 md:gap-8">
             <div className="flex items-center gap-3">
               <span className="h-px w-8 bg-action" />
               <span className="text-[11px] font-bold uppercase tracking-[0.25em] text-action">
@@ -413,18 +403,6 @@ function ProductAnatomySection({
 }) {
   const sectionRef = useRef<HTMLDivElement>(null);
   const [scrollProgress, setScrollProgress] = useState(0);
-  const [webglSupported, setWebglSupported] = useState(true);
-
-  useEffect(() => {
-    try {
-      const canvas = document.createElement("canvas");
-      const gl =
-        canvas.getContext("webgl2") || canvas.getContext("webgl");
-      if (!gl) setWebglSupported(false);
-    } catch {
-      setWebglSupported(false);
-    }
-  }, []);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -453,28 +431,24 @@ function ProductAnatomySection({
   }, []);
 
   const deviceCount = devices.length;
-  const phasesPerDevice = 5;
-  const totalPhases = deviceCount * phasesPerDevice + 1;
 
   const getDeviceState = useCallback(
     (progress: number) => {
-      const phase = progress * totalPhases;
+      const phase = progress * deviceCount;
       const deviceIndex = Math.min(
-        Math.floor(phase / phasesPerDevice),
+        Math.floor(phase),
         deviceCount - 1,
       );
-      const localPhase = (phase % phasesPerDevice) / phasesPerDevice;
+      const localPhase = phase - deviceIndex;
 
       return {
         deviceIndex,
-        introProgress: smoothstep(0, 0.15, localPhase),
-        explodeProgress: smoothstep(0.3, 0.6, localPhase),
-        labelProgress: smoothstep(0.4, 0.65, localPhase),
-        reassembleProgress: smoothstep(0.7, 0.9, localPhase),
-        rawPhase: localPhase,
+        enterProgress: smoothstep(0, 0.2, localPhase),
+        labelProgress: smoothstep(0.25, 0.6, localPhase),
+        exitProgress: smoothstep(0.8, 1.0, localPhase),
       };
     },
-    [totalPhases, deviceCount],
+    [deviceCount],
   );
 
   const state = useMemo(
@@ -485,21 +459,11 @@ function ProductAnatomySection({
   const activeDevice = devices[state.deviceIndex];
   const specs = activeDevice ? DEVICE_SPECS[activeDevice.slug] : [];
 
-  const threeDevices = useMemo(
-    () =>
-      devices.map((d) => ({
-        slug: d.slug,
-        name: d.name,
-        kind: (d.kind || "phone") as "phone" | "laptop",
-        brand: d.brand,
-        specs: d.specs,
-        price: d.price,
-        image: d.image,
-      })),
-    [devices],
-  );
+  const scrollHeightVh = Math.max(300, deviceCount * 180);
 
-  const scrollHeightVh = Math.max(400, deviceCount * 220);
+  const imageScale = 1 + state.enterProgress * 0.15 - state.exitProgress * 0.3;
+  const imageRotY = state.enterProgress * 8 - state.exitProgress * 12;
+  const imageOpacity = state.enterProgress * (1 - state.exitProgress);
 
   return (
     <div
@@ -509,220 +473,194 @@ function ProductAnatomySection({
     >
       {/* Pinned viewport */}
       <div className="sticky top-0 h-[100svh] overflow-hidden">
-        {/* 3D Canvas */}
-        <div className="absolute inset-0">
-          {webglSupported ? (
-            <Suspense
-              fallback={
-                <div className="flex h-full items-center justify-center">
-                  <div className="h-8 w-8 animate-spin rounded-full border-2 border-action/20 border-t-action" />
-                </div>
-              }
-            >
-              <ProductAnatomyCanvas
-                devices={threeDevices}
-                scrollProgress={scrollProgress}
-              />
-            </Suspense>
-          ) : (
-            <FallbackAnatomyView
-              devices={devices}
-              scrollProgress={scrollProgress}
-            />
-          )}
+        {/* Ambient glow */}
+        <div className="absolute inset-0 pointer-events-none">
+          <div className="absolute left-1/2 top-1/2 h-[500px] w-[500px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-action/[0.03] blur-[160px]" />
         </div>
 
-        {/* HTML Overlay — labels and annotations */}
-        <div className="absolute inset-0 pointer-events-none">
-          <div className="relative mx-auto h-full max-w-[1400px] px-5 md:px-8">
-            {/* Section title */}
-            <div
-              className="absolute top-8 left-5 md:left-8 transition-all duration-700"
-              style={{
-                opacity: scrollProgress < 0.05 ? 1 : 0,
-                transform: `translateY(${scrollProgress > 0.05 ? -20 : 0}px)`,
-              }}
-            >
-              <div className="flex items-center gap-3">
-                <span className="h-px w-6 bg-action/40" />
-                <span className="text-[10px] font-bold uppercase tracking-[0.25em] text-action/50">
-                  Product Anatomy
-                </span>
-              </div>
-              <h2 className="mt-3 font-display text-[28px] font-bold tracking-[-0.04em] text-white/90 md:text-[40px]">
-                Inside every device
-              </h2>
-              <p className="mt-2 max-w-[360px] text-[14px] leading-relaxed text-white/35">
-                Scroll to explore the components that make each device exceptional.
-                Every unit tested in our lab.
-              </p>
+        <div className="relative mx-auto flex h-full max-w-[1400px] items-center px-5 md:px-8">
+          {/* Section title — only visible at start */}
+          <div
+            className="absolute top-8 left-5 md:left-8 z-10 transition-all duration-700"
+            style={{
+              opacity: scrollProgress < 0.04 ? 1 : 0,
+              transform: `translateY(${scrollProgress > 0.04 ? -20 : 0}px)`,
+            }}
+          >
+            <div className="flex items-center gap-3">
+              <span className="h-px w-6 bg-action/40" />
+              <span className="text-[10px] font-bold uppercase tracking-[0.25em] text-action/50">
+                Product Anatomy
+              </span>
             </div>
+            <h2 className="mt-3 font-display text-[28px] font-bold tracking-[-0.04em] text-white/90 md:text-[40px]">
+              Inside every device
+            </h2>
+            <p className="mt-2 max-w-[360px] text-[14px] leading-relaxed text-white/35">
+              Scroll to explore the components that make each device exceptional.
+              Every unit tested in our lab.
+            </p>
+          </div>
 
-            {/* Active device info */}
+          {/* Main content — product image center, info left, specs right */}
+          <div className="grid w-full grid-cols-1 items-center gap-6 md:grid-cols-[1fr_1.2fr_1fr]">
+            {/* Left — device info */}
             {activeDevice && (
               <div
-                className="absolute left-5 md:left-8 bottom-24 md:bottom-16 transition-all duration-500"
-                style={{
-                  opacity:
-                    state.introProgress > 0.5 && state.reassembleProgress < 0.8
-                      ? 1
-                      : 0,
-                }}
+                className="flex flex-col gap-3 transition-all duration-500 order-2 md:order-1"
+                style={{ opacity: imageOpacity }}
               >
                 <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-action/60">
                   {activeDevice.brand}
                 </span>
-                <h3 className="mt-1 font-display text-[24px] font-bold text-white md:text-[32px]">
+                <h3 className="font-display text-[24px] font-bold text-white md:text-[32px] leading-tight">
                   {activeDevice.name}
                 </h3>
-                <p className="mt-1 text-[13px] text-white/40">
+                <p className="text-[13px] text-white/40">
                   {activeDevice.specs}
                 </p>
-                <span className="mt-2 block num text-[20px] font-bold text-action">
+                <span className="num text-[22px] font-bold text-action">
                   {naira(activeDevice.price)}
                 </span>
-              </div>
-            )}
 
-            {/* Specification labels — right side */}
-            {specs && (
-              <div
-                className="absolute right-5 md:right-8 top-1/2 -translate-y-1/2 flex flex-col gap-5 max-w-[300px]"
-                style={{
-                  opacity: state.labelProgress,
-                  transform: `translateX(${(1 - state.labelProgress) * 40}px)`,
-                  transition: "opacity 0.6s, transform 0.6s",
-                }}
-              >
-                {specs.map((s, i) => {
-                  const delay = i * 0.08;
-                  const itemProgress = clamp(
-                    (state.labelProgress - delay) / (1 - delay),
-                    0,
-                    1,
-                  );
-                  return (
-                    <div
-                      key={s.label}
-                      className="flex items-start gap-3 transition-all duration-500"
-                      style={{
-                        opacity: itemProgress,
-                        transform: `translateX(${(1 - itemProgress) * 20}px)`,
-                      }}
-                    >
-                      {/* Leader line dot */}
-                      <div className="mt-2 flex items-center gap-2 shrink-0">
-                        <span className="h-1.5 w-1.5 rounded-full bg-action" />
-                        <span
-                          className="h-px bg-action/30"
-                          style={{
-                            width: `${itemProgress * 32}px`,
-                            transition: "width 0.5s",
-                          }}
-                        />
-                      </div>
-                      <div>
-                        <span className="text-[12px] font-bold text-white/90">
-                          {s.label}
-                        </span>
-                        <span className="ml-2 text-[11px] text-action/60">
-                          {s.spec}
-                        </span>
-                        <p className="mt-0.5 text-[11px] leading-relaxed text-white/35">
-                          {s.benefit}
-                        </p>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-
-            {/* Volt quality badge */}
-            <div
-              className="absolute right-5 md:right-8 bottom-24 md:bottom-16 transition-all duration-500"
-              style={{
-                opacity:
-                  state.explodeProgress > 0.5 && state.reassembleProgress < 0.5
-                    ? 0.9
-                    : 0,
-              }}
-            >
-              <div className="flex items-center gap-2 rounded-full bg-action/10 border border-action/20 px-4 py-2">
-                <Icon name="shield" size={14} className="text-action" />
-                <span className="text-[11px] font-bold text-action">
-                  Volt Lab Verified
-                </span>
-              </div>
-            </div>
-
-            {/* Progress indicator */}
-            <div className="absolute right-5 md:right-8 top-8 flex flex-col gap-2">
-              {devices.map((d, i) => (
-                <div key={d.slug} className="flex items-center gap-2">
-                  <span
-                    className={`block h-6 w-0.5 rounded-full transition-all duration-500 ${
-                      i === state.deviceIndex
-                        ? "bg-action"
-                        : i < state.deviceIndex
-                          ? "bg-white/20"
-                          : "bg-white/[0.08]"
-                    }`}
-                  />
-                  <span
-                    className={`text-[10px] font-bold transition-all duration-300 ${
-                      i === state.deviceIndex
-                        ? "text-white/60"
-                        : "text-white/15"
-                    }`}
-                  >
-                    {d.name}
+                <div
+                  className="mt-3 flex items-center gap-2 rounded-full bg-action/10 border border-action/20 px-4 py-2 w-fit transition-all duration-500"
+                  style={{ opacity: state.labelProgress }}
+                >
+                  <Icon name="shield" size={14} className="text-action" />
+                  <span className="text-[11px] font-bold text-action">
+                    Volt Lab Verified
                   </span>
                 </div>
-              ))}
+              </div>
+            )}
+
+            {/* Center — product image with 3D perspective transforms */}
+            <div
+              className="relative flex items-center justify-center order-1 md:order-2"
+              style={{ perspective: "1200px" }}
+            >
+              {devices.map((d, i) => {
+                const isActive = i === state.deviceIndex;
+                return (
+                  <div
+                    key={d.slug}
+                    className="absolute inset-0 flex items-center justify-center transition-all duration-700"
+                    style={{
+                      opacity: isActive ? imageOpacity : 0,
+                      transform: isActive
+                        ? `scale(${imageScale}) rotateY(${imageRotY}deg)`
+                        : i < state.deviceIndex
+                          ? "scale(0.7) rotateY(-30deg) translateX(-40%)"
+                          : "scale(0.7) rotateY(30deg) translateX(40%)",
+                      transformStyle: "preserve-3d",
+                      pointerEvents: isActive ? "auto" : "none",
+                    }}
+                  >
+                    <div className="relative h-[320px] w-[320px] sm:h-[380px] sm:w-[380px] md:h-[440px] md:w-[440px]">
+                      {/* Glow behind product */}
+                      <div
+                        className="absolute inset-[-20%] rounded-full blur-[80px] transition-opacity duration-700"
+                        style={{
+                          background: "radial-gradient(circle, rgba(200,245,66,0.06) 0%, transparent 70%)",
+                          opacity: isActive ? state.labelProgress : 0,
+                        }}
+                      />
+                      <Image
+                        src={d.image}
+                        alt={d.name}
+                        fill
+                        sizes="(max-width: 768px) 320px, 440px"
+                        className="object-contain drop-shadow-[0_20px_60px_rgba(0,0,0,0.5)]"
+                      />
+                      {/* Shadow on ground */}
+                      <div className="absolute -bottom-8 left-1/2 h-4 w-2/3 -translate-x-1/2 rounded-full bg-black/30 blur-xl" />
+                    </div>
+                  </div>
+                );
+              })}
             </div>
+
+            {/* Right — specification labels */}
+            <div
+              className="flex flex-col gap-4 max-w-[300px] order-3 transition-all duration-600"
+              style={{
+                opacity: state.labelProgress * (1 - state.exitProgress),
+                transform: `translateX(${(1 - state.labelProgress) * 30}px)`,
+              }}
+            >
+              {(specs || []).map((s, i) => {
+                const delay = i * 0.1;
+                const itemProgress = clamp(
+                  (state.labelProgress - delay) / (1 - delay),
+                  0,
+                  1,
+                );
+                return (
+                  <div
+                    key={s.label}
+                    className="flex items-start gap-3 transition-all duration-500"
+                    style={{
+                      opacity: itemProgress,
+                      transform: `translateX(${(1 - itemProgress) * 16}px)`,
+                    }}
+                  >
+                    <div className="mt-2 flex items-center gap-2 shrink-0">
+                      <span className="h-1.5 w-1.5 rounded-full bg-action" />
+                      <span
+                        className="h-px bg-action/30"
+                        style={{ width: `${itemProgress * 28}px` }}
+                      />
+                    </div>
+                    <div>
+                      <span className="text-[12px] font-bold text-white/90">
+                        {s.label}
+                      </span>
+                      <span className="ml-2 text-[11px] text-action/60">
+                        {s.spec}
+                      </span>
+                      <p className="mt-0.5 text-[11px] leading-relaxed text-white/35">
+                        {s.benefit}
+                      </p>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Progress indicator */}
+          <div className="absolute right-5 md:right-8 top-8 flex flex-col gap-2">
+            {devices.map((d, i) => (
+              <div key={d.slug} className="flex items-center gap-2">
+                <span
+                  className={`block h-6 w-0.5 rounded-full transition-all duration-500 ${
+                    i === state.deviceIndex
+                      ? "bg-action"
+                      : i < state.deviceIndex
+                        ? "bg-white/20"
+                        : "bg-white/[0.08]"
+                  }`}
+                />
+                <span
+                  className={`text-[10px] font-bold transition-all duration-300 ${
+                    i === state.deviceIndex
+                      ? "text-white/60"
+                      : "text-white/15"
+                  }`}
+                >
+                  {d.name}
+                </span>
+              </div>
+            ))}
           </div>
         </div>
 
-        {/* Bottom gradient — transitions to next section */}
+        {/* Bottom gradient */}
         <div
           className="absolute bottom-0 left-0 right-0 h-32 bg-gradient-to-t from-ground to-transparent pointer-events-none"
           style={{
             opacity: scrollProgress > 0.95 ? (scrollProgress - 0.95) * 20 : 0,
-          }}
-        />
-      </div>
-    </div>
-  );
-}
-
-/* ---------- Fallback for no WebGL ---------- */
-
-function FallbackAnatomyView({
-  devices,
-  scrollProgress,
-}: {
-  devices: FeaturedProduct[];
-  scrollProgress: number;
-}) {
-  const deviceIndex = Math.min(
-    Math.floor(scrollProgress * devices.length * 1.2),
-    devices.length - 1,
-  );
-  const d = devices[deviceIndex];
-  if (!d) return null;
-
-  return (
-    <div className="flex h-full items-center justify-center p-8">
-      <div className="relative h-[400px] w-[400px]">
-        <Image
-          src={d.image}
-          alt={d.name}
-          fill
-          className="object-contain drop-shadow-[0_20px_60px_rgba(0,0,0,0.6)]"
-          style={{
-            transform: `rotateY(${scrollProgress * 30}deg) scale(${1 + scrollProgress * 0.2})`,
-            transition: "transform 0.3s",
           }}
         />
       </div>
