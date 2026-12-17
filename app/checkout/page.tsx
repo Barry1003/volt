@@ -142,7 +142,7 @@ export default function CheckoutPage() {
       <main className="flex min-h-screen flex-col items-center justify-center gap-3 px-6 text-center">
         <h1 className="font-display text-2xl font-bold">There’s nothing to check out</h1>
         <p className="font-medium text-muted">Add a phone or laptop to your cart first.</p>
-        <Link href="/" className="btn btn-primary mt-2 px-6 py-3.5 text-sm">
+        <Link href="/shop" className="btn btn-primary mt-2 px-6 py-3.5 text-sm">
           Browse gadgets
         </Link>
       </main>

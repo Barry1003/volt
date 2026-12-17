@@ -117,7 +117,7 @@ export function Booked() {
           <button onClick={addToCalendar} className="btn btn-primary flex-1 py-4 text-base">
             Add to calendar
           </button>
-          <Link href="/" className="btn btn-outline flex-1 py-4 text-base">
+          <Link href="/shop" className="btn btn-outline flex-1 py-4 text-base">
             Back to the shop
           </Link>
         </div>

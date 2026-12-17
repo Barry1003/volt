@@ -81,7 +81,7 @@ export default function AccountPage() {
             <section className="card flex flex-col px-5 py-5 md:px-7 md:py-6">
               <h2 className="mb-3 font-display text-lg font-semibold tracking-[-0.02em] md:text-xl">Orders</h2>
               {orders.length === 0 ? (
-                <Empty text="No orders yet." href="/" cta="Browse gadgets" />
+                <Empty text="No orders yet." href="/shop" cta="Browse gadgets" />
               ) : (
                 <ul className="flex flex-col">
                   {orders.map((o, k) => (

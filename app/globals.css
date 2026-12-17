@@ -357,6 +357,15 @@ body {
 @keyframes vt-fade-out { to { opacity: 0; } }
 @keyframes vt-rise-in { from { opacity: 0; transform: translateY(8px); } }
 
+/* Hero scroll-line pulse for the scroll indicator */
+@keyframes scroll-line {
+  0% { transform: translateY(-100%); }
+  100% { transform: translateY(200%); }
+}
+.scroll-line-anim {
+  animation: scroll-line 1.8s var(--ease-out-soft) infinite;
+}
+
 /* A cart item flying to the cart icon (see lib/motion.ts) */
 .fly-to-cart {
   position: fixed;

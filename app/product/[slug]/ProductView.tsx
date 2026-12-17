@@ -109,7 +109,7 @@ export function ProductView({ product: p, related, stock, onSale = true }: { pro
       />
       <main className="mx-auto flex w-full max-w-[1440px] flex-col gap-10 px-4 pb-36 pt-2 md:gap-14 md:px-8 md:pb-20 md:pt-6">
         <nav aria-label="Breadcrumb" className="hidden items-center gap-2 text-[13px] font-medium text-muted-2 md:flex">
-          <Link href="/" className="hover:text-ink">Explore</Link>/
+          <Link href="/shop" className="hover:text-ink">Explore</Link>/
           <Link href={`/?cat=${p.kind === "phone" ? "phones" : "laptops"}`} className="hover:text-ink">
             {p.kind === "phone" ? "Phones" : "Laptops"}
           </Link>

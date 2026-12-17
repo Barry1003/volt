@@ -74,7 +74,7 @@ export function Explore({ products }: { products: Product[] }) {
 
   const setCat = (id: string) => {
     if (id === "repair") return router.push("/repairs");
-    router.replace(id === "all" ? "/" : `/?cat=${id}`, { scroll: false });
+    router.replace(id === "all" ? "/shop" : `/shop?cat=${id}`, { scroll: false });
   };
 
   const list = useMemo(() => {
@@ -134,6 +134,7 @@ export function Explore({ products }: { products: Product[] }) {
         </label>
 
         <HeroCarousel products={products} />
+
 
         {/* Shop header */}
         <section className="flex flex-col gap-4 md:gap-5">

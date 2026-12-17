@@ -36,7 +36,7 @@ export default function CartPage() {
           <h1 className="flex items-baseline gap-3.5 font-display text-[40px] font-bold tracking-[-0.03em]">
             Your cart <span className="num font-sans text-base font-medium tracking-normal text-muted-2">{plural(count, "item")}</span>
           </h1>
-          <Link href="/" className="flex items-center gap-1.5 text-sm font-bold text-accent">
+          <Link href="/shop" className="flex items-center gap-1.5 text-sm font-bold text-accent">
             <Icon name="left" size={16} strokeWidth={2} /> Continue shopping
           </Link>
         </div>
@@ -50,7 +50,7 @@ export default function CartPage() {
             </span>
             <h2 className="font-display text-xl font-semibold">Your cart is empty</h2>
             <p className="text-[15px] font-medium text-muted">Phones and laptops you add will show here.</p>
-            <Link href="/" className="btn btn-primary mt-2 px-6 py-3.5 text-sm">
+            <Link href="/shop" className="btn btn-primary mt-2 px-6 py-3.5 text-sm">
               Browse gadgets
             </Link>
           </div>

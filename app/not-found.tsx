@@ -13,7 +13,7 @@ export default function NotFound() {
         The page you’re looking for doesn’t exist or has been moved.
       </p>
       <div className="mt-2 flex gap-3">
-        <Link href="/" className="btn btn-primary px-6 py-3.5 text-sm">
+        <Link href="/shop" className="btn btn-primary px-6 py-3.5 text-sm">
           Back to the shop
         </Link>
       </div>

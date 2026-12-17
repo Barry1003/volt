@@ -53,6 +53,14 @@ const paths = {
   zoomOut: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5M8 11h6"/>',
   grip: '<circle cx="9" cy="6" r="1" fill="currentColor"/><circle cx="15" cy="6" r="1" fill="currentColor"/><circle cx="9" cy="12" r="1" fill="currentColor"/><circle cx="15" cy="12" r="1" fill="currentColor"/><circle cx="9" cy="18" r="1" fill="currentColor"/><circle cx="15" cy="18" r="1" fill="currentColor"/>',
   compass: '<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>',
+  menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
+  link: '<path d="M10 13a5 5 0 0 0 7.5.5l2-2a5 5 0 0 0-7-7l-1.5 1.5M14 11a5 5 0 0 0-7.5-.5l-2 2a5 5 0 0 0 7 7l1.5-1.5"/>',
+  globe: '<circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8"/><path d="M12 3c-2.4 2.7-3.6 5.7-3.6 9s1.2 6.3 3.6 9c2.4-2.7 3.6-5.7 3.6-9s-1.2-6.3-3.6-9"/>',
+  mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 5 9-5"/>',
+  users: '<circle cx="9" cy="8" r="3.5"/><path d="M3 21c1.2-3.5 3.5-5 6-5s4.8 1.5 6 5"/><circle cx="17.5" cy="8.5" r="2.5"/><path d="M21 21c-1-2.8-2.5-4-4.5-4"/>',
+  clock2: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 3.5"/>',
+  sparkle: '<path d="M12 2l2 7h7l-5.5 4 2 7L12 16l-5.5 4 2-7L3 9h7z"/>',
+  zap: '<path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/>',
 } as const;
 
 export type IconName = keyof typeof paths;

@@ -88,7 +88,7 @@ export default function TrackPage() {
           <Link href="/order/demo/track" className="btn btn-primary px-6 py-3.5 text-sm">
             Open a sample order
           </Link>
-          <Link href="/" className="btn btn-outline px-6 py-3.5 text-sm">
+          <Link href="/shop" className="btn btn-outline px-6 py-3.5 text-sm">
             Back to the shop
           </Link>
         </div>
