@@ -397,3 +397,10 @@ body {
   }
   .draw-check path { stroke-dashoffset: 0; }
 }
+
+
+@keyframes volt-hero-in { from { opacity: 0; translate: 16px 0; } to { opacity: 1; translate: 0 0; } }
+.volt-hero-enter { animation: volt-hero-in 550ms ease-out both; }
+.volt-carousel-layer { opacity: 0; translate: -24px 0; scale: .96; pointer-events: none; transition: opacity 650ms ease, translate 750ms cubic-bezier(.2,.8,.2,1), scale 750ms cubic-bezier(.2,.8,.2,1); }
+.volt-carousel-active { opacity: 1; translate: 0 0; scale: 1; }
+@media (prefers-reduced-motion: reduce) { .volt-carousel-layer { translate: none; scale: 1; transform: none !important; } }
