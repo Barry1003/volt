@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useCallback, useEffect, useRef, useState, ViewTransition } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "./icons";
+import "./storefront.css";
 
 /**
  * The product's photos, each shown whole: never cropped, never zoomed into one corner.
@@ -73,6 +74,7 @@ export function ProductGallery({
   };
   const key = (e: React.KeyboardEvent) => {
     if (multi && (e.key === "ArrowRight" || e.key === "ArrowLeft")) {
+      e.preventDefault();
       go(e.key === "ArrowRight" ? 1 : -1);
       setHint(false);
     } else if (e.key === "Enter" || e.key === " ") {
@@ -82,8 +84,8 @@ export function ProductGallery({
   };
 
   return (
-    <div className="flex min-w-0 flex-1 flex-col gap-3 md:gap-3.5">
-      <div ref={stageRef} className="relative h-[360px] overflow-hidden rounded-[24px] border border-line bg-plate md:h-[620px]">
+    <div className="sf-gallery flex min-w-0 flex-col">
+      <div ref={stageRef} className="sf-gallery-stage relative overflow-hidden">
         <ViewTransition name={`photo-${slug}`} share="product-photo">
           <div
             className="absolute inset-0 cursor-grab touch-pan-y select-none outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink active:cursor-grabbing"
@@ -114,7 +116,7 @@ export function ProductGallery({
                   src={src}
                   alt=""
                   fill
-                  priority={k === 0}
+                  loading={k === 0 ? "eager" : "lazy"}
                   draggable={false}
                   sizes="(min-width: 1024px) 60vw, 100vw"
                   className={`pointer-events-none object-contain p-[7%] mix-blend-multiply md:p-[6%] ${k === at ? "opacity-100" : "opacity-0"} ${multi && !dragging ? "transition-opacity duration-200" : ""}`}
@@ -137,7 +139,7 @@ export function ProductGallery({
           </>
         )}
 
-        <span className="pointer-events-none absolute bottom-3.5 left-1/2 flex -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-[8px] border border-line bg-surface px-3 py-2 text-[13px] font-semibold md:bottom-5">
+        <span className="sf-gallery-hint pointer-events-none absolute bottom-3.5 left-1/2 flex -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-[8px] border border-line bg-surface px-3 py-2 text-[13px] font-semibold md:bottom-5">
           {multi && hint ? (
             <>
               <Icon name="rotate" size={16} />
@@ -156,7 +158,7 @@ export function ProductGallery({
         </span>
       </div>
 
-      <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 md:mx-0 md:gap-3 md:px-0" role="group" aria-label="Photos">
+      <div className="sf-gallery-thumbs no-scrollbar flex overflow-x-auto" role="group" aria-label="Photos">
         {photos.map((src, k) => (
           <button
             key={src}
@@ -198,6 +200,7 @@ function Lightbox({ photos, alt, index, setIndex, close }: { photos: string[]; a
   const drag = useRef<{ x: number; y: number; px: number; py: number; moved: boolean } | null>(null);
   const [panning, setPanning] = useState(false);
   const closeBtn = useRef<HTMLButtonElement>(null);
+  const dialog = useRef<HTMLDivElement>(null);
   const go = useCallback(
     (d: number) => {
       setZoom(null);
@@ -220,8 +223,16 @@ function Lightbox({ photos, alt, index, setIndex, close }: { photos: string[]; a
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") close();
-      if (e.key === "ArrowRight" && n > 1) go(1);
-      if (e.key === "ArrowLeft" && n > 1) go(-1);
+      if (e.key === "ArrowRight" && n > 1) { e.preventDefault(); go(1); }
+      if (e.key === "ArrowLeft" && n > 1) { e.preventDefault(); go(-1); }
+      if (e.key === "Tab") {
+        const controls = dialog.current?.querySelectorAll<HTMLButtonElement>("button:not([disabled])");
+        if (!controls?.length) return;
+        const first = controls[0];
+        const last = controls[controls.length - 1];
+        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+        if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -233,7 +244,7 @@ function Lightbox({ photos, alt, index, setIndex, close }: { photos: string[]; a
   };
 
   return createPortal(
-    <div role="dialog" aria-modal="true" aria-label={`${alt} photos`} className="fixed inset-0 z-[70] flex animate-fade-in flex-col bg-ground">
+    <div ref={dialog} role="dialog" aria-modal="true" aria-label={`${alt} photos`} className="fixed inset-0 z-[70] flex animate-fade-in flex-col bg-ground">
       <div className="flex items-center justify-between gap-3 px-4 py-3 md:px-6">
         <span className="num text-sm font-semibold text-muted">
           {alt} · {index + 1} / {n}
@@ -285,7 +296,7 @@ function Lightbox({ photos, alt, index, setIndex, close }: { photos: string[]; a
             transition: panning ? "none" : "transform 300ms cubic-bezier(.2,.8,.2,1)",
           }}
         >
-          <Image key={photos[index]} src={photos[index]} alt={`${alt}, photo ${index + 1} of ${n}`} fill sizes="100vw" quality={90} draggable={false} className="pointer-events-none object-contain p-4 mix-blend-multiply md:p-10" />
+          <Image key={photos[index]} src={photos[index]} alt={`${alt}, photo ${index + 1} of ${n}`} fill sizes="100vw" loading="eager" draggable={false} className="pointer-events-none object-contain p-4 mix-blend-multiply md:p-10" />
         </div>
         {n > 1 && (
           <>

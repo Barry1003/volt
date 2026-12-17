@@ -10,6 +10,7 @@ import { Footer, MobileTabBar, SEARCH_EVENT, SiteHeader } from "./chrome";
 import { HeroCarousel } from "./HeroCarousel";
 import { Icon, IconName } from "./icons";
 import { ProductCard } from "./ProductCard";
+import "./storefront.css";
 
 const categories: { id: string; label: string; icon?: IconName; soon?: boolean }[] = [
   { id: "all", label: "All" },
@@ -54,6 +55,7 @@ export function Explore({ products }: { products: Product[] }) {
   const [f, setF] = useState<Filters>(emptyFilters);
   const [sort, setSort] = useState("popular");
   const [sheet, setSheet] = useState(false);
+  const closeSheet = useCallback(() => setSheet(false), []);
   const [page, setPage] = useState({ key: "", n: PAGE });
   const mobileSearch = useRef<HTMLInputElement>(null);
   const deskSearch = useRef<HTMLInputElement>(null);
@@ -116,9 +118,11 @@ export function Explore({ products }: { products: Product[] }) {
   return (
     <Catalogue.Provider value={products}>
       <SiteHeader mobileHome />
-      <main className="mx-auto flex w-full max-w-[1440px] flex-col gap-6 px-4 pb-32 pt-3 md:gap-10 md:px-8 md:pb-20 md:pt-7">
+      <main className="sf-main mx-auto flex w-full flex-col">
+        {cat === "all" && params.get("focus") !== "search" && <HeroCarousel products={products} />}
+
         {/* mobile search */}
-        <label className="flex h-12 items-center gap-2.5 rounded-[10px] border border-line bg-surface pl-3.5 pr-1 md:hidden">
+        <label className="sf-mobile-search flex h-12 items-center gap-2.5 border-line pr-1 md:hidden">
           <Icon name="search" size={18} className="text-muted-2" />
           <input
             ref={mobileSearch}
@@ -133,21 +137,21 @@ export function Explore({ products }: { products: Product[] }) {
           </button>
         </label>
 
-        <HeroCarousel products={products} />
 
         {/* Shop header */}
-        <section className="flex flex-col gap-4 md:gap-5">
+        <section id="shop" className="sf-shop-heading flex flex-col gap-4 md:gap-5">
           <div className="flex items-end justify-between gap-4">
             <div className="flex flex-col gap-1.5">
+              <p className="sf-eyebrow">THE EVERYDAY COLLECTION</p>
               <h1 className="flex items-baseline gap-3 font-display text-[26px] font-bold tracking-[-0.03em] md:text-[40px]">
-                {titles[cat] ?? "All gadgets"}
+                {titles[cat] ?? "Find your next everyday."}
                 <span className="num font-sans text-[13px] font-medium tracking-normal text-muted-2 md:text-[15px]">
                   {list.length} {list.length === 1 ? "product" : "products"}
                 </span>
               </h1>
             </div>
             <div className="hidden items-center gap-3 md:flex">
-              <label className="hidden h-11 items-center gap-2 rounded-[10px] border border-line bg-surface px-3.5 md:flex">
+              <label className="sf-search hidden h-11 items-center gap-2 px-1 md:flex">
                 <Icon name="search" size={16} className="text-muted-2" />
                 <input
                   ref={deskSearch}
@@ -158,10 +162,9 @@ export function Explore({ products }: { products: Product[] }) {
                   className="w-44 bg-transparent text-sm font-medium outline-none placeholder:text-faint"
                 />
               </label>
-              <SortSelect sort={sort} setSort={setSort} />
             </div>
           </div>
-          <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 md:mx-0 md:px-0 md:gap-2.5">
+          <div className="sf-categories no-scrollbar flex overflow-x-auto">
             {categories.map((c) => (
               <button key={c.id} type="button" aria-pressed={cat === c.id} onClick={() => setCat(c.id)} className={`chip ${c.soon ? "opacity-60" : ""}`}>
                 {c.icon && <Icon name={c.icon} size={16} />}
@@ -170,38 +173,13 @@ export function Explore({ products }: { products: Product[] }) {
               </button>
             ))}
           </div>
-          {/* mobile toolbar */}
-          <div className="flex items-center gap-2 md:hidden">
-            <button type="button" onClick={() => setSheet(true)} className="flex h-11 items-center gap-2 rounded-[10px] border border-line bg-surface px-3.5 text-[14px] font-semibold">
-              <Icon name="sliders" size={16} />
-              Filters
-              {activeChips.length > 0 && (
-                <span className="grid h-5 min-w-5 place-items-center rounded-[6px] bg-ink px-1 text-xs text-white">{activeChips.length}</span>
-              )}
-            </button>
-            <SortSelect sort={sort} setSort={setSort} grow />
-          </div>
         </section>
 
-        <div className="flex items-start gap-8">
-          {/* Sidebar */}
-          <aside className="sticky top-[100px] hidden w-[260px] shrink-0 md:block">
-            <div className="card flex flex-col gap-6 p-[22px]">
-              <div className="flex items-center justify-between">
-                <h2 className="font-display text-[17px] font-semibold">Filters</h2>
-                <button type="button" onClick={() => setF(emptyFilters)} className="text-[13px] font-bold text-accent">
-                  Clear all
-                </button>
-              </div>
-              <FilterControls f={f} setF={setF} />
-              <Link href="/repairs" className="flex flex-col gap-2.5 rounded-[10px] border border-line p-4 transition-colors duration-150 hover:border-black/25">
-                <Icon name="wrench" size={20} />
-                <span className="text-sm font-bold leading-5">Device acting up? We fix it in 24 hrs.</span>
-                <span className="text-[13px] font-bold text-accent">Book a repair →</span>
-              </Link>
-            </div>
-          </aside>
-
+        <div className="sf-shop-tools">
+          <button type="button" onClick={() => setSheet(true)} className="sf-filter-button" aria-haspopup="dialog"><Icon name="sliders" size={15} /> Filter collection {activeChips.length > 0 && <span className="num">({activeChips.length})</span>}</button>
+          <SortSelect sort={sort} setSort={setSort} />
+        </div>
+        <div className="flex items-start">
           {/* Results */}
           <section className="flex min-w-0 flex-1 flex-col gap-4 md:gap-6" aria-live="polite">
             {activeChips.length > 0 && (
@@ -218,9 +196,9 @@ export function Explore({ products }: { products: Product[] }) {
             {list.length === 0 ? (
               <EmptyResults cat={cat} reset={() => { setF(emptyFilters); setQ(""); setCat("all"); }} />
             ) : (
-              <div className="grid grid-cols-2 gap-4 md:grid-cols-2 md:gap-6 lg:grid-cols-3">
+              <div className="sf-grid grid">
                 {visible.map((p, idx) => (
-                  <Fragmented key={p.slug} p={p} idx={idx} />
+                  <ProductCard key={p.slug} product={p} priority={idx < 4} />
                 ))}
               </div>
             )}
@@ -245,24 +223,12 @@ export function Explore({ products }: { products: Product[] }) {
             )}
           </section>
         </div>
+        <RepairPromo className="sf-repair flex" />
       </main>
       <Footer />
       <MobileTabBar />
-      {sheet && <FilterSheet f={f} setF={setF} count={list.length} close={() => setSheet(false)} />}
+      {sheet && <FilterSheet f={f} setF={setF} count={list.length} close={closeSheet} />}
     </Catalogue.Provider>
-  );
-}
-
-/** Renders a card, and slots the repair promo in after the first row. */
-function Fragmented({ p, idx }: { p: Product; idx: number }) {
-  return (
-    <>
-      <div className="animate-fade-up" style={{ animationDelay: `${(idx % 6) * 50}ms` }}>
-        <ProductCard product={p} priority={idx < 3} />
-      </div>
-      {idx === 2 && <RepairPromo className="hidden lg:flex" />}
-      {idx === 3 && <RepairPromo className="flex lg:hidden" />}
-    </>
   );
 }
 
@@ -336,7 +302,7 @@ function EmptyResults({ cat, reset }: { cat: string; reset: () => void }) {
 
 function SortSelect({ sort, setSort, grow }: { sort: string; setSort: (s: string) => void; grow?: boolean }) {
   return (
-    <label className={`relative flex h-11 items-center gap-2 rounded-[10px] border border-line bg-surface pl-3.5 pr-3 text-[14px] ${grow ? "flex-1" : ""}`}>
+    <label className={`sf-sort relative flex h-11 items-center gap-2 pl-3.5 text-[14px] ${grow ? "flex-1" : ""}`}>
       <span className="hidden font-medium text-muted-2 md:inline">Sort:</span>
       <span className="font-semibold">{sorts.find((s) => s.id === sort)?.label}</span>
       <Icon name="down" size={16} className="ml-auto text-muted-2" />
@@ -472,19 +438,33 @@ function FilterControls({ f, setF, chips = false }: { f: Filters; setF: React.Di
 }
 
 function FilterSheet({ f, setF, count, close }: { f: Filters; setF: React.Dispatch<React.SetStateAction<Filters>>; count: number; close: () => void }) {
+  const panel = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && close();
+    const was = document.activeElement as HTMLElement | null;
+    const overflow = document.body.style.overflow;
+    panel.current?.querySelector<HTMLButtonElement>("button")?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") close();
+      if (e.key !== "Tab") return;
+      const controls = panel.current?.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex="0"]');
+      if (!controls?.length) return;
+      const first = controls[0];
+      const last = controls[controls.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    };
     window.addEventListener("keydown", onKey);
     document.body.style.overflow = "hidden";
     return () => {
       window.removeEventListener("keydown", onKey);
-      document.body.style.overflow = "";
+      document.body.style.overflow = overflow;
+      was?.focus();
     };
   }, [close]);
   return (
-    <div className="fixed inset-0 z-50 md:hidden" role="dialog" aria-modal="true" aria-label="Filters">
-      <button aria-label="Close filters" onClick={close} className="absolute inset-0 animate-fade-in bg-ink/55" />
-      <div className="absolute inset-x-0 bottom-0 flex max-h-[88vh] animate-slide-up flex-col rounded-t-[16px] bg-white">
+    <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label="Filters">
+      <button tabIndex={-1} aria-label="Close filters" onClick={close} className="absolute inset-0 animate-fade-in bg-ink/55" />
+      <div ref={panel} className="absolute inset-x-0 bottom-0 flex max-h-[88vh] animate-slide-up flex-col rounded-t-[12px] bg-white md:inset-y-0 md:left-auto md:right-0 md:max-h-none md:w-[440px] md:rounded-none">
         <div className="flex flex-col gap-3 px-5 pt-3">
           <span className="mx-auto h-[5px] w-10 rounded-full bg-black/15" />
           <div className="flex items-center justify-between">

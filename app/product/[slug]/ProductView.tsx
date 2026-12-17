@@ -19,6 +19,7 @@ import { flyToCart } from "@/lib/motion";
 import { useWishlist } from "@/lib/wishlist";
 import { inStock, type Stock, stockKey } from "@/lib/units";
 import { shortDate } from "@/lib/dates";
+import "@/components/storefront.css";
 
 /**
  * product: built in or added in the console, with its uploaded photos (lib/catalogue.ts).
@@ -107,7 +108,7 @@ export function ProductView({ product: p, related, stock, onSale = true }: { pro
           </>
         }
       />
-      <main className="mx-auto flex w-full max-w-[1440px] flex-col gap-10 px-4 pb-36 pt-2 md:gap-14 md:px-8 md:pb-20 md:pt-6">
+      <main className="sf-product-main mx-auto flex w-full flex-col">
         <nav aria-label="Breadcrumb" className="hidden items-center gap-2 text-[13px] font-medium text-muted-2 md:flex">
           <Link href="/" className="hover:text-ink">Explore</Link>/
           <Link href={`/?cat=${p.kind === "phone" ? "phones" : "laptops"}`} className="hover:text-ink">
@@ -116,7 +117,7 @@ export function ProductView({ product: p, related, stock, onSale = true }: { pro
           /<span>{p.brand}</span>/<span className="font-bold text-ink">{p.name}</span>
         </nav>
 
-        <div className="flex flex-col gap-6 lg:flex-row lg:gap-10">
+        <div className="sf-product-layout flex flex-col lg:flex-row">
           {/* Gallery: every photo shown whole; drag to turn the device round through them */}
           <ProductGallery
             key={p.slug}
@@ -139,20 +140,20 @@ export function ProductView({ product: p, related, stock, onSale = true }: { pro
           />
 
           {/* Buy panel */}
-          <div className="flex w-full flex-col gap-6 lg:w-[516px] lg:shrink-0">
+          <div className="sf-buy-panel flex flex-col lg:shrink-0">
             <div className="flex flex-col gap-2 md:gap-2.5">
               <div className="flex items-center gap-2.5">
                 <span className="label">{p.brand}</span>
                 <StockNote left={left} onSale={onSale} />
               </div>
-              <h1 className="font-display text-[28px] font-bold tracking-[-0.03em] md:text-[40px]">{p.name}</h1>
+              <h1 className="sf-product-name font-display">{p.name}</h1>
               <p className="text-sm font-medium text-muted md:text-[15px]">
                 {storage} · {p.colors[color].name} · {p.kind === "phone" ? "Unlocked, works on all networks" : p.specs.split(" · ").slice(0, 2).join(" · ")}
               </p>
               <div className="flex flex-wrap items-center gap-3">
                 <RollingNumber value={naira(price)} className="num font-display text-2xl font-bold md:text-[32px]" />
                 {old > price && <span className="num text-sm font-medium text-faint line-through md:text-base">{naira(old)}</span>}
-                {old > price && <span className="num tag bg-ink text-white">You save {naira(old - price)}</span>}
+                {old > price && <span className="sf-price-saving num tag">Save {naira(old - price)}</span>}
               </div>
             </div>
             <hr className="border-black/[0.08]" />
@@ -178,8 +179,8 @@ export function ProductView({ product: p, related, stock, onSale = true }: { pro
               </p>
               {showGrades && (
                 <div className="animate-fade-up rounded-[10px] bg-surface p-4 text-[15px] leading-6 text-ink-2 ring-1 ring-line">
-                  Every device passes our 40-point lab check. <b>Brand new</b> is sealed with the maker's warranty. <b>Excellent</b> looks
-                  new and keeps 90% or more battery health. <b>Good</b> has light marks you'll only see up close and 85% or more battery
+                  Every device passes our 40-point lab check. <b>Brand new</b> is sealed with the maker’s warranty. <b>Excellent</b> looks
+                  new and keeps 90% or more battery health. <b>Good</b> has light marks you’ll only see up close and 85% or more battery
                   health. Used devices carry our own 6-month warranty.
                 </div>
               )}
@@ -417,7 +418,7 @@ function Row({ icon, title, sub, border }: { icon: IconName; title: string; sub:
 
 function Panel({ title, id, children }: { title: string; id?: string; children: React.ReactNode }) {
   return (
-    <section id={id} className="card flex scroll-mt-24 flex-col gap-4 px-5 py-6 md:px-7 md:py-7">
+    <section id={id} className="flex scroll-mt-24 flex-col gap-5 border-t border-line py-6 md:py-8">
       <h2 className="font-display text-xl font-semibold tracking-[-0.02em] md:text-[22px]">{title}</h2>
       {children}
     </section>
@@ -445,7 +446,7 @@ function Anatomy({ image, items, name, kind }: { image: string; items: [string, 
   const right = items.slice(3);
   const w = kind === "phone" ? 380 : 560;
   return (
-    <section className="relative overflow-hidden rounded-[24px] border border-line bg-surface px-4 pb-6 pt-8 md:px-10 md:pb-12 md:pt-11">
+    <section className="sf-anatomy relative overflow-hidden px-4 pb-6 pt-8 md:px-10 md:pb-12 md:pt-11">
       <div className="flex flex-col items-center gap-2.5 text-center">
         <p className="label">Anatomy</p>
         <h2 className="font-display text-[22px] font-bold leading-tight tracking-[-0.02em] md:text-[34px]">Every part checked before it reaches you</h2>

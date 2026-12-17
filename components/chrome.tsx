@@ -11,19 +11,10 @@ import { localPhone } from "@/lib/validate";
 import { useWishlist } from "@/lib/wishlist";
 import { Icon, IconName } from "./icons";
 import { RollingNumber } from "./RollingNumber";
+import "./storefront.css";
 
 export function Logo({ size = "md" }: { size?: "md" | "sm" }) {
-  const box = size === "md" ? "h-[34px] w-[34px] rounded-[10px]" : "h-[30px] w-[30px] rounded-[9px]";
-  return (
-    <Link href="/" className="flex items-center gap-2.5" aria-label="volt. home">
-      <span className={`grid place-items-center bg-action text-on-action ${box}`}>
-        <Icon name="bolt" size={size === "md" ? 18 : 16} />
-      </span>
-      <span className={`font-display font-bold tracking-[-0.03em] ${size === "md" ? "text-[22px]" : "text-[20px]"}`}>
-        volt.
-      </span>
-    </Link>
-  );
+  return <Link href="/" className={`sf-logo font-display ${size === "sm" ? "!text-[28px]" : ""}`} aria-label="volt. home">volt<span className="sf-logo-dot">.</span></Link>;
 }
 
 export function IconButton({
@@ -54,7 +45,7 @@ export function IconButton({
       ) : null}
     </>
   );
-  const cls = `relative grid h-11 w-11 place-items-center rounded-[10px] border border-line bg-surface text-ink transition-colors duration-150 hover:border-black/25 ${className}`;
+  const cls = `sf-icon-button relative grid h-11 w-11 place-items-center rounded-[10px] border border-line bg-surface text-ink transition-colors duration-150 hover:border-black/25 ${className}`;
   return href ? (
     <Link href={href} aria-label={label} className={cls} data-cart-target={cartTarget || undefined}>
       {inner}
@@ -129,22 +120,15 @@ export function SiteHeader({ mobileHome = false }: { mobileHome?: boolean }) {
   return (
     <header
       style={{ viewTransitionName: "site-header" }}
-      className={`sticky top-0 z-40 border-b border-line bg-ground ${mobileHome ? "" : "hidden md:block"}`}
+      className={`sf-header sticky top-0 z-40 border-b border-line ${mobileHome ? "" : "hidden md:block"}`}
     >
-      <div className="mx-auto flex h-[64px] max-w-[1440px] items-center justify-between px-4 md:h-[76px] md:px-8">
+      <div className="sf-header-inner mx-auto flex items-center justify-between">
         <Logo />
         <Suspense fallback={<span />}>
           <NavLinks />
         </Suspense>
         <div className="flex items-center gap-2 md:gap-3">
-          <Link
-            href="/?focus=search"
-            className="hidden h-11 items-center gap-2.5 rounded-[10px] border border-line bg-surface pl-3.5 pr-2.5 text-sm font-medium text-muted-2 transition-colors duration-150 hover:border-black/25 xl:flex"
-          >
-            <Icon name="search" size={18} className="text-muted-2" />
-            <span className="w-[190px] whitespace-nowrap">Search phones, laptops…</span>
-            <kbd className="rounded-[6px] border border-line px-1.5 py-0.5 font-sans text-xs font-semibold text-muted-2">⌘K</kbd>
-          </Link>
+          <Link href="/?focus=search" aria-label="Search phones and laptops" className="sf-header-search"><Icon name="search" size={19} /></Link>
           <IconButton icon="heart" label={`Saved, ${slugs.length} ${slugs.length === 1 ? "item" : "items"}`} href="/?cat=saved" badge={slugs.length} className="hidden sm:grid" />
           <IconButton icon="cart" label={`Cart, ${count} ${count === 1 ? "item" : "items"}`} href="/cart" badge={count} cartTarget />
           <AccountButton />
@@ -173,7 +157,7 @@ export function MobileBar({
 }) {
   const router = useRouter();
   return (
-    <div style={{ viewTransitionName: "mobile-bar" }} className="sticky top-0 z-40 flex items-center gap-3 border-b border-line bg-ground px-4 py-2.5 md:hidden">
+    <div style={{ viewTransitionName: "mobile-bar" }} className="sf-mobile-bar sticky top-0 z-40 flex items-center gap-3 border-b border-line bg-ground px-4 py-2.5 md:hidden">
       {back && (
         <button
           type="button"
@@ -200,17 +184,9 @@ export function Footer({ room = "tabs" }: { room?: keyof typeof ROOM }) {
   const head = "text-[13px] font-bold text-white/50";
   const link = "flex min-h-11 items-center text-[15px] font-semibold text-white/80 transition-colors duration-150 hover:text-white md:min-h-9";
   return (
-    <footer className="mt-auto bg-ink text-white [&_:focus-visible]:outline-white">
-      <div className={`mx-auto flex max-w-[1440px] flex-col gap-8 px-4 pt-8 md:px-8 md:pb-10 md:pt-10 ${ROOM[room]}`}>
-        <div className="flex flex-col gap-1.5">
-          <span className="flex items-center gap-2">
-            <span className="grid h-[26px] w-[26px] place-items-center rounded-[8px] bg-action text-on-action">
-              <Icon name="bolt" size={14} />
-            </span>
-            <span className="font-display text-xl font-bold tracking-[-0.03em]">volt.</span>
-          </span>
-          <span className="max-w-[320px] text-[15px] text-white/70">Phones, laptops and repairs, checked in our own lab.</span>
-        </div>
+    <footer className="sf-footer mt-auto bg-ink text-white [&_:focus-visible]:outline-white">
+      <div className={`sf-footer-inner mx-auto flex flex-col md:pb-10 ${ROOM[room]}`}>
+        <div className="sf-footer-intro"><Link href="/" aria-label="volt. home" className="sf-footer-brand">volt<span className="text-action">.</span></Link><p className="sf-footer-tagline">Better tech.<br />For the life you live.</p></div>
         <div className="grid grid-cols-2 gap-x-6 gap-y-7 md:grid-cols-4">
           <nav aria-label="Shop" className="flex flex-col">
             <h2 className={`${head} pb-1`}>Shop</h2>
@@ -315,7 +291,7 @@ function TabBar() {
   return (
     <nav
       aria-label="Tabs"
-      className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
+      className="sf-mobile-tabs fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
     >
       {tabs.map((t) => (
         <Link
@@ -345,7 +321,7 @@ function TabBar() {
 export function MobileActionBar({ children, aboveTabs = false }: { children: React.ReactNode; aboveTabs?: boolean }) {
   return (
     <div
-      className={`fixed inset-x-0 z-40 border-t border-line bg-surface px-4 pt-3 md:hidden ${aboveTabs ? "bottom-[calc(57px+env(safe-area-inset-bottom))] pb-3" : "bottom-0 pb-[max(16px,env(safe-area-inset-bottom))]"}`}
+      className={`sf-mobile-action fixed inset-x-0 z-40 border-t border-line bg-surface px-4 pt-3 md:hidden ${aboveTabs ? "bottom-[calc(57px+env(safe-area-inset-bottom))] pb-3" : "bottom-0 pb-[max(16px,env(safe-area-inset-bottom))]"}`}
     >
       {children}
     </div>

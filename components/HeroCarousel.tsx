@@ -2,231 +2,87 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
-import { useCart } from "@/lib/cart";
-import { defaultGrade, heroSlides, naira, type Product } from "@/lib/data";
-import { useReducedMotion } from "@/lib/persisted";
+import { useEffect, useRef } from "react";
+import { naira, type Product } from "@/lib/data";
 import { Icon } from "./icons";
+import "./storefront.css";
 
-const SLIDE_MS = 4500;
-/** Device width on desktop per slide, so the spec lines can reach the device edge. */
-const deviceW: Record<string, number> = { "macbook-pro-14-m3": 560, "iphone-15-pro-max": 340, "galaxy-s24-ultra": 440 };
-const stagger = [0, 22, 0, 44];
-
-/** products: what is on sale; a slide whose product is off sale is left out. */
+/** A schematic phone, not a teardown photograph of any particular model. */
 export function HeroCarousel({ products }: { products: Product[] }) {
-  const getProduct = (slug: string) => products.find((p) => p.slug === slug);
-  const slides = heroSlides.filter((s) => getProduct(s.slug));
-  const [i, setI] = useState(0);
-  const [paused, setPaused] = useState(false);
-  // Autoplay stops for good once someone picks a slide, and never runs with reduced motion.
-  const [stopped, setStopped] = useState(false);
-  const reduced = useReducedMotion();
-  const lit = true;
-  const touchX = useRef<number | null>(null);
-  const router = useRouter();
-  const { add } = useCart();
-  const n = slides.length;
+  const scene = useRef<HTMLElement>(null);
+  const phone = products.find((p) => p.slug === "iphone-15-pro-max") ?? products.find((p) => p.kind === "phone");
 
   useEffect(() => {
-    if (!lit || paused || stopped || reduced) return;
-    const t = setTimeout(() => setI((v) => (v + 1) % n), SLIDE_MS);
-    return () => clearTimeout(t);
-  }, [lit, paused, stopped, reduced, i, n]);
+    const el = scene.current;
+    if (!el) return;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let frame = 0;
+    const draw = () => {
+      frame = 0;
+      const rect = el.getBoundingClientRect();
+      const sticky = el.firstElementChild as HTMLElement | null;
+      const top = sticky ? parseFloat(getComputedStyle(sticky).top) || 0 : 0;
+      const range = Math.max(1, el.offsetHeight - (sticky?.offsetHeight ?? window.innerHeight));
+      const progress = Math.max(0, Math.min(1, (top - rect.top) / range));
+      // Open in the first half, inspect, then close into a complete device.
+      const spread = reduced.matches ? 0.55 : progress < 0.5 ? 0.12 + progress * 1.76 : Math.max(0, 1 - (progress - 0.58) / 0.42);
+      el.style.setProperty("--spread", String(Math.min(1, spread)));
+      el.style.setProperty("--progress", String(progress));
+    };
+    const schedule = () => { if (!frame) frame = requestAnimationFrame(draw); };
+    draw();
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule);
+    reduced.addEventListener("change", schedule);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
+      reduced.removeEventListener("change", schedule);
+    };
+  }, []);
 
-  const go = (d: number) => {
-    setStopped(true);
-    setI((v) => (v + d + n) % n);
-  };
-  const show = (idx: number) => {
-    setStopped(true);
-    setI(idx);
-  };
-
-  const buyNow = (slug: string) => {
-    const p = getProduct(slug);
-    if (!p) return;
-    add(
-      {
-        slug: p.slug,
-        name: p.name,
-        brand: p.brand,
-        kind: p.kind,
-        variant: `${p.colors[0].name} · ${p.storage}`,
-        grade: defaultGrade(p.condition),
-        price: p.price,
-        image: p.image,
-        care: false,
-      },
-      { silent: true },
-    );
-    router.push("/cart");
-  };
-
-  if (!n) return null;
   return (
-    <section
-      aria-roledescription="carousel"
-      aria-label="Trending this week"
-      onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => setPaused(false)}
-      onFocus={() => setPaused(true)}
-      onBlur={() => setPaused(false)}
-      onTouchStart={(e) => (touchX.current = e.touches[0].clientX)}
-      onTouchEnd={(e) => {
-        if (touchX.current == null) return;
-        const dx = e.changedTouches[0].clientX - touchX.current;
-        if (Math.abs(dx) > 40) go(dx < 0 ? 1 : -1);
-        touchX.current = null;
-      }}
-      className="relative h-[560px] overflow-hidden rounded-[24px] border border-line bg-surface lg:h-[600px]"
-    >
-      {slides.map((s, idx) => {
-        const on = lit && idx === i;
-        const w = deviceW[s.slug] ?? 440;
-        return (
-          <div
-            key={s.slug}
-            aria-hidden={!on}
-            inert={!on}
-            className={`absolute inset-0 transition-opacity duration-700 ${on ? "opacity-100" : "pointer-events-none opacity-0"}`}
-          >
-            {/* ---------- Desktop layout ---------- */}
-            <div className="hidden lg:block">
-              <div
-                className="absolute top-[70px] h-[430px] transition-[transform,opacity] duration-[420ms] ease-[cubic-bezier(.2,.8,.2,1)]"
-                style={{ left: `calc(45% - ${w / 2}px)`, width: w, transform: on ? "none" : "translateX(24px)", opacity: on ? 1 : 0 }}
-              >
-                <Image src={s.image} alt={s.name} fill priority={idx === 0} sizes="560px" className="object-contain drop-shadow-[0_24px_30px_rgba(0,0,0,0.14)]" />
-              </div>
-
-              <ul className="absolute top-[110px] flex flex-col gap-9" style={{ left: 48, width: `calc(45% - ${w / 2}px - 48px + 56px)` }}>
-                {s.specs.map(([k, v], si) => (
-                  <li
-                    key={k}
-                    className="flex items-center gap-3 transition-[transform,opacity] duration-[280ms] ease-[cubic-bezier(.2,.8,.2,1)]"
-                    style={{
-                      paddingLeft: stagger[si],
-                      transform: on ? "none" : "translateX(-12px)",
-                      opacity: on ? 1 : 0,
-                      transitionDelay: on ? `${200 + si * 30}ms` : "0ms",
-                    }}
-                  >
-                    <div className="shrink-0 rounded-[10px] border border-line bg-surface px-3.5 py-2.5">
-                      <p className="text-xs font-semibold text-muted-2">{k}</p>
-                      <p className="text-[15px] font-semibold">{v}</p>
-                    </div>
-                    {/* the leader line draws from the label to the device */}
-                    <span
-                      className="h-px flex-1 origin-left bg-ink/30 transition-transform duration-[420ms] ease-[cubic-bezier(.2,.8,.2,1)]"
-                      style={{ transform: on ? "scaleX(1)" : "scaleX(0)", transitionDelay: on ? `${300 + si * 30}ms` : "0ms" }}
-                    />
-                    <span className="h-2 w-2 shrink-0 rounded-full bg-ink ring-4 ring-surface" />
-                  </li>
-                ))}
-              </ul>
-
-              <div
-                className="absolute right-16 top-1/2 flex w-[340px] flex-col gap-[18px] transition-[transform,opacity] duration-[420ms] ease-[cubic-bezier(.2,.8,.2,1)]"
-                style={{ opacity: on ? 1 : 0, transform: `translateY(-56%) translateX(${on ? 0 : 16}px)`, transitionDelay: on ? "120ms" : "0ms" }}
-              >
-                <span className="label">{s.eyebrow}</span>
-                <h2 className="font-display text-[44px] font-bold leading-[1.1] tracking-[-0.03em]">{s.name}</h2>
-                <p className="font-medium text-muted">{s.subtitle}</p>
-                <p className="flex items-center gap-2 text-[13px] font-medium text-muted">
-                  <Icon name="shield" size={16} />
-                  {s.condition}
-                </p>
-                <p className="flex items-baseline gap-3">
-                  <span className="num font-display text-[34px] font-bold">{naira(s.price)}</span>
-                  <span className="num text-[15px] font-medium text-faint line-through">{naira(s.old)}</span>
-                </p>
-                <div className="flex gap-3">
-                  <button onClick={() => buyNow(s.slug)} className="btn btn-primary px-6 py-[15px] text-[15px]">
-                    Buy now <Icon name="arrow" size={18} strokeWidth={2} />
-                  </button>
-                  <Link href={`/product/${s.slug}`} className="btn btn-outline px-6 py-[15px] text-[15px]">
-                    View details
-                  </Link>
-                </div>
-              </div>
-            </div>
-
-            {/* ---------- Mobile layout ---------- */}
-            <div className="flex h-full flex-col px-4 pb-10 pt-4 lg:hidden">
-              <span className="label">{s.eyebrow.split(" · ")[0]}</span>
-              <div
-                className="relative mx-auto mt-2 h-[190px] w-full transition-[transform,opacity] duration-[420ms] ease-[cubic-bezier(.2,.8,.2,1)]"
-                style={{ transform: on ? "none" : "translateX(24px)", opacity: on ? 1 : 0 }}
-              >
-                <Image src={s.image} alt={s.name} fill priority={idx === 0} sizes="90vw" className="object-contain drop-shadow-[0_16px_22px_rgba(0,0,0,0.14)]" />
-              </div>
-              <ul className="mt-4 grid grid-cols-2 gap-2">
-                {s.specs.map(([k, v], si) => (
-                  <li
-                    key={k}
-                    className="rounded-[10px] border border-line bg-surface px-3 py-2 transition-[transform,opacity] duration-[280ms]"
-                    style={{ opacity: on ? 1 : 0, transform: on ? "none" : "translateY(8px)", transitionDelay: on ? `${150 + si * 30}ms` : "0ms" }}
-                  >
-                    <p className="text-xs font-semibold text-muted-2">{k}</p>
-                    <p className="line-clamp-2 text-[12.5px] font-semibold leading-[16px]">{v}</p>
-                  </li>
-                ))}
-              </ul>
-              <h2 className="mt-4 font-display text-2xl font-bold tracking-[-0.03em]">{s.name}</h2>
-              <div className="mt-2 flex items-center justify-between">
-                <span className="num font-display text-[22px] font-bold">{naira(s.price)}</span>
-                <button onClick={() => buyNow(s.slug)} className="btn btn-primary px-4 py-3 text-[13px]">
-                  Buy now <Icon name="arrow" size={14} strokeWidth={2} />
-                </button>
-              </div>
-            </div>
+    <>
+      <section ref={scene} className="sf-hero" aria-label="Inside the volt lab">
+        <div className="sf-hero-sticky">
+          <div className="sf-hero-topline"><span>GOOD TECH. THOROUGHLY CHECKED.</span><span>LAGOS, NIGERIA <span className="sf-status-dot" /></span></div>
+          <div className="sf-hero-copy">
+            <p className="sf-eyebrow">A closer look. A better buy.</p>
+            <h2>Good tech.<br />Nothing<br /><span>to hide.</span></h2>
+            <p>Great on the outside. Checked on the inside. Discover phones and laptops that earn their place in your everyday.</p>
+            <a href="#shop" className="sf-button sf-button-dark">Shop the collection <Icon name="arrow" size={17} /></a>
+            <span className="sf-hero-scroll"><span className="sf-scroll-line" /> Scroll to look inside</span>
           </div>
-        );
-      })}
-
-      {/* Controls */}
-      <div className={`absolute bottom-6 left-12 hidden items-center gap-5 transition-opacity duration-700 lg:flex ${lit ? "opacity-100" : "opacity-30"}`}>
-        {slides.map((s, idx) => (
-          <button key={s.slug} onClick={() => show(idx)} className="flex min-h-11 w-[150px] flex-col justify-center gap-2 text-left" aria-label={`Show ${s.name}`} aria-current={idx === i}>
-            <span className="relative h-0.5 w-full overflow-hidden rounded bg-black/10">
-              {lit && idx < i && <span className="absolute inset-0 bg-ink" />}
-              {lit && idx === i && (
-                <span
-                  key={`${i}-${paused}`}
-                  className="absolute inset-0 origin-left bg-ink"
-                  style={stopped || reduced ? undefined : { animation: `progress ${SLIDE_MS}ms linear forwards`, animationPlayState: paused ? "paused" : "running" }}
-                />
-              )}
-            </span>
-            <span className="flex gap-2 text-[13px] font-semibold">
-              <span className={lit && idx === i ? "text-ink" : "text-muted-2"}>{s.name}</span>
-            </span>
-          </button>
-        ))}
+          <div className="sf-phone-scene" role="img" aria-label="Illustrated phone with a display, circuit board, battery and speakers separating for a 40-point inspection, then reassembling as you scroll.">
+            <span className="sf-orbit sf-orbit-one" /><span className="sf-orbit sf-orbit-two" />
+            <div className="sf-phone-shadow" />
+            <div className="sf-phone-assembly" aria-hidden="true">
+              <div className="sf-phone-layer sf-phone-back"><div className="sf-coil" /><span className="sf-back-mark">v.</span><i className="sf-side-button" /><i className="sf-side-button sf-side-button-two" /></div>
+              <div className="sf-phone-layer sf-phone-board">
+                <div className="sf-board-traces" />
+                <div className="sf-camera-cluster"><i /><i /><i /><b /></div>
+                <div className="sf-chip sf-chip-main"><span>volt.</span><small>LAB CHECKED</small></div>
+                <div className="sf-chip sf-chip-small" />
+                <div className="sf-board-contacts">{Array.from({ length: 10 }, (_, i) => <i key={i} />)}</div>
+              </div>
+              <div className="sf-phone-layer sf-phone-battery"><span className="sf-battery-plus">+</span><Icon name="bolt" size={35} /><strong>Power for<br />your everyday.</strong><small>RECHARGEABLE LI-ION<br />BATTERY HEALTH CHECKED</small><span className="sf-battery-marks">↻ &nbsp; + &nbsp; −</span></div>
+              <div className="sf-phone-layer sf-speaker"><i /><i /><i /><i /><i /><i /><i /><i /></div>
+              <div className="sf-phone-layer sf-phone-display"><div className="sf-screen-art"><span /><span /><span /></div><div className="sf-screen-island" /><div className="sf-screen-type"><small>BUILT FOR YOUR EVERYDAY</small><strong>hello.</strong><span>All good. Inside and out.</span></div><div className="sf-screen-home" /></div>
+            </div>
+            <div className="sf-part-label sf-part-display"><b>01</b><span>Display & touch<small>Every pixel. Every response.</small></span></div>
+            <div className="sf-part-label sf-part-board"><b>02</b><span>Performance<small>Board, cameras & connections.</small></span></div>
+            <div className="sf-part-label sf-part-battery"><b>03</b><span>Battery health<small>Power you can count on.</small></span></div>
+            <span className="sf-schematic-note">AN ILLUSTRATED LOOK INSIDE</span>
+          </div>
+          <div className="sf-hero-bottom"><div><strong className="num">40</strong><span>points checked.<br />One less thing to worry about.</span></div><p>From the first touch to the last charge.<br /><span>That’s the volt. standard.</span></p><div className="sf-progress"><span /></div></div>
+        </div>
+      </section>
+      <div className="sf-hero-product">
+        <span className="sf-check-mark"><Icon name="check" size={21} /></span>
+        <div className="sf-hero-product-copy"><p className="sf-eyebrow">Back together. Ready for you.</p><h3>Checked with care. Chosen with confidence.</h3></div>
+        {phone ? <Link href={`/product/${phone.slug}`} className="sf-hero-product-link"><span className="sf-hero-product-photo"><Image src={phone.image} alt="" fill sizes="64px" className="object-contain" /></span><span>{phone.name}<small className="num">{naira(phone.price)}</small></span><Icon name="arrow" size={20} /></Link> : <a href="#shop" className="sf-button sf-button-dark">Explore the collection <Icon name="arrow" size={17} /></a>}
       </div>
-      <div className={`absolute bottom-5 right-12 hidden gap-2.5 transition-opacity lg:flex ${lit ? "opacity-100" : "opacity-30"}`}>
-        <button onClick={() => go(-1)} aria-label="Previous" className="grid h-11 w-11 place-items-center rounded-[10px] border border-line bg-surface transition-colors duration-150 hover:border-black/25">
-          <Icon name="left" size={18} strokeWidth={2} />
-        </button>
-        <button onClick={() => go(1)} aria-label="Next" className="grid h-11 w-11 place-items-center rounded-[10px] border border-line bg-surface transition-colors duration-150 hover:border-black/25">
-          <Icon name="right" size={18} strokeWidth={2} />
-        </button>
-      </div>
-      <div className="absolute bottom-0 left-2 flex lg:hidden">
-        {slides.map((s, idx) => (
-          <button key={s.slug} onClick={() => show(idx)} aria-label={`Show ${s.name}`} aria-current={idx === i} className="grid h-11 w-11 place-items-center">
-            <span className="h-1 w-8 overflow-hidden rounded-full bg-black/15">
-              <span
-                className="block h-full origin-left rounded-full bg-ink transition-transform duration-[280ms] ease-[cubic-bezier(.2,.8,.2,1)]"
-                style={{ transform: `scaleX(${idx === i ? 1 : 0})` }}
-              />
-            </span>
-          </button>
-        ))}
-      </div>
-
-    </section>
+    </>
   );
 }
