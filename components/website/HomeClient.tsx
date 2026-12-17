@@ -31,33 +31,6 @@ const conditionLabel: Record<Condition, string> = {
   REFURBISHED: "Refurbished",
 };
 
-const HERO_IMAGES = [
-  {
-    src: "/products/iphone-15-pro-max.webp",
-    alt: "iPhone 15 Pro Max",
-    style: { right: "8%", top: "18%", width: "18%", height: "52%" },
-    dx: 180, dy: -120, rot: 15, scale: 1.4,
-  },
-  {
-    src: "/products/galaxy-s24-ultra.webp",
-    alt: "Galaxy S24 Ultra",
-    style: { right: "28%", top: "22%", width: "16%", height: "48%" },
-    dx: -100, dy: -160, rot: -12, scale: 1.3,
-  },
-  {
-    src: "/products/macbook-air-m2.webp",
-    alt: "MacBook Air M2",
-    style: { right: "5%", bottom: "10%", width: "32%", height: "30%" },
-    dx: 220, dy: 180, rot: 8, scale: 1.5,
-  },
-  {
-    src: "/products/pixel-8-pro.webp",
-    alt: "Pixel 8 Pro",
-    style: { right: "38%", bottom: "15%", width: "14%", height: "35%" },
-    dx: -150, dy: 200, rot: -18, scale: 1.2,
-  },
-];
-
 const TRUST = [
   { icon: "lab" as const, num: "40+", label: "Point test", desc: "Every device checked" },
   { icon: "shield" as const, num: "6mo", label: "Warranty", desc: "On UK used devices" },
@@ -106,7 +79,7 @@ export function HomeClient({
 }) {
   return (
     <main className="flex flex-col">
-      <HeroSection />
+      <HeroSection product={featured[0]} />
       <TrustStrip />
       <FeaturedSection products={featured} />
       <CategoryShowcase phones={phones} laptops={laptops} />
@@ -116,140 +89,34 @@ export function HomeClient({
   );
 }
 
-function HeroSection() {
+function HeroSection({ product }: { product?: FeaturedProduct }) {
   const wrapRef = useRef<HTMLElement>(null);
   const p = useHeroScroll(wrapRef);
-
-  const ease = p * p;
-  const textOpacity = Math.max(0, 1 - p * 2.2);
-  const textY = -ease * 100;
-  const bgScale = 1 + ease * 0.15;
-  const overlayOpacity = p * 0.8;
-  const scrollIndicatorOpacity = Math.max(0, 1 - p * 5);
-
   return (
-    <section ref={wrapRef} className="relative h-[200vh]">
-      <div className="sticky top-0 h-[100svh] overflow-hidden bg-ink">
-        {/* Ambient glow */}
-        <div
-          className="absolute inset-0 pointer-events-none"
-          style={{
-            background: `radial-gradient(ellipse 70% 50% at 60% 45%, rgba(200,245,66,${0.07 * (1 - p)}) 0%, transparent 70%)`,
-            transform: `scale(${bgScale})`,
-          }}
-        />
-
-        {/* Floating product images — fly outward on scroll */}
-        {HERO_IMAGES.map((img, idx) => (
-          <div
-            key={idx}
-            className="absolute pointer-events-none will-change-transform hidden md:block"
-            style={{
-              ...img.style,
-              transform: `translate(${ease * img.dx}px, ${ease * img.dy}px) rotate(${ease * img.rot}deg) scale(${1 + ease * (img.scale - 1)})`,
-              opacity: Math.max(0, 1 - p * 2.5),
-            }}
-          >
-            <Image
-              src={img.src}
-              alt={img.alt}
-              fill
-              priority={idx < 2}
-              sizes="(max-width: 768px) 0px, 30vw"
-              className="object-contain drop-shadow-[0_20px_60px_rgba(0,0,0,0.5)]"
-            />
+    <section ref={wrapRef} className="relative isolate overflow-hidden bg-[#101214] text-white">
+      <div className="mx-auto grid min-h-[680px] max-w-[1440px] items-center gap-8 px-6 py-14 md:grid-cols-[0.85fr_1.15fr] md:px-12 lg:min-h-[760px] lg:px-20">
+        <div className="relative z-10 flex flex-col items-start gap-6">
+          <span className="flex items-center gap-3 text-xs font-bold uppercase tracking-[0.22em] text-action"><span className="h-px w-9 bg-action" /> Volt / Devices</span>
+          <h1 className="text-[clamp(3.4rem,7vw,7.5rem)] font-bold leading-[0.92] tracking-[-0.075em]">Technology.<br/><span className="text-action">Recharged.</span></h1>
+          <p className="max-w-[380px] text-base leading-relaxed text-white/75 md:text-lg">Discover new and UK used devices, inspected for quality. Find your next upgrade with Volt.</p>
+          <div className="flex flex-wrap gap-3">
+            <Link href="/shop" className="btn btn-primary px-7 py-4">Explore devices <Icon name="arrow" size={18}/></Link>
+            <Link href="/about" className="btn border border-white/40 px-7 py-4 text-white">Meet Volt</Link>
           </div>
-        ))}
-
-        {/* Mobile hero image — single centered product */}
-        <div
-          className="absolute right-4 top-[20%] w-[45%] h-[45%] md:hidden pointer-events-none"
-          style={{
-            opacity: Math.max(0, 1 - p * 2.5),
-            transform: `translateY(${ease * -60}px) scale(${1 + ease * 0.3})`,
-          }}
-        >
-          <Image
-            src="/products/iphone-15-pro-max.webp"
-            alt=""
-            fill
-            priority
-            sizes="45vw"
-            className="object-contain drop-shadow-[0_20px_40px_rgba(0,0,0,0.5)]"
-          />
         </div>
-
-        {/* Gradient overlays */}
-        <div className="absolute inset-0 bg-gradient-to-r from-ink via-ink/80 to-ink/30 md:to-transparent" />
-        <div className="absolute inset-0 bg-gradient-to-t from-ink/90 via-transparent to-ink/20" />
-
-        {/* White overlay that fades in as hero explodes out */}
-        <div
-          className="absolute inset-0 bg-ground pointer-events-none"
-          style={{ opacity: overlayOpacity }}
-        />
-
-        {/* Hero text */}
-        <div className="relative mx-auto flex h-full max-w-[1280px] items-center px-5 md:px-8">
-          <div
-            className="flex max-w-[640px] flex-col gap-7 will-change-transform"
-            style={{
-              transform: `translateY(${textY}px)`,
-              opacity: textOpacity,
-            }}
-          >
-            <div className="flex items-center gap-3">
-              <span className="h-px w-8 bg-action" />
-              <span className="text-[12px] font-bold uppercase tracking-[0.2em] text-action">
-                Lab tested devices
-              </span>
+        {product && <div className="relative flex min-w-0 flex-col">
+          <div className="relative aspect-[5/4] overflow-hidden bg-[#1b1e21]">
+            <span aria-hidden="true" className="absolute left-5 top-4 text-[10px] font-semibold tracking-[0.2em] text-white/60">01 / FEATURED DEVICE</span>
+            <div className="absolute inset-[8%] motion-reduce:!transform-none" style={{transform: `translateY(${p * -32}px) scale(${1 + p * 0.08})`}}>
+              <Image src={product.image} alt={product.name} fill priority sizes="(min-width: 768px) 55vw, 90vw" className="object-contain drop-shadow-[0_24px_32px_rgba(0,0,0,0.45)]"/>
             </div>
-
-            <h1 className="font-display text-[40px] font-bold leading-[1.02] tracking-[-0.045em] text-white sm:text-[56px] md:text-[72px] lg:text-[82px]">
-              Upgrade
-              <br />
-              smarter.
-              <br />
-              <span className="text-action">Save bigger.</span>
-            </h1>
-
-            <p className="text-[16px] leading-[1.7] text-white/50 md:text-[19px] max-w-[440px]">
-              UK used and brand new phones and laptops — every one tested in our own lab, graded honestly, and backed by warranty.
-            </p>
-
-            <div className="flex flex-wrap gap-3 pt-1">
-              <Link
-                href="/shop"
-                className="group inline-flex h-[56px] items-center gap-3 rounded-full bg-action px-8 text-[15px] font-bold text-on-action transition-all duration-300 hover:shadow-[0_8px_32px_rgba(200,245,66,0.3)] hover:-translate-y-0.5"
-              >
-                Browse deals
-                <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-on-action/10 transition-transform duration-300 group-hover:translate-x-0.5">
-                  <Icon name="arrow" size={14} strokeWidth={2.5} />
-                </span>
-              </Link>
-              <Link
-                href="/about"
-                className="inline-flex h-[56px] items-center gap-2 rounded-full border border-white/12 px-7 text-[15px] font-semibold text-white/80 transition-all duration-300 hover:bg-white/[0.06] hover:border-white/20 hover:text-white"
-              >
-                Our story
-              </Link>
-            </div>
+            <span aria-hidden="true" className="absolute bottom-5 right-5 text-[10px] tracking-[0.18em] text-white/60">VOLT / SELECT</span>
           </div>
-        </div>
-
-        {/* Scroll indicator */}
-        <div
-          className="absolute bottom-10 left-1/2 -translate-x-1/2 flex flex-col items-center gap-3"
-          style={{ opacity: scrollIndicatorOpacity }}
-        >
-          <span className="text-[10px] font-bold uppercase tracking-[0.25em] text-white/30">
-            Scroll
-          </span>
-          <div className="relative h-10 w-px overflow-hidden rounded-full">
-            <span className="absolute inset-0 bg-white/10" />
-            <span className="absolute left-0 w-full h-[40%] bg-action/60 rounded-full scroll-line-anim" />
-          </div>
-        </div>
+          <Link href={`/product/${product.slug}`} className="flex items-center justify-between gap-4 border-b border-white/20 py-5">
+            <div><p className="text-xs uppercase tracking-widest text-white/60">{product.brand}</p><p className="mt-1 text-xl font-semibold">{product.name}</p><p className="num mt-1 text-action">{naira(product.price)}</p></div>
+            <Icon name="arrow" size={24}/>
+          </Link>
+        </div>}
       </div>
     </section>
   );
@@ -315,7 +182,7 @@ function FeaturedSection({ products }: { products: FeaturedProduct[] }) {
             <FadeIn key={p.slug} delay={idx * 80}>
               <Link
                 href={`/product/${p.slug}`}
-                className="group flex flex-col overflow-hidden rounded-[20px] border border-line bg-ground/50 transition-all duration-500 hover:-translate-y-1.5 hover:shadow-xl hover:shadow-black/[0.06]"
+                className="group flex flex-col overflow-hidden rounded-none border-b border-line bg-ground/50 transition-all duration-500 hover:-translate-y-1.5 hover:shadow-xl hover:shadow-black/[0.06]"
               >
                 <div className="relative aspect-square overflow-hidden p-6">
                   <Image
@@ -375,7 +242,7 @@ function CategoryShowcase({ phones, laptops }: { phones: MiniProduct[]; laptops:
                 </p>
                 <Link
                   href="/shop?cat=phones"
-                  className="group mt-2 inline-flex w-fit items-center gap-2.5 rounded-full bg-ink px-6 py-3 text-[13px] font-bold text-white transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg"
+                  className="group mt-2 inline-flex w-fit items-center gap-2.5 rounded-[6px] bg-ink px-6 py-3 text-[13px] font-bold text-white transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg"
                 >
                   Browse phones
                   <Icon name="arrow" size={14} strokeWidth={2} className="transition-transform duration-200 group-hover:translate-x-0.5" />
@@ -386,13 +253,13 @@ function CategoryShowcase({ phones, laptops }: { phones: MiniProduct[]; laptops:
                   <Link
                     key={p.slug}
                     href={`/product/${p.slug}`}
-                    className="group flex w-[200px] shrink-0 flex-col overflow-hidden rounded-[18px] border border-line bg-surface transition-all duration-500 hover:-translate-y-1.5 hover:shadow-lg md:w-auto md:flex-1"
+                    className="group flex w-[200px] shrink-0 flex-col overflow-hidden rounded-none border-b border-line bg-surface transition-all duration-500 hover:-translate-y-1.5 hover:shadow-lg md:w-auto md:flex-1"
                   >
                     <div className="relative aspect-square overflow-hidden p-4">
                       <Image src={p.image} alt={p.name} fill sizes="200px" className="object-contain p-2 transition-transform duration-700 ease-[cubic-bezier(0.2,0.8,0.2,1)] group-hover:scale-110" />
                     </div>
                     <div className="flex flex-col gap-1 border-t border-line/50 p-3.5">
-                      <span className="text-[14px] font-bold truncate">{p.name}</span>
+                      <span className="text-[14px] font-bold line-clamp-2">{p.name}</span>
                       <span className="num text-[15px] font-bold text-ink">{naira(p.price)}</span>
                     </div>
                   </Link>
@@ -418,7 +285,7 @@ function CategoryShowcase({ phones, laptops }: { phones: MiniProduct[]; laptops:
                 </p>
                 <Link
                   href="/shop?cat=laptops"
-                  className="group mt-2 inline-flex w-fit items-center gap-2.5 rounded-full bg-ink px-6 py-3 text-[13px] font-bold text-white transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg"
+                  className="group mt-2 inline-flex w-fit items-center gap-2.5 rounded-[6px] bg-ink px-6 py-3 text-[13px] font-bold text-white transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg"
                 >
                   Browse laptops
                   <Icon name="arrow" size={14} strokeWidth={2} className="transition-transform duration-200 group-hover:translate-x-0.5" />
@@ -429,13 +296,13 @@ function CategoryShowcase({ phones, laptops }: { phones: MiniProduct[]; laptops:
                   <Link
                     key={p.slug}
                     href={`/product/${p.slug}`}
-                    className="group flex w-[200px] shrink-0 flex-col overflow-hidden rounded-[18px] border border-line bg-surface transition-all duration-500 hover:-translate-y-1.5 hover:shadow-lg md:w-auto md:flex-1"
+                    className="group flex w-[200px] shrink-0 flex-col overflow-hidden rounded-none border-b border-line bg-surface transition-all duration-500 hover:-translate-y-1.5 hover:shadow-lg md:w-auto md:flex-1"
                   >
                     <div className="relative aspect-[4/3] overflow-hidden p-4">
                       <Image src={p.image} alt={p.name} fill sizes="200px" className="object-contain p-2 transition-transform duration-700 ease-[cubic-bezier(0.2,0.8,0.2,1)] group-hover:scale-110" />
                     </div>
                     <div className="flex flex-col gap-1 border-t border-line/50 p-3.5">
-                      <span className="text-[14px] font-bold truncate">{p.name}</span>
+                      <span className="text-[14px] font-bold line-clamp-2">{p.name}</span>
                       <span className="num text-[15px] font-bold text-ink">{naira(p.price)}</span>
                     </div>
                   </Link>
@@ -506,7 +373,7 @@ function ServicesSection() {
             <FadeIn key={s.title} delay={idx * 100}>
               <Link
                 href={s.href}
-                className="group flex flex-col overflow-hidden rounded-[20px] border border-white/[0.06] bg-white/[0.03] transition-all duration-500 hover:bg-white/[0.07] hover:-translate-y-1"
+                className="group flex flex-col overflow-hidden rounded-none border-b border-white/20 bg-white/[0.03] transition-all duration-500 hover:bg-white/[0.07] hover:-translate-y-1"
               >
                 <div className="relative h-[200px] overflow-hidden">
                   <Image
