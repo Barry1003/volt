@@ -80,6 +80,7 @@ export function HomeClient({
   return (
     <main className="flex flex-col">
       <HeroSection product={featured[0]} />
+      <DeviceStory products={featured} />
       <TrustStrip />
       <FeaturedSection products={featured} />
       <CategoryShowcase phones={phones} laptops={laptops} />
@@ -100,8 +101,8 @@ function HeroSection({ product }: { product?: FeaturedProduct }) {
           <h1 className="text-[clamp(3.4rem,7vw,7.5rem)] font-bold leading-[0.92] tracking-[-0.075em]">Technology.<br/><span className="text-action">Recharged.</span></h1>
           <p className="max-w-[380px] text-base leading-relaxed text-white/75 md:text-lg">Discover new and UK used devices, inspected for quality. Find your next upgrade with Volt.</p>
           <div className="flex flex-wrap gap-3">
-            <Link href="/shop" className="btn btn-primary px-7 py-4">Explore devices <Icon name="arrow" size={18}/></Link>
-            <Link href="/about" className="btn border border-white/40 px-7 py-4 text-white">Meet Volt</Link>
+            <Link href="/shop" className="inline-flex items-center gap-3 rounded-md bg-action px-7 py-4 font-bold text-on-action">Explore devices <Icon name="arrow" size={18}/></Link>
+            <Link href="/about" className="inline-flex items-center rounded-md border border-white/40 px-7 py-4 font-bold text-white">Meet Volt</Link>
           </div>
         </div>
         {product && <div className="relative flex min-w-0 flex-col">
@@ -117,6 +118,55 @@ function HeroSection({ product }: { product?: FeaturedProduct }) {
             <Icon name="arrow" size={24}/>
           </Link>
         </div>}
+      </div>
+    </section>
+  );
+}
+
+// A reversible scroll sequence using catalogue photography, not simulated internal parts.
+function DeviceStory({ products }: { products: FeaturedProduct[] }) {
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const media = window.matchMedia("(prefers-reduced-motion: reduce), (max-width: 767px)");
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const rect = el.getBoundingClientRect();
+      const p = media.matches ? 0 : Math.min(1, Math.max(0, -rect.top / Math.max(1, rect.height - window.innerHeight)));
+      const smooth = (v: number) => { const t = Math.max(0, Math.min(1, v)); return t*t*(3-2*t); };
+      const spread = smooth(p / 0.38) * (1 - smooth((p - 0.72) / 0.28));
+      el.style.setProperty("--spread", String(spread));
+      el.style.setProperty("--progress", String(p));
+      el.style.setProperty("--labels", String(smooth((p - 0.18) / 0.18) * (1-smooth((p-0.78)/0.22))));
+    };
+    const schedule = () => { if (!frame) frame = requestAnimationFrame(update); };
+    update();
+    window.addEventListener("scroll", schedule, {passive:true});
+    window.addEventListener("resize", schedule);
+    media.addEventListener("change", schedule);
+    return () => { cancelAnimationFrame(frame); window.removeEventListener("scroll", schedule); window.removeEventListener("resize", schedule); media.removeEventListener("change", schedule); };
+  }, []);
+  if (!products.length) return null;
+  return (
+    <section ref={ref} className="volt-story bg-[#101214] text-white" aria-labelledby="volt-story-title">
+      <div className="volt-story-stage">
+        <div className="volt-story-copy">
+          <p className="text-xs font-bold uppercase tracking-[0.24em] text-action">02 / The collection</p>
+          <h2 id="volt-story-title" className="mt-4 text-[clamp(2.5rem,5vw,5rem)] font-bold leading-[0.95] tracking-[-0.06em]">Look closer.<br/>Choose better.</h2>
+          <p className="mt-4 max-w-sm text-base leading-relaxed text-white/75">Explore the details, specifications and condition of your next device.</p>
+          <Link href="/shop" className="mt-6 inline-flex items-center gap-3 border-b border-action pb-2 font-bold text-action">Discover the collection <Icon name="arrow" size={18}/></Link>
+        </div>
+        <div className="volt-story-visual">
+          {products.slice(0,4).map((product,i)=>(
+            <Link key={product.slug} href={`/product/${product.slug}`} className={`volt-story-device volt-story-device-${i}`}>
+              <div className="volt-story-photo"><Image src={product.image} alt={product.name} fill sizes="(min-width: 768px) 35vw, 45vw" className="object-contain"/></div>
+              <div className="volt-story-label"><span className="text-[10px] uppercase tracking-widest text-action">0{i+1} / {conditionLabel[product.condition]}</span><span className="block font-bold">{product.name}</span><span className="block text-xs text-white/70">{product.specs}</span></div>
+            </Link>
+          ))}
+        </div>
+        <div className="volt-story-progress" aria-hidden="true"><span/></div>
       </div>
     </section>
   );
