@@ -21,7 +21,7 @@ export default async function HomePage() {
     <>
       <WebsiteHeader />
       <HomeClient
-        featured={featured.map((p) => ({ slug: p.slug, name: p.name, brand: p.brand, price: p.price, old: p.old, image: p.image, condition: p.condition, specs: p.specs }))}
+        featured={featured.map((p) => ({ slug: p.slug, name: p.name, brand: p.brand, price: p.price, old: p.old, image: p.image, condition: p.condition, specs: p.specs, kind: p.kind }))}
         phones={phones.map((p) => ({ slug: p.slug, name: p.name, price: p.price, image: p.image }))}
         laptops={laptops.map((p) => ({ slug: p.slug, name: p.name, price: p.price, image: p.image }))}
       />

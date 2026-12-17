@@ -36,8 +36,8 @@ export function WebsiteHeader() {
     return pathname.startsWith(href);
   };
 
-  const isHome = pathname === "/";
-  const dark = isHome && !scrolled;
+  const darkHeroPages = ["/", "/about", "/services", "/contact"];
+  const dark = darkHeroPages.includes(pathname) && !scrolled;
 
   return (
     <>

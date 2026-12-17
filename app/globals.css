@@ -366,6 +366,11 @@ body {
   animation: scroll-line 1.8s var(--ease-out-soft) infinite;
 }
 
+@keyframes carousel-progress {
+  from { width: 0; }
+  to { width: 100%; }
+}
+
 /* A cart item flying to the cart icon (see lib/motion.ts) */
 .fly-to-cart {
   position: fixed;
