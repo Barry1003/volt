@@ -143,7 +143,11 @@ function DeviceStory({ products }: { products: FeaturedProduct[] }) {
       const spread = smooth(p / 0.38) * (1 - smooth((p - 0.48) / 0.18));
       el.style.setProperty("--spread", String(spread));
       el.style.setProperty("--progress", String(p));
-      el.style.setProperty("--quality", String(smooth((p - 0.58) / 0.16)));
+      const quality = smooth((p - 0.58) / 0.16);
+      el.style.setProperty("--quality", String(quality));
+      el.style.setProperty("--quality-visibility", quality > 0 ? "visible" : "hidden");
+      el.style.setProperty("--collection-visibility", quality >= 1 ? "hidden" : "visible");
+      el.style.setProperty("--collection-pointer", quality > 0.5 ? "none" : "auto");
       el.style.setProperty("--labels", String(smooth((p - 0.18) / 0.18) * (1-smooth((p-0.48)/0.18))));
     };
     const schedule = () => { if (!frame) frame = requestAnimationFrame(update); };
