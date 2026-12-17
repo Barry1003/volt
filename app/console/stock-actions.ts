@@ -122,7 +122,7 @@ export async function assignUnit(orderId: string, unitId: string): Promise<Actio
 /** Updates the displayed price and "was" price for a product. null clears the override. */
 export async function setPrice(slug: string, price: number | null, oldPrice: number | null): Promise<ActionResult> {
   const staff = await requireStaff();
-  if (!getProduct(slug)) return { ok: false, error: "That product isn't in the catalogue." };
+  if (!(await findProduct(slug))) return { ok: false, error: "That product isn't in the catalogue." };
   if (price != null && (!Number.isInteger(price) || price < 1000)) return { ok: false, error: "Price must be a whole number of at least ₦1,000." };
   if (oldPrice != null && (!Number.isInteger(oldPrice) || oldPrice < 1000)) return { ok: false, error: "Old price must be a whole number of at least ₦1,000." };
   if (price != null && oldPrice != null && oldPrice <= price) return { ok: false, error: "The \"was\" price should be higher than the current price." };
