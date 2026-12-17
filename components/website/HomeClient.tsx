@@ -92,6 +92,13 @@ export function HomeClient({
 
 function HeroSection({ products }: { products: FeaturedProduct[] }) {
   const [index, setIndex] = useState(0);
+  const [paused, setPaused] = useState(false);
+  useEffect(() => {
+    if (paused || products.length < 2) return;
+    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const timer = window.setInterval(() => { if (!media.matches && !document.hidden) setIndex(i => (i + 1) % products.length); }, 5500);
+    return () => window.clearInterval(timer);
+  }, [paused, products.length]);
   const product = products[index % Math.max(1, products.length)];
   const move = (delta: number) => setIndex(i => (i + delta + products.length) % Math.max(1, products.length));
   const wrapRef = useRef<HTMLElement>(null);
@@ -108,7 +115,7 @@ function HeroSection({ products }: { products: FeaturedProduct[] }) {
             <Link href="/about" className="inline-flex items-center rounded-md border border-white/40 px-7 py-4 font-bold text-white">Meet Volt</Link>
           </div>
         </div>
-        {product && <div className="relative flex min-w-0 flex-col">
+        {product && <div className="relative flex min-w-0 flex-col" onMouseEnter={()=>setPaused(true)} onMouseLeave={()=>setPaused(false)} onFocusCapture={()=>setPaused(true)} onBlurCapture={e=>{if (!e.currentTarget.contains(e.relatedTarget)) setPaused(false);}}>
           <div className="relative aspect-[5/4] overflow-hidden bg-transparent">
             <span aria-hidden="true" className="absolute left-5 top-4 text-[10px] font-semibold tracking-[0.2em] text-white/60">{String(index + 1).padStart(2, "0")} / FEATURED DEVICE</span>
             <div key={product.slug} className="absolute inset-[8%] volt-hero-enter motion-reduce:!transform-none" style={{transform: `translateY(${p * -32}px) scale(${1 + p * 0.08})`}}>
@@ -116,7 +123,7 @@ function HeroSection({ products }: { products: FeaturedProduct[] }) {
             </div>
             <span aria-hidden="true" className="absolute bottom-5 right-5 text-[10px] tracking-[0.18em] text-white/60">VOLT / SELECT</span>
           </div>
-          {products.length > 1 && <div className="flex items-center justify-between gap-4 py-2" aria-label="Featured device carousel"><div className="flex gap-2">{products.map((item,i)=><button key={item.slug} type="button" aria-label={`Show ${item.name}`} aria-pressed={i===index} onClick={()=>setIndex(i)} className={`h-8 w-8 rounded-full border text-xs ${i===index ? "border-action text-action" : "border-white/30 text-white/70"}`}>{i+1}</button>)}</div><div className="flex gap-2"><button type="button" aria-label="Previous device" onClick={()=>move(-1)} className="h-10 w-10 rounded-full border border-white/30">←</button><button type="button" aria-label="Next device" onClick={()=>move(1)} className="h-10 w-10 rounded-full border border-white/30">→</button></div></div>}
+          {products.length > 1 && <div className="flex items-center justify-between gap-4 py-2" aria-label="Featured device carousel"><div className="flex gap-2">{products.map((item,i)=><button key={item.slug} type="button" aria-label={`Show ${item.name}`} aria-pressed={i===index} onClick={()=>{setIndex(i);setPaused(true);}} className={`h-8 w-8 rounded-full border text-xs ${i===index ? "border-action text-action" : "border-white/30 text-white/70"}`}>{i+1}</button>)}</div><div className="flex gap-2"><button type="button" aria-label={paused ? "Play carousel" : "Pause carousel"} onClick={()=>setPaused(v=>!v)} className="h-10 w-10 rounded-full border border-white/30">{paused ? "▶" : "Ⅱ"}</button><button type="button" aria-label="Previous device" onClick={()=>move(-1)} className="h-10 w-10 rounded-full border border-white/30">←</button><button type="button" aria-label="Next device" onClick={()=>move(1)} className="h-10 w-10 rounded-full border border-white/30">→</button></div></div>}
           <Link href={`/product/${product.slug}`} className="flex items-center justify-between gap-4 border-b border-white/20 py-5">
             <div><p className="text-xs uppercase tracking-widest text-white/60">{product.brand}</p><p className="mt-1 text-xl font-semibold">{product.name}</p><p className="num mt-1 text-action">{naira(product.price)}</p></div>
             <Icon name="arrow" size={24}/>
