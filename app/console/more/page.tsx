@@ -5,6 +5,7 @@ import { staffState } from "@/lib/staff";
 
 const LINKS: { href: string; label: string; sub: string; icon: IconName }[] = [
   { href: "/console/products", label: "Products", sub: "Stock per product, on or off sale", icon: "tag" },
+  { href: "/console/customers", label: "Customers", sub: "Everyone who has signed up", icon: "user" },
   { href: "/console/promotions", label: "Promotions", sub: "Promo codes for the cart", icon: "star" },
   { href: "/console/settings", label: "Settings", sub: "Delivery fees, contacts and the team", icon: "sliders" },
 ];

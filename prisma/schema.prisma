@@ -40,6 +40,8 @@ model User {
   promoCodes    PromoCode[]
   settingsSaved StoreSettings[]
   checkedUnits  Unit[]
+  reviews       Review[]
+  cart          Cart?
 
   @@map("user")
 }
@@ -126,9 +128,15 @@ model Order {
   promoCode String?  @map("promo_code")
   discount  Int      @default(0)
   /// lib/status.ts ORDER_STATUSES
-  status    String   @default("placed")
-  placedAt  DateTime @default(now()) @map("placed_at")
-  units     Unit[]
+  status          String   @default("placed")
+  /// Paystack transaction reference (the order id, stored after initialisation)
+  paymentRef      String?  @map("payment_ref")
+  /// true once Paystack confirms the payment (charge.success webhook or callback verify)
+  paymentVerified Boolean  @default(false) @map("payment_verified")
+  /// When Paystack confirmed the payment
+  paidAt          DateTime? @map("paid_at")
+  placedAt        DateTime @default(now()) @map("placed_at")
+  units           Unit[]
 
   @@index([userId], map: "order_user_idx")
   @@map("order")
@@ -194,6 +202,10 @@ model StatusEvent {
 model Listing {
   slug      String   @id
   published Boolean  @default(true)
+  /// Override the base price set in lib/data.ts (naira, integer). null = use the code default.
+  price     Int?
+  /// Override the "was" price. null = use the code default.
+  oldPrice  Int?     @map("old_price")
   updatedAt DateTime @default(now()) @map("updated_at")
   byUserId  String?  @map("by_user_id")
   by        User?    @relation(fields: [byUserId], references: [id], onDelete: SetNull, map: "listing_by_user_id_user_id_fk")
@@ -280,4 +292,45 @@ model StoreSettings {
   by               User?    @relation(fields: [byUserId], references: [id], onDelete: SetNull, map: "store_settings_by_user_id_user_id_fk")
 
   @@map("store_settings")
+}
+
+/**
+ * ---------- Cart ----------
+ */
+
+/// Server-side cart: one row per signed-in user. Items is the same JSON shape as the client's CartItem[].
+model Cart {
+  userId    String   @id @map("user_id")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade, map: "cart_user_id_user_id_fk")
+  items     Json     @default("[]")
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at")
+
+  @@map("cart")
+}
+
+/**
+ * ---------- Reviews ----------
+ */
+
+/// A product review. One per user per product slug. The user name is snapshotted at review time so
+/// later profile changes don't rewrite old reviews.
+model Review {
+  id        String   @id
+  slug      String
+  userId    String   @map("user_id")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade, map: "review_user_id_user_id_fk")
+  userName  String   @map("user_name")
+  rating    Int
+  title     String
+  body      String
+  /// True when the reviewer has a delivered order containing this product slug.
+  verified  Boolean  @default(false)
+  helpful   Int      @default(0)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at")
+
+  @@unique([userId, slug], map: "review_user_slug_unique")
+  @@index([slug], map: "review_slug_idx")
+  @@index([userId], map: "review_user_idx")
+  @@map("review")
 }

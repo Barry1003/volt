@@ -1,19 +1,30 @@
 import Image from "next/image";
 import Link from "next/link";
 import { PageHead } from "@/components/console/PageHead";
+import { PriceEditor } from "@/components/console/PriceEditor";
 import { PublishSwitch } from "@/components/console/StockButtons";
-import { conditionLabel, naira, products } from "@/lib/data";
+import { conditionLabel, products } from "@/lib/data";
 import { staffState } from "@/lib/staff";
-import { LOW_STOCK, productStock } from "@/lib/stock";
+import { LOW_STOCK, priceOverrides, productStock } from "@/lib/stock";
 
 export default async function ConsoleProducts() {
-  // Pages render alongside the layout, so each one checks for itself (the layout shows the lock screen).
   if ((await staffState()).state !== "staff") return null;
-  const { by, hidden } = await productStock();
+  const [{ by, hidden }, prices] = await Promise.all([productStock(), priceOverrides()]);
   const rows = products.map((p) => {
     const s = by[p.slug] ?? {};
     const tracked = Object.values(s).some((n) => n > 0);
-    return { p, tracked, listed: s.listed ?? 0, lab: s.in_lab ?? 0, reserved: s.reserved ?? 0, sold: s.sold ?? 0, published: !hidden.has(p.slug) };
+    const po = prices[p.slug];
+    return {
+      p,
+      tracked,
+      listed: s.listed ?? 0,
+      lab: s.in_lab ?? 0,
+      reserved: s.reserved ?? 0,
+      sold: s.sold ?? 0,
+      published: !hidden.has(p.slug),
+      currentPrice: po?.price ?? p.price,
+      currentOld: po?.old ?? p.old,
+    };
   });
 
   return (
@@ -24,7 +35,7 @@ export default async function ConsoleProducts() {
           <thead className="border-b border-line text-[13px] text-muted-2">
             <tr>
               <th className="px-4 py-3 font-semibold">Product</th>
-              <th className="px-4 py-3 text-right font-semibold">From</th>
+              <th className="px-4 py-3 font-semibold">Price</th>
               <th className="px-4 py-3 text-right font-semibold">On sale</th>
               <th className="px-4 py-3 text-right font-semibold">In the lab</th>
               <th className="px-4 py-3 text-right font-semibold">Reserved</th>
@@ -46,7 +57,15 @@ export default async function ConsoleProducts() {
                     </span>
                   </Link>
                 </td>
-                <td className="num px-4 py-2 text-right">{naira(r.p.price)}</td>
+                <td className="px-4 py-2">
+                  <PriceEditor
+                    slug={r.p.slug}
+                    basePrice={r.p.price}
+                    baseOld={r.p.old}
+                    currentPrice={r.currentPrice}
+                    currentOld={r.currentOld}
+                  />
+                </td>
                 {r.tracked ? (
                   <>
                     <td className={`num px-4 py-2 text-right font-bold ${r.listed <= LOW_STOCK ? "text-danger" : ""}`}>
@@ -95,7 +114,13 @@ export default async function ConsoleProducts() {
                 </span>
               </Link>
               <div className="flex items-center justify-between border-t border-line pt-1">
-                <span className="num text-[13px] text-muted">From {naira(r.p.price)}</span>
+                <PriceEditor
+                  slug={r.p.slug}
+                  basePrice={r.p.price}
+                  baseOld={r.p.old}
+                  currentPrice={r.currentPrice}
+                  currentOld={r.currentOld}
+                />
                 <PublishSwitch slug={r.p.slug} name={r.p.name} published={r.published} />
               </div>
             </li>
@@ -103,8 +128,8 @@ export default async function ConsoleProducts() {
         </ul>
 
         <p className="max-w-[640px] text-[13px] text-muted">
-          A product is counted once its first unit is added. Until then it sells without a limit, as it does today. Names, photos and
-          prices are still set in the code; editing them here comes with payments.
+          A product is counted once its first unit is added. Until then it sells without a limit, as it does today. Click a price to
+          change it; resetting clears the override and uses the default from the code.
         </p>
       </main>
     </>

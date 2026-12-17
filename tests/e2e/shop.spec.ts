@@ -366,7 +366,7 @@ test("staff check delivery fees and add and remove someone from the team", async
   await row.getByRole("button", { name: "Remove Tunde from staff" }).click();
   await expect(row).toBeHidden();
   await them.goto("/console");
-  await expect(them.getByText("Tunde, this account isn’t staff")).toBeVisible();
+  await expect(them.getByRole("heading", { name: "Tunde, this account isn’t staff" }).filter({ visible: true }).first()).toBeVisible();
 });
 
 test("staff set the store's contacts and the footer offers a WhatsApp chat", async ({ page, browser, baseURL }, info) => {

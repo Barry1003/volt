@@ -136,6 +136,25 @@ export async function productStock() {
   return { by, hidden: new Set(hidden.map((h) => h.slug)) };
 }
 
+/** Price overrides set by staff in the console. Empty when accounts are off or the DB is unavailable. */
+export async function priceOverrides(): Promise<Record<string, { price: number; old: number }>> {
+  if (!accountsEnabled) return {};
+  return safeRead("priceOverrides", {}, async () => {
+    const db = await getDb();
+    const rows = await db.listing.findMany({
+      where: { OR: [{ price: { not: null } }, { oldPrice: { not: null } }] },
+      select: { slug: true, price: true, oldPrice: true },
+    });
+    const { getProduct } = await import("./data");
+    const map: Record<string, { price: number; old: number }> = {};
+    for (const r of rows) {
+      const p = getProduct(r.slug);
+      if (p) map[r.slug] = { price: r.price ?? p.price, old: r.oldPrice ?? p.old };
+    }
+    return map;
+  });
+}
+
 export const LOW_STOCK = 2;
 
 /** Tracked products with this many or fewer units on sale (for the overview). */

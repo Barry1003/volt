@@ -2,15 +2,14 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { Explore } from "@/components/Explore";
 import { accountsEnabled } from "@/db";
-import { hiddenSlugs } from "@/lib/stock";
+import { hiddenSlugs, priceOverrides } from "@/lib/stock";
 
 export default async function Home() {
-  // Listings taken off sale in the console are left out, so with a database this is read per visit.
   if (accountsEnabled) await connection();
-  const hidden = await hiddenSlugs();
+  const [hidden, prices] = await Promise.all([hiddenSlugs(), priceOverrides()]);
   return (
     <Suspense fallback={<div className="min-h-screen bg-ground" />}>
-      <Explore hidden={hidden} />
+      <Explore hidden={hidden} prices={prices} />
     </Suspense>
   );
 }

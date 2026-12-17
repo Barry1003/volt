@@ -60,7 +60,7 @@ const Ctx = createContext<CartCtx | null>(null);
 const NO_ITEMS: CartItem[] = [];
 const NO_ORDERS: Order[] = [];
 
-const cartStore = persisted<CartItem[]>("volt.cart.v1", NO_ITEMS);
+export const cartStore = persisted<CartItem[]>("volt.cart.v1", NO_ITEMS);
 const promoStore = persisted<Promo | null>("volt.promo.v1", null);
 /** v1 kept a single order; v2 keeps them all. Read v1 once so earlier orders still open. */
 const orderStore = persisted<Order[]>("volt.orders.v2", NO_ORDERS, () => {

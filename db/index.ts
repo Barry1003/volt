@@ -4,7 +4,7 @@ import { PrismaClient } from "./generated/client";
 
 /**
  * The database, through Prisma.
- * - DATABASE_URL set (Neon): Prisma over Neon's serverless driver.
+ * - DATABASE_URL set: Prisma over Neon's serverless driver on Vercel, or PostgreSQL over TCP locally.
  * - Not set, outside Vercel (local dev, CI): an in-memory Postgres (PGlite) with prisma/migrations applied,
  *   so the app and its tests run without an account. Sample orders, repairs and stock are added (SEED_SAMPLE=0 to skip).
  *   Data is gone when the server stops.
@@ -27,16 +27,23 @@ export function getDb(): Promise<DB> {
 
 async function connect(): Promise<DB> {
   if (process.env.DATABASE_URL) {
-    const { PrismaNeon } = await import("@prisma/adapter-neon");
-    return new PrismaClient({ adapter: new PrismaNeon({ connectionString: process.env.DATABASE_URL }) });
+    // On Vercel (edge/serverless), Neon's WebSocket adapter is required.
+    // In local dev, the standard Prisma driver over TCP is more reliable.
+    if (process.env.VERCEL) {
+      const { PrismaNeon } = await import("@prisma/adapter-neon");
+      return new PrismaClient({ adapter: new PrismaNeon({ connectionString: process.env.DATABASE_URL }) });
+    }
+    const { PrismaPg } = await import("@prisma/adapter-pg");
+    return new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) });
   }
   const { PGlite } = await import("@electric-sql/pglite");
   const { PrismaPGlite } = await import("pglite-prisma-adapter");
   const pg = new PGlite();
-  // The same SQL `prisma migrate deploy` runs on Neon, in order.
   const dir = `${process.cwd()}/prisma/migrations`;
-  for (const name of (await readdir(dir, { withFileTypes: true })).filter((d) => d.isDirectory()).map((d) => d.name).sort()) {
-    await pg.exec(await readFile(`${dir}/${name}/migration.sql`, "utf8"));
+  const migDirs = (await readdir(dir, { withFileTypes: true })).filter((d) => d.isDirectory()).map((d) => d.name).sort();
+  for (const name of migDirs) {
+    const sql = await readFile(`${dir}/${name}/migration.sql`, "utf8");
+    await pg.exec(sql);
   }
   const db = new PrismaClient({ adapter: new PrismaPGlite(pg) });
   if (process.env.SEED_SAMPLE !== "0") {

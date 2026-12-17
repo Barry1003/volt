@@ -43,6 +43,33 @@ export async function submitOrder(order: unknown): Promise<{ soldOut: SoldOutLin
 }
 
 /**
+ * Asks the server to start a Paystack transaction for a placed order.
+ * Returns the authorization_url the customer should be redirected to, or null
+ * when Paystack is not configured (503) or anything else goes wrong (the caller
+ * falls back to the processing page).
+ */
+export async function initializePayment(orderId: string): Promise<string | null> {
+  try {
+    const r = await fetch("/api/payments/initialize", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ orderId }),
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (r.status === 503) return null; // Paystack not configured — graceful fallback
+    if (!r.ok) {
+      console.warn(`[sync] /api/payments/initialize answered ${r.status}`);
+      return null;
+    }
+    const body = (await r.json()) as { authorization_url?: string };
+    return body.authorization_url ?? null;
+  } catch (e) {
+    console.warn("[sync] /api/payments/initialize failed", e);
+    return null;
+  }
+}
+
+/**
  * An order that isn't on this device, fetched from the signed-in account.
  * undefined while looking, null when there is none (signed out, someone else's, or accounts off).
  */

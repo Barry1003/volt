@@ -3,13 +3,15 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState, ViewTransition } from "react";
+import { useEffect, useRef, useState, ViewTransition } from "react";
 import { Footer, IconButton, MobileActionBar, MobileBar, SiteHeader } from "@/components/chrome";
 import { Icon, IconName } from "@/components/icons";
 import { ProductCard } from "@/components/ProductCard";
+import { ReviewSection } from "@/components/ReviewSection";
 import { RollingNumber } from "@/components/RollingNumber";
 import { Spin360 } from "@/components/Spin360";
 import { useCart } from "@/lib/cart";
+import { useRecentlyViewed } from "@/lib/recently-viewed";
 import { useFees } from "@/lib/store-info";
 import { anatomyImage, careFor, conditionLabel, details, getProduct, grades, gradesFor, naira, products, storagesFor } from "@/lib/data";
 import { conditionTag } from "@/components/ProductCard";
@@ -27,7 +29,7 @@ const views = [
 ];
 
 /** stock is null when the product isn't tracked by unit (or accounts are off): it then shows as in stock. */
-export function ProductView({ slug, stock, onSale = true }: { slug: string; stock: Stock | null; onSale?: boolean }) {
+export function ProductView({ slug, stock, onSale = true, priceOverride }: { slug: string; stock: Stock | null; onSale?: boolean; priceOverride?: { price: number; old: number } }) {
   const p = getProduct(slug)!;
   const d = details[slug];
   const router = useRouter();
@@ -35,6 +37,8 @@ export function ProductView({ slug, stock, onSale = true }: { slug: string; stoc
   const fees = useFees();
   const { has, toggle } = useWishlist();
   const saved = has(p.slug);
+  const { slugs: viewedSlugs, add: trackView } = useRecentlyViewed();
+  useEffect(() => { trackView(slug); }, [slug, trackView]);
   const offered = gradesFor(p.condition);
   const [shared, setShared] = useState(false);
   const galleryRef = useRef<HTMLDivElement>(null);
@@ -53,7 +57,9 @@ export function ProductView({ slug, stock, onSale = true }: { slug: string; stoc
     }
   };
 
-  const base = p.condition === "NEW" ? p.price - grades[0].delta : p.price;
+  const effectivePrice = priceOverride?.price ?? p.price;
+  const effectiveOld = priceOverride?.old ?? p.old;
+  const base = p.condition === "NEW" ? effectivePrice - grades[0].delta : effectivePrice;
   const [grade, setGrade] = useState<(typeof grades)[number]["id"]>(p.condition === "NEW" ? "new" : "excellent");
   const [color, setColor] = useState(0);
   const storages = storagesFor(p);
@@ -67,7 +73,7 @@ export function ProductView({ slug, stock, onSale = true }: { slug: string; stoc
   const g = grades.find((x) => x.id === grade)!;
   const sDelta = storages.find((s) => s.id === storage)!.delta;
   const price = base + g.delta + sDelta;
-  const old = p.old + sDelta;
+  const old = effectiveOld + sDelta;
   const careFee = careFor(p.kind);
   const pick = { grade, storage, color: p.colors[color].name };
   // How many can be bought for this choice: null means no limit (not tracked).
@@ -97,7 +103,19 @@ export function ProductView({ slug, stock, onSale = true }: { slug: string; stoc
     flyToCart(galleryRef.current?.querySelector("img")?.parentElement ?? galleryRef.current, openDrawer);
   };
 
-  const related = products.filter((x) => x.slug !== p.slug && x.kind === p.kind).concat(products.filter((x) => x.kind !== p.kind)).slice(0, 4);
+  const related = [...products]
+    .filter((x) => x.slug !== p.slug)
+    .sort((a, b) => {
+      const kindA = a.kind === p.kind ? 0 : 1;
+      const kindB = b.kind === p.kind ? 0 : 1;
+      if (kindA !== kindB) return kindA - kindB;
+      const brandA = a.brand === p.brand ? 0 : 1;
+      const brandB = b.brand === p.brand ? 0 : 1;
+      if (brandA !== brandB) return brandA - brandB;
+      return Math.abs(a.price - p.price) - Math.abs(b.price - p.price);
+    })
+    .slice(0, 4);
+  const recentlyViewed = viewedSlugs.filter((s) => s !== slug).map(getProduct).filter(Boolean).slice(0, 4);
 
   return (
     <>
@@ -258,6 +276,15 @@ export function ProductView({ slug, stock, onSale = true }: { slug: string; stoc
               </div>
             </fieldset>
 
+            {price >= 200000 && (
+              <div className="flex items-center gap-3 rounded-[10px] border border-line bg-surface px-4 py-3">
+                <Icon name="card" size={18} className="shrink-0 text-muted-2" />
+                <p className="text-[13px] font-medium text-ink-2">
+                  Or pay <span className="font-bold text-ink">{naira(Math.ceil(price / 3))}/month</span> for 3 months at checkout
+                </p>
+              </div>
+            )}
+
             <label className={`flex cursor-pointer gap-3.5 rounded-[10px] border bg-surface p-4 transition-[border-color,box-shadow] duration-150 ${care ? "border-ink ring-1 ring-ink" : "border-line hover:border-black/25"}`}>
               <input type="checkbox" checked={care} onChange={(e) => setCare(e.target.checked)} className="peer sr-only" />
               <span className={`mt-0.5 grid h-[22px] w-[22px] shrink-0 place-items-center rounded-[7px] border-[1.5px] transition ${care ? "border-ink bg-ink text-white" : "border-black/25"}`}>
@@ -348,6 +375,21 @@ export function ProductView({ slug, stock, onSale = true }: { slug: string; stoc
           </Panel>
         </div>
 
+        <ReviewSection slug={slug} />
+
+        {recentlyViewed.length > 0 && (
+          <section className="flex flex-col gap-4 md:gap-5">
+            <h2 className="font-display text-xl font-bold tracking-[-0.02em] md:text-[28px]">Recently viewed</h2>
+            <div className="no-scrollbar -mx-4 flex snap-x gap-4 overflow-x-auto px-4 md:mx-0 md:grid md:grid-cols-4 md:gap-6 md:overflow-visible md:px-0">
+              {recentlyViewed.map((r) => (
+                <div key={r!.slug} className="w-[171px] shrink-0 snap-start md:w-auto">
+                  <ProductCard product={r!} vtPrefix="recent" />
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
         <section className="flex flex-col gap-4 md:gap-5">
           <div className="flex items-center justify-between">
             <h2 className="font-display text-xl font-bold tracking-[-0.02em] md:text-[28px]">You might also like</h2>
@@ -358,7 +400,7 @@ export function ProductView({ slug, stock, onSale = true }: { slug: string; stoc
           <div className="no-scrollbar -mx-4 flex snap-x gap-4 overflow-x-auto px-4 md:mx-0 md:grid md:grid-cols-4 md:gap-6 md:overflow-visible md:px-0">
             {related.map((r) => (
               <div key={r.slug} className="w-[171px] shrink-0 snap-start md:w-auto">
-                <ProductCard product={r} />
+                <ProductCard product={r} vtPrefix="related" />
               </div>
             ))}
           </div>

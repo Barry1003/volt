@@ -24,7 +24,7 @@ export function ConditionBadge({ condition, className = "" }: { condition: Produ
   );
 }
 
-export function ProductCard({ product, priority = false }: { product: Product; priority?: boolean }) {
+export function ProductCard({ product, priority = false, vtPrefix }: { product: Product; priority?: boolean; vtPrefix?: string }) {
   const { add, openDrawer } = useCart();
   const [color, setColor] = useState(0);
   const [spin, setSpin] = useState(0);
@@ -68,7 +68,7 @@ export function ProductCard({ product, priority = false }: { product: Product; p
             style={{ animation: spin > 0 ? "turn 1.1s cubic-bezier(.2,.8,.2,1) both" : undefined }}
           >
             {/* Same name as the product page photo, so opening the card morphs the photo into place. */}
-            <ViewTransition name={`photo-${product.slug}`} share="product-photo">
+            <ViewTransition name={`${vtPrefix ? `${vtPrefix}-` : ""}photo-${product.slug}`} share={vtPrefix ? undefined : "product-photo"}>
             <div ref={photoRef} className="absolute inset-0">
             <Image
               src={product.image}
