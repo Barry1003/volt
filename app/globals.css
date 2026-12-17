@@ -417,3 +417,14 @@ body {
   .volt-story-progress { display: block; position: absolute; bottom: 24px; left: 5%; right: 5%; height: 2px; background: #ffffff25; }
   .volt-story-progress span { display: block; height: 100%; background: #c8f542; transform: scaleX(var(--progress)); transform-origin: left; }
 }
+
+@keyframes volt-hero-in { from { opacity: 0; translate: 24px 0; } to { opacity: 1; translate: 0 0; } }
+.volt-hero-enter { animation: volt-hero-in 500ms ease-out both; }
+.volt-story-quality { margin-top: 48px; }
+@media (min-width: 768px) and (min-height: 700px) and (prefers-reduced-motion: no-preference) {
+ .volt-story { height: 320vh; --quality: 0; }
+ .volt-story-copy, .volt-story-visual { opacity: calc(1 - var(--quality)); visibility: visible; }
+ .volt-story-visual { background: none; }
+ .volt-story-quality { position: absolute; inset: 0; margin: 0; padding: 5% 12%; display: flex; flex-direction: column; justify-content: center; opacity: var(--quality); transform: translateY(calc((1 - var(--quality)) * 28px)); visibility: hidden; }
+ .volt-story:has(.volt-story-quality:focus-within) .volt-story-quality { opacity: 1; visibility: visible; }
+}
