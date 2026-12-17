@@ -68,6 +68,26 @@ export function repairAction(next: RepairStatus): string {
   }
 }
 
+/** Delivery sub-statuses (rider's journey from store to buyer). */
+export const DELIVERY_FLOW = ["assigned", "picked_up", "in_transit", "arriving", "delivered"] as const;
+export type DeliveryStatus = (typeof DELIVERY_FLOW)[number];
+
+export function deliveryLabel(s: string): string {
+  switch (s) {
+    case "assigned": return "Assigned";
+    case "picked_up": return "Picked up";
+    case "in_transit": return "In transit";
+    case "arriving": return "Arriving";
+    case "delivered": return "Delivered";
+    default: return s;
+  }
+}
+
+export function nextDeliveryStatus(s: string): DeliveryStatus | null {
+  const i = DELIVERY_FLOW.indexOf(s as DeliveryStatus);
+  return i >= 0 && i < DELIVERY_FLOW.length - 1 ? DELIVERY_FLOW[i + 1] : null;
+}
+
 /** Statuses a customer would call "still open". */
 export const orderIsOpen = (s: string) => s !== "delivered" && s !== "returned" && s !== "cancelled";
 export const repairIsOpen = (s: string) => s !== "collected" && s !== "cancelled";
