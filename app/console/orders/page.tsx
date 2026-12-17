@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Drawer } from "@/components/console/Drawer";
 import { PageHead } from "@/components/console/PageHead";
 import { staffState } from "@/lib/staff";
+import { DispatchForm } from "@/components/console/DispatchForm";
 import { StatusButtons } from "@/components/console/StatusButtons";
 import { AssignUnit, ReleaseUnit } from "@/components/console/StockButtons";
 import type { CartItem } from "@/lib/cart-math";
@@ -150,15 +151,20 @@ function OrderDrawer({
 }) {
   const pickup = o.speed === "pickup";
   const next = nextOrderStatus(o.status);
-  const steps = [
+  const needsDispatch = next === "out_for_delivery" && !pickup;
+  const steps = needsDispatch ? [] : [
     ...(next ? [{ to: next, label: orderAction(next, pickup), primary: true }] : []),
     ...(o.status === "placed" ? [{ to: "cancelled", label: "Cancel order" }] : []),
     ...(o.status === "delivered" ? [{ to: "returned", label: "Record a return" }] : []),
   ];
   const history = [{ status: "placed", note: null, at: o.placedAt, by: null as string | null }, ...events];
 
+  const footer = needsDispatch
+    ? <DispatchForm orderId={o.id} from={o.status} />
+    : steps.length ? <StatusButtons kind="order" id={o.id} from={o.status} steps={steps} /> : undefined;
+
   return (
-    <Drawer title={o.id} closeHref={closeHref} footer={steps.length ? <StatusButtons kind="order" id={o.id} from={o.status} steps={steps} /> : undefined}>
+    <Drawer title={o.id} closeHref={closeHref} footer={footer}>
       <div className="flex flex-col gap-5 text-sm">
         <div className="flex items-center justify-between">
           <StatusTag kind="order" status={o.status} pickup={pickup} />

@@ -138,9 +138,44 @@ model Order {
   paidAt          DateTime? @map("paid_at")
   placedAt        DateTime @default(now()) @map("placed_at")
   units           Unit[]
+  deliveryTracking Delivery?
 
   @@index([userId], map: "order_user_idx")
   @@map("order")
+}
+
+/// One delivery per order. Created when the vendor dispatches (out_for_delivery).
+/// The rider accesses their page via a signed token URL — no login needed.
+model Delivery {
+  id          String    @id
+  orderId     String    @unique @map("order_id")
+  order       Order     @relation(fields: [orderId], references: [id], onDelete: Cascade, map: "delivery_order_id_fk")
+  riderName   String    @map("rider_name")
+  riderPhone  String    @map("rider_phone")
+  token       String    @unique
+  /// 4-digit code the buyer shows the rider to confirm hand-off
+  code        String
+  /// assigned | picked_up | in_transit | arriving | delivered
+  status      String    @default("assigned")
+  assignedAt  DateTime  @default(now()) @map("assigned_at")
+  pickedUpAt  DateTime? @map("picked_up_at")
+  deliveredAt DateTime? @map("delivered_at")
+  locations   LocationUpdate[]
+
+  @@map("delivery")
+}
+
+/// GPS pings from the rider's browser during delivery.
+model LocationUpdate {
+  id         String   @id
+  deliveryId String   @map("delivery_id")
+  delivery   Delivery @relation(fields: [deliveryId], references: [id], onDelete: Cascade, map: "location_delivery_id_fk")
+  lat        Float
+  lng        Float
+  at         DateTime @default(now())
+
+  @@index([deliveryId, at], map: "location_delivery_at_idx")
+  @@map("location_update")
 }
 
 model SavedItem {

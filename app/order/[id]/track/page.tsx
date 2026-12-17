@@ -16,14 +16,56 @@ import { useAccountOrder } from "@/lib/sync";
 
 /**
  * Live order tracking.
- * There is no backend yet, so the trip is simulated: the rider leaves the store and reaches the
- * customer over TRIP_MS, scaled to the real trip time (TRIP_MIN) shown on screen.
- * To go live, replace useTrip() with your delivery provider's location updates.
+ * Real orders poll /api/orders/[id]/tracking for delivery status and rider location.
+ * The demo order uses a simulated trip for demonstration.
  */
 const TRIP_MS = 90_000;
 const TRIP_MIN = 26;
 
 type Phase = "packing" | "pickup" | "enroute" | "arriving" | "delivered";
+
+type TrackingData = {
+  orderStatus: string;
+  delivery: {
+    status: string;
+    riderName: string;
+    riderPhone: string;
+    code: string;
+    assignedAt: string;
+    pickedUpAt: string | null;
+    deliveredAt: string | null;
+    location: { lat: number; lng: number; at: string } | null;
+  } | null;
+} | null;
+
+function useTracking(orderId: string, enabled: boolean): TrackingData {
+  const [data, setData] = useState<TrackingData>(null);
+  useEffect(() => {
+    if (!enabled) return;
+    let active = true;
+    const poll = async () => {
+      try {
+        const res = await fetch(`/api/orders/${orderId}/tracking`);
+        if (res.ok && active) setData(await res.json());
+      } catch { /* retry next interval */ }
+    };
+    poll();
+    const id = setInterval(poll, 12_000);
+    return () => { active = false; clearInterval(id); };
+  }, [orderId, enabled]);
+  return data;
+}
+
+function deliveryStatusToPhase(s: string | undefined): Phase {
+  switch (s) {
+    case "assigned": return "pickup";
+    case "picked_up": return "enroute";
+    case "in_transit": return "enroute";
+    case "arriving": return "arriving";
+    case "delivered": return "delivered";
+    default: return "packing";
+  }
+}
 
 /** `anchor` is when the rider leaves (ms); the trip carries on from there across reloads. */
 function useTrip(run: boolean, anchor: number | null) {
@@ -72,11 +114,21 @@ export default function TrackPage() {
   const now = useNow();
   const [rating, setRating] = useState(0);
   const placedMs = o?.placedAt ? new Date(o.placedAt).getTime() : null;
+  const isDemo = id === "demo";
+  const tracking = useTracking(id, !!o && !isDemo);
   // Standard orders leave the store on the delivery morning; express leaves as soon as it is placed.
-  const dispatchAt = o && o.id !== "demo" && placedMs !== null ? (o.speed === "standard" ? standardDeliveryDay(new Date(placedMs)).getTime() : placedMs) : null;
+  const dispatchAt = o && !isDemo && placedMs !== null ? (o.speed === "standard" ? standardDeliveryDay(new Date(placedMs)).getTime() : placedMs) : null;
   const outOfLagos = !!o && !pickup && (o.state ?? LAGOS) !== LAGOS;
-  const scheduled = !!o && o.id !== "demo" && (outOfLagos || (dispatchAt !== null && now !== null && now.getTime() < dispatchAt));
-  const trip = useTrip(!!o && !pickup && !scheduled && now !== null, dispatchAt);
+  const hasRealDelivery = !!tracking?.delivery;
+  const scheduled = !!o && !isDemo && !hasRealDelivery && (outOfLagos || (dispatchAt !== null && now !== null && now.getTime() < dispatchAt));
+  const trip = useTrip(!!o && !pickup && !scheduled && now !== null && !hasRealDelivery, dispatchAt);
+
+  const realPhase = hasRealDelivery ? deliveryStatusToPhase(tracking.delivery?.status) : null;
+  const activePhase = realPhase ?? trip.phase;
+  const riderName = tracking?.delivery?.riderName ?? "Tunde A.";
+  const riderPhone = tracking?.delivery?.riderPhone ?? "+2348000000000";
+  const riderInitials = riderName.split(" ").map((w) => w[0]).join("").slice(0, 2).toUpperCase();
+  const deliveryCode = tracking?.delivery?.code ?? "4821";
 
   if (!ready || !now || (!local && remote === undefined)) return <main className="min-h-screen" />;
   if (!o) {
@@ -102,15 +154,15 @@ export default function TrackPage() {
   const minsLeft = Math.max(1, Math.ceil(TRIP_MIN * (1 - trip.route)));
   const kmLeft = Math.max(0.1, 7.8 * (1 - trip.route)).toFixed(1);
 
-  const status: Record<Phase, { title: string; sub: string }> = {
+  const statusText: Record<Phase, { title: string; sub: string }> = {
     packing: { title: "Packing your order", sub: "Final lab check and sealing the box" },
     pickup: { title: "Rider is collecting it", sub: `At our store, ${STORE_ADDRESS}` },
-    enroute: { title: `Arriving in ${minsLeft} min`, sub: `${kmLeft} km away · on Ikorodu Road → Herbert Macaulay Way` },
+    enroute: { title: hasRealDelivery ? `${riderName} is on the way` : `Arriving in ${minsLeft} min`, sub: hasRealDelivery ? "Live tracking active" : `${kmLeft} km away · on Ikorodu Road → Herbert Macaulay Way` },
     arriving: { title: "Your rider is outside", sub: "Have your delivery code ready" },
-    delivered: { title: "Delivered", sub: `Handed to ${o.name.split(" ")[0]} at ${at(24 + TRIP_MIN)}` },
+    delivered: { title: "Delivered", sub: tracking?.delivery?.deliveredAt ? `Handed to ${o.name.split(" ")[0]}` : `Handed to ${o.name.split(" ")[0]} at ${at(24 + TRIP_MIN)}` },
   };
   const phases: Phase[] = ["packing", "pickup", "enroute", "arriving", "delivered"];
-  const idx = phases.indexOf(trip.phase);
+  const idx = phases.indexOf(activePhase);
   const steps: { label: string; time: string; i: number }[] = [
     { label: "Order placed", time: placedMs ? `${capitalise(relDay(new Date(placedMs), now))}, ${clock(new Date(placedMs))}` : at(0), i: -1 },
     { label: "Packed and checked", time: idx > 0 ? at(18) : "In progress", i: 0 },
@@ -175,15 +227,15 @@ export default function TrackPage() {
         <div className="flex items-center justify-between">
           <span className="label">Order {o.id === "demo" ? "VLT-48213" : o.id}</span>
           <span className="tag flex items-center gap-1.5 border border-line">
-            {trip.phase !== "delivered" && <span className="ring-now h-1.5 w-1.5 rounded-full bg-success" />}
-            {trip.phase === "delivered" ? "Complete" : "Live"}
+            {activePhase !== "delivered" && <span className="ring-now h-1.5 w-1.5 rounded-full bg-success" />}
+            {activePhase === "delivered" ? "Complete" : "Live"}
           </span>
         </div>
         <div className="flex flex-col gap-1">
-          <h1 key={trip.phase} className="animate-fade-in font-display text-[26px] font-bold leading-tight tracking-[-0.03em] md:text-[32px]">
-            {status[trip.phase].title}
+          <h1 key={activePhase} className="animate-fade-in font-display text-[26px] font-bold leading-tight tracking-[-0.03em] md:text-[32px]">
+            {statusText[activePhase].title}
           </h1>
-          <p className="text-sm font-medium text-muted">{status[trip.phase].sub}</p>
+          <p className="text-sm font-medium text-muted">{statusText[activePhase].sub}</p>
         </div>
         {/* progress */}
         <div className="flex items-center gap-1.5" aria-hidden>
@@ -196,16 +248,16 @@ export default function TrackPage() {
             );
           })}
         </div>
-        {(trip.phase === "enroute" || trip.phase === "arriving") && (
+        {(activePhase === "enroute" || activePhase === "arriving") && (
           <div className="flex items-center justify-between rounded-[16px] bg-ink px-4 py-3 text-white">
             <span className="flex flex-col">
               <span className="text-xs font-medium text-white/60">Delivery code · give it to the rider</span>
-              <span className="font-mono text-2xl tracking-[0.3em] text-action">4821</span>
+              <span className="font-mono text-2xl tracking-[0.3em] text-action">{deliveryCode}</span>
             </span>
             <Icon name="lock" size={20} className="text-white/60" />
           </div>
         )}
-        {trip.phase === "delivered" && (
+        {activePhase === "delivered" && (
           <div className="flex flex-col gap-3 rounded-[16px] border border-line p-4">
             <span className="text-sm font-bold">How was your delivery?</span>
             <div className="flex gap-1.5">
@@ -232,20 +284,17 @@ export default function TrackPage() {
 
       {/* rider */}
       <section className={`card flex items-center gap-3.5 px-5 py-4 transition-opacity ${idx < 1 ? "opacity-60" : ""}`}>
-        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-ink font-display text-base font-bold text-white">TA</span>
+        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-ink font-display text-base font-bold text-white">{riderInitials}</span>
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="flex items-center gap-1.5 text-[15px] font-bold">
-            Tunde A.
-            <span className="flex items-center gap-0.5 text-xs font-bold text-muted">
-              <Icon name="star" size={12} className="text-[#F5A524]" /> 4.9
-            </span>
+            {riderName}
           </span>
-          <span className="truncate text-[13px] font-medium text-muted">{idx < 1 ? "Assigned · heading to the store" : "Bajaj Boxer · LND 482 KJ"}</span>
+          <span className="truncate text-[13px] font-medium text-muted">{idx < 1 ? "Assigned · heading to the store" : "Your rider"}</span>
         </span>
-        <a href="tel:+2348000000000" aria-label="Call rider" className="grid h-11 w-11 place-items-center rounded-[10px] bg-action text-on-action">
+        <a href={`tel:${riderPhone}`} aria-label="Call rider" className="grid h-11 w-11 place-items-center rounded-[10px] bg-action text-on-action">
           <Icon name="call" size={18} />
         </a>
-        <a href="sms:+2348000000000" aria-label="Message rider" className="grid h-11 w-11 place-items-center rounded-[10px] border border-line bg-surface">
+        <a href={`sms:${riderPhone}`} aria-label="Message rider" className="grid h-11 w-11 place-items-center rounded-[10px] border border-line bg-surface">
           <Icon name="chat" size={18} />
         </a>
       </section>
