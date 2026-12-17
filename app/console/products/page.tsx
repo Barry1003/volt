@@ -2,22 +2,33 @@ import Image from "next/image";
 import Link from "next/link";
 import { PageHead } from "@/components/console/PageHead";
 import { StorageOff } from "@/components/console/StorageOff";
+import { PriceEditor } from "@/components/console/PriceEditor";
 import { PublishSwitch } from "@/components/console/StockButtons";
 import { Icon } from "@/components/icons";
 import { getCatalogue, type CatalogueEntry } from "@/lib/catalogue";
 import { conditionLabel, naira, photosOf } from "@/lib/data";
 import { photoStore } from "@/lib/photos";
 import { staffState } from "@/lib/staff";
-import { LOW_STOCK, productStock } from "@/lib/stock";
+import { LOW_STOCK, priceOverrides, productStock } from "@/lib/stock";
 
 export default async function ConsoleProducts({ searchParams }: { searchParams: Promise<{ added?: string }> }) {
   // Pages render alongside the layout, so each one checks for itself (the layout shows the lock screen).
   if ((await staffState()).state !== "staff") return null;
-  const [{ by }, catalogue, sp] = await Promise.all([productStock(), getCatalogue(), searchParams]);
+  const [{ by }, catalogue, prices, sp] = await Promise.all([productStock(), getCatalogue(), priceOverrides(), searchParams]);
   const rows = catalogue.map((p) => {
     const s = by[p.slug] ?? {};
     const tracked = Object.values(s).some((n) => n > 0);
-    return { p, tracked, listed: s.listed ?? 0, lab: s.in_lab ?? 0, reserved: s.reserved ?? 0, sold: s.sold ?? 0 };
+    const po = prices[p.slug];
+    return {
+      p,
+      tracked,
+      listed: s.listed ?? 0,
+      lab: s.in_lab ?? 0,
+      reserved: s.reserved ?? 0,
+      sold: s.sold ?? 0,
+      currentPrice: po?.price ?? p.price,
+      currentOld: po?.old ?? p.old,
+    };
   });
   const added = sp.added ? catalogue.find((p) => p.slug === sp.added) : undefined;
 
@@ -54,7 +65,7 @@ export default async function ConsoleProducts({ searchParams }: { searchParams: 
           <thead className="border-b border-line text-[13px] text-muted-2">
             <tr>
               <th className="px-4 py-3 font-semibold">Product</th>
-              <th className="px-4 py-3 text-right font-semibold">From</th>
+              <th className="px-4 py-3 font-semibold">Price</th>
               <th className="px-4 py-3 text-right font-semibold">On sale</th>
               <th className="px-4 py-3 text-right font-semibold">In the lab</th>
               <th className="px-4 py-3 text-right font-semibold">Reserved</th>
@@ -68,7 +79,15 @@ export default async function ConsoleProducts({ searchParams }: { searchParams: 
                 <td className="px-4 py-2">
                   <ProductCell p={r.p} />
                 </td>
-                <td className="num px-4 py-2 text-right">{naira(r.p.price)}</td>
+                <td className="px-4 py-2">
+                  <PriceEditor
+                    slug={r.p.slug}
+                    basePrice={r.p.price}
+                    baseOld={r.p.old}
+                    currentPrice={r.currentPrice}
+                    currentOld={r.currentOld}
+                  />
+                </td>
                 {r.tracked ? (
                   <>
                     <td className={`num px-4 py-2 text-right font-bold ${r.listed <= LOW_STOCK ? "text-danger" : ""}`}>
@@ -112,7 +131,13 @@ export default async function ConsoleProducts({ searchParams }: { searchParams: 
                 )}
               </span>
               <div className="flex items-center justify-between border-t border-line pt-1">
-                <span className="num text-[13px] text-muted">From {naira(r.p.price)}</span>
+                <PriceEditor
+                  slug={r.p.slug}
+                  basePrice={r.p.price}
+                  baseOld={r.p.old}
+                  currentPrice={r.currentPrice}
+                  currentOld={r.currentOld}
+                />
                 <PublishSwitch slug={r.p.slug} name={r.p.name} published={r.p.published} />
               </div>
             </li>

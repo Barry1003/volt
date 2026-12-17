@@ -9,23 +9,18 @@ import { phoneNumber } from "better-auth/plugins/phone-number";
 import { getDb } from "@/db";
 import { neonAuthUrl, readNeonGoogleUser } from "./neon-google";
 import { isNigerianPhone, toE164 } from "./validate";
+import { sendSms, smsEnabled } from "./sms";
 
 /**
  * Phone codes.
- * - AUTH_DEMO_CODE set, and not the production site: that code always works and no text is sent
- *   (local dev, CI and Vercel previews until SMS is set up in Phase 4).
- * - Otherwise a real 6-digit code is generated and sent with sendSms.
+ * - Production with Termii configured: real 6-digit OTP sent via SMS.
+ * - Otherwise (local dev, CI, previews, or Termii not configured): AUTH_DEMO_CODE
+ *   (or the default 123456 locally) always works and no text is sent.
  */
-const demoCode = process.env.VERCEL_ENV === "production" ? undefined : (process.env.AUTH_DEMO_CODE ?? (process.env.VERCEL ? undefined : "123456"));
-
-async function sendSms(to: string, text: string) {
-  // Phase 4 wires a Nigerian SMS provider here (Termii). Until then, real codes only go to the server log in development.
-  if (process.env.NODE_ENV !== "production") {
-    console.log(`[sms] to ${to}: ${text}`);
-    return;
-  }
-  throw new Error("Texts aren't set up yet: set AUTH_DEMO_CODE on previews, or add the SMS provider.");
-}
+const demoCode =
+  process.env.VERCEL_ENV === "production" && smsEnabled
+    ? undefined
+    : (process.env.AUTH_DEMO_CODE ?? (process.env.VERCEL ? undefined : "123456"));
 
 /**
  * Phone numbers that become staff when they first sign in (comma-separated, any format).

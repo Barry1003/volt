@@ -1,0 +1,3 @@
+-- AlterTable
+ALTER TABLE "listing" ADD COLUMN IF NOT EXISTS "price" INTEGER;
+ALTER TABLE "listing" ADD COLUMN IF NOT EXISTS "old_price" INTEGER;

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { accountsEnabled, getDb } from "@/db";
 import { currentUser, json, off } from "@/lib/session-server";
+import { rateLimit } from "@/lib/rate-limit";
 import { isNigerianPhone } from "@/lib/validate";
 
 const Booking = z.object({
@@ -19,6 +20,8 @@ const Booking = z.object({
 
 export async function POST(req: Request) {
   if (!accountsEnabled) return off();
+  const blocked = rateLimit(req, 10);
+  if (blocked) return blocked;
   const parsed = Booking.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return json({ message: "That booking doesn't look right." }, 400);
   const user = await currentUser(req);

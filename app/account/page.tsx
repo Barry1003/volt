@@ -140,6 +140,7 @@ export default function AccountPage() {
                   <span className="flex-1 text-[15px] font-bold">{plural(slugs.length, "saved product")}</span>
                   <Icon name="right" size={16} className="text-muted-2" />
                 </Link>
+                {slugs.length > 0 && <ShareWishlist slugs={slugs} />}
               </section>
               <HelpLink />
             </div>
@@ -173,6 +174,28 @@ function useHistory(userId: string | undefined): History {
 }
 
 const mergeById = <T extends { id: string }>(a: T[], b: T[]) => [...a, ...b.filter((x) => !a.some((y) => y.id === x.id))];
+
+function ShareWishlist({ slugs }: { slugs: string[] }) {
+  const [shared, setShared] = useState(false);
+  const share = async () => {
+    const url = `${window.location.origin}/?cat=saved&list=${slugs.join(",")}`;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: "My saved items on volt.", url });
+        return;
+      }
+      await navigator.clipboard.writeText(url);
+      setShared(true);
+      setTimeout(() => setShared(false), 2000);
+    } catch { /* cancelled */ }
+  };
+  return (
+    <button onClick={share} className="mt-2 flex items-center gap-2 text-[13px] font-bold text-accent">
+      <Icon name="share" size={14} />
+      {shared ? "Link copied!" : "Share your saved items"}
+    </button>
+  );
+}
 
 function Empty({ text, href, cta }: { text: string; href: string; cta: string }) {
   return (

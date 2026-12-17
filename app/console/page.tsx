@@ -3,7 +3,7 @@ import { PageHead } from "@/components/console/PageHead";
 import { staffState } from "@/lib/staff";
 import { StatusTag } from "@/components/console/StatusTag";
 import { Icon } from "@/components/icons";
-import { overview } from "@/lib/console-data";
+import { overview, revenueByDay } from "@/lib/console-data";
 import { LOW_STOCK, lowStockCount } from "@/lib/stock";
 import { naira } from "@/lib/data";
 import { dayKeyLabel, lagosDayKey, lagosWhen } from "@/lib/lagos";
@@ -12,7 +12,7 @@ import { slotMinutes } from "@/lib/console-format";
 export default async function ConsoleOverview() {
   // Pages render alongside the layout, so each one checks for itself (the layout shows the lock screen).
   if ((await staffState()).state !== "staff") return null;
-  const [o, low] = await Promise.all([overview(), lowStockCount()]);
+  const [o, low, revenue] = await Promise.all([overview(), lowStockCount(), revenueByDay(7)]);
   const repairs = [...o.repairsToday].sort((a, b) => slotMinutes(a.slot) - slotMinutes(b.slot));
   const stats = [
     { k: "Sales today", v: naira(o.salesToday), sub: `${o.ordersToday} ${o.ordersToday === 1 ? "order" : "orders"}` },
@@ -44,6 +44,11 @@ export default async function ConsoleOverview() {
               </div>
             );
           })}
+        </section>
+
+        <section className="card flex flex-col gap-3 px-4 py-4 lg:px-6 lg:py-5">
+          <h2 className="font-display text-lg font-semibold tracking-[-0.02em]">Revenue · last 7 days</h2>
+          <RevenueChart data={revenue} />
         </section>
 
         <div className="grid gap-5 lg:grid-cols-2 lg:gap-6">
@@ -110,5 +115,36 @@ export default async function ConsoleOverview() {
         </div>
       </main>
     </>
+  );
+}
+
+function RevenueChart({ data }: { data: { day: string; total: number }[] }) {
+  const max = Math.max(...data.map((d) => d.total), 1);
+  const weekTotal = data.reduce((s, d) => s + d.total, 0);
+  const dayLabels = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  return (
+    <div className="flex flex-col gap-3">
+      <span className="num font-display text-[22px] font-bold tracking-[-0.02em] lg:text-[28px]">{naira(weekTotal)}</span>
+      <div className="flex items-end gap-1.5 lg:gap-2" style={{ height: 120 }}>
+        {data.map((d) => {
+          const pct = max > 0 ? (d.total / max) * 100 : 0;
+          const date = new Date(d.day + "T12:00:00");
+          const label = dayLabels[date.getDay()];
+          const isToday = d.day === data[data.length - 1]?.day;
+          return (
+            <div key={d.day} className="flex flex-1 flex-col items-center gap-1.5">
+              <div className="relative w-full" style={{ height: 90 }}>
+                <div
+                  className={`absolute inset-x-0 bottom-0 rounded-t-[4px] transition-all ${isToday ? "bg-ink" : "bg-ink/15"}`}
+                  style={{ height: `${Math.max(pct, 2)}%` }}
+                  title={`${label}: ${naira(d.total)}`}
+                />
+              </div>
+              <span className={`text-[11px] font-semibold ${isToday ? "text-ink" : "text-muted"}`}>{label}</span>
+            </div>
+          );
+        })}
+      </div>
+    </div>
   );
 }

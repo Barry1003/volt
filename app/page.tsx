@@ -5,7 +5,6 @@ import { accountsEnabled } from "@/db";
 import { shopProducts } from "@/lib/catalogue";
 
 export default async function Home() {
-  // Products added, photographed or taken off sale in the console show straight away, so with a database this is read per visit.
   if (accountsEnabled) await connection();
   const products = await shopProducts();
   return (

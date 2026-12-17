@@ -3,15 +3,17 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Footer, IconButton, MobileActionBar, MobileBar, SiteHeader } from "@/components/chrome";
 import { Icon, IconName } from "@/components/icons";
 import { ProductCard } from "@/components/ProductCard";
+import { ReviewSection } from "@/components/ReviewSection";
 import { RollingNumber } from "@/components/RollingNumber";
 import { ProductGallery } from "@/components/ProductGallery";
 import { useCart } from "@/lib/cart";
+import { useRecentlyViewed } from "@/lib/recently-viewed";
 import { useFees } from "@/lib/store-info";
-import { anatomyImage, careFor, conditionLabel, gradePrice, grades, gradesFor, naira, photosOf, type Product, sheetFor, storagesFor } from "@/lib/data";
+import { anatomyImage, careFor, conditionLabel, getProduct, gradePrice, grades, gradesFor, naira, photosOf, type Product, sheetFor, storagesFor } from "@/lib/data";
 import { conditionTag } from "@/components/ProductCard";
 import { flyToCart } from "@/lib/motion";
 import { useWishlist } from "@/lib/wishlist";
@@ -24,11 +26,14 @@ import { shortDate } from "@/lib/dates";
  */
 export function ProductView({ product: p, related, stock, onSale = true }: { product: Product; related: Product[]; stock: Stock | null; onSale?: boolean }) {
   const d = sheetFor(p);
+  const slug = p.slug;
   const router = useRouter();
   const { add, count, openDrawer } = useCart();
   const fees = useFees();
   const { has, toggle } = useWishlist();
   const saved = has(p.slug);
+  const { slugs: viewedSlugs, add: trackView } = useRecentlyViewed();
+  useEffect(() => { trackView(slug); }, [slug, trackView]);
   const offered = gradesFor(p.condition);
   const [shared, setShared] = useState(false);
   const galleryRef = useRef<HTMLDivElement>(null);
@@ -87,6 +92,8 @@ export function ProductView({ product: p, related, stock, onSale = true }: { pro
     add(item(), { silent: true });
     flyToCart(galleryRef.current?.querySelector("img")?.parentElement ?? galleryRef.current, openDrawer);
   };
+
+  const recentlyViewed = viewedSlugs.filter((s) => s !== slug).map(getProduct).filter(Boolean).slice(0, 4);
 
   return (
     <>
@@ -171,8 +178,8 @@ export function ProductView({ product: p, related, stock, onSale = true }: { pro
               </p>
               {showGrades && (
                 <div className="animate-fade-up rounded-[10px] bg-surface p-4 text-[15px] leading-6 text-ink-2 ring-1 ring-line">
-                  Every device passes our 40-point lab check. <b>Brand new</b> is sealed with the maker’s warranty. <b>Excellent</b> looks
-                  new and keeps 90% or more battery health. <b>Good</b> has light marks you’ll only see up close and 85% or more battery
+                  Every device passes our 40-point lab check. <b>Brand new</b> is sealed with the maker's warranty. <b>Excellent</b> looks
+                  new and keeps 90% or more battery health. <b>Good</b> has light marks you'll only see up close and 85% or more battery
                   health. Used devices carry our own 6-month warranty.
                 </div>
               )}
@@ -210,6 +217,15 @@ export function ProductView({ product: p, related, stock, onSale = true }: { pro
                 ))}
               </div>
             </fieldset>
+
+            {price >= 200000 && (
+              <div className="flex items-center gap-3 rounded-[10px] border border-line bg-surface px-4 py-3">
+                <Icon name="card" size={18} className="shrink-0 text-muted-2" />
+                <p className="text-[13px] font-medium text-ink-2">
+                  Or pay <span className="font-bold text-ink">{naira(Math.ceil(price / 3))}/month</span> for 3 months at checkout
+                </p>
+              </div>
+            )}
 
             <label className={`flex cursor-pointer gap-3.5 rounded-[10px] border bg-surface p-4 transition-[border-color,box-shadow] duration-150 ${care ? "border-ink ring-1 ring-ink" : "border-line hover:border-black/25"}`}>
               <input type="checkbox" checked={care} onChange={(e) => setCare(e.target.checked)} className="peer sr-only" />
@@ -307,6 +323,21 @@ export function ProductView({ product: p, related, stock, onSale = true }: { pro
           )}
         </div>
 
+        <ReviewSection slug={slug} />
+
+        {recentlyViewed.length > 0 && (
+          <section className="flex flex-col gap-4 md:gap-5">
+            <h2 className="font-display text-xl font-bold tracking-[-0.02em] md:text-[28px]">Recently viewed</h2>
+            <div className="no-scrollbar -mx-4 flex snap-x gap-4 overflow-x-auto px-4 md:mx-0 md:grid md:grid-cols-4 md:gap-6 md:overflow-visible md:px-0">
+              {recentlyViewed.map((r) => (
+                <div key={r!.slug} className="w-[171px] shrink-0 snap-start md:w-auto">
+                  <ProductCard product={r!} vtPrefix="recent" />
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
         <section className="flex flex-col gap-4 md:gap-5">
           <div className="flex items-center justify-between">
             <h2 className="font-display text-xl font-bold tracking-[-0.02em] md:text-[28px]">You might also like</h2>
@@ -317,7 +348,7 @@ export function ProductView({ product: p, related, stock, onSale = true }: { pro
           <div className="no-scrollbar -mx-4 flex snap-x gap-4 overflow-x-auto px-4 md:mx-0 md:grid md:grid-cols-4 md:gap-6 md:overflow-visible md:px-0">
             {related.map((r) => (
               <div key={r.slug} className="w-[171px] shrink-0 snap-start md:w-auto">
-                <ProductCard product={r} />
+                <ProductCard product={r} vtPrefix="related" />
               </div>
             ))}
           </div>

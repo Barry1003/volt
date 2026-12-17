@@ -4,8 +4,11 @@ import { deliveryFee, MAX_QTY, totals } from "@/lib/cart-math";
 import { getCatalogue } from "@/lib/catalogue";
 import { getFees } from "@/lib/store-server";
 import { currentUser, json, off } from "@/lib/session-server";
+import { rateLimit } from "@/lib/rate-limit";
 import { redeemPromo } from "@/lib/promo-server";
 import { reserveUnits } from "@/lib/stock";
+import { sendEmail } from "@/lib/email";
+import { orderConfirmationEmail } from "@/lib/email-templates";
 import { isEmail, isNigerianPhone } from "@/lib/validate";
 
 const Item = z.object({
@@ -54,6 +57,8 @@ class SoldOut extends Error {
  */
 export async function POST(req: Request) {
   if (!accountsEnabled) return off();
+  const blocked = rateLimit(req, 10);
+  if (blocked) return blocked;
   const parsed = Order.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return json({ message: "That order doesn't look right.", issues: parsed.error.issues.map((i) => i.path.join(".")) }, 400);
   const o = parsed.data;
@@ -86,5 +91,16 @@ export async function POST(req: Request) {
     if (e instanceof PromoRefused) return json({ message: e.message, promo: e.message }, 409);
     throw e;
   }
+  // Fire-and-forget confirmation email — don't block the response.
+  const emailData = {
+    orderId: o.id,
+    name: o.name,
+    items: o.items.map((i) => ({ name: i.name, grade: i.grade, variant: i.variant, price: i.price, qty: i.qty })),
+    subtotal, delivery, discount: o.discount, total: o.total,
+    speed: o.speed, area: o.area,
+  };
+  const { subject, html } = orderConfirmationEmail(emailData);
+  sendEmail({ to: o.email, subject, html }).catch((err) => console.error("[email] order confirmation failed:", err));
+
   return json({ id: o.id }, 201);
 }

@@ -119,6 +119,20 @@ export async function assignUnit(orderId: string, unitId: string): Promise<Actio
   return { ok: true };
 }
 
+/** Updates the displayed price and "was" price for a product. null clears the override. */
+export async function setPrice(slug: string, price: number | null, oldPrice: number | null): Promise<ActionResult> {
+  const staff = await requireStaff();
+  if (!getProduct(slug)) return { ok: false, error: "That product isn't in the catalogue." };
+  if (price != null && (!Number.isInteger(price) || price < 1000)) return { ok: false, error: "Price must be a whole number of at least ₦1,000." };
+  if (oldPrice != null && (!Number.isInteger(oldPrice) || oldPrice < 1000)) return { ok: false, error: "Old price must be a whole number of at least ₦1,000." };
+  if (price != null && oldPrice != null && oldPrice <= price) return { ok: false, error: "The \"was\" price should be higher than the current price." };
+  const db = await getDb();
+  const set = { price, oldPrice, byUserId: staff.id, updatedAt: new Date() };
+  await db.listing.upsert({ where: { slug }, create: { slug, ...set }, update: set });
+  refresh();
+  return { ok: true };
+}
+
 /** Lets go of a unit held for an order, putting it back on sale (to swap it for another). */
 export async function releaseUnit(orderId: string, unitId: string): Promise<ActionResult> {
   await requireStaff();

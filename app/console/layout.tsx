@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Logo } from "@/components/chrome";
 import { ConsoleNav } from "@/components/console/ConsoleNav";
+import { KeyboardShortcuts } from "@/components/console/KeyboardShortcuts";
 import { Icon } from "@/components/icons";
 import { orderCounts, repairCounts, unitCounts } from "@/lib/console-data";
 import { staffState } from "@/lib/staff";
@@ -33,6 +34,7 @@ export default async function ConsoleLayout({ children }: { children: React.Reac
       </aside>
       <div className="flex min-w-0 flex-1 flex-col pb-20 lg:pb-0">{children}</div>
       <ConsoleNav counts={counts} variant="bottom" />
+      <KeyboardShortcuts />
     </div>
   );
 }

@@ -15,7 +15,7 @@ import { EXPRESS_CUTOFF_HOUR, expressOpen, LAGOS, relDay, standardDeliveryDay } 
 import { makeId } from "@/lib/ids";
 import { discountFor } from "@/lib/promo";
 import { setFees, useFees } from "@/lib/store-info";
-import { submitOrder, type SoldOutLine } from "@/lib/sync";
+import { initializePayment, submitOrder, type SoldOutLine } from "@/lib/sync";
 import { useNow } from "@/lib/persisted";
 import { isEmail, isNigerianPhone } from "@/lib/validate";
 
@@ -123,6 +123,17 @@ export default function CheckoutPage() {
     }
     saveOrder(order);
     setPromo(null);
+
+    // Card and transfer: try Paystack; COD skips straight to the processing page.
+    if (order.method !== "cod") {
+      const url = await initializePayment(order.id);
+      if (url) {
+        // Redirect to Paystack's hosted payment page.
+        window.location.assign(url);
+        return;
+      }
+      // Paystack not configured or errored — fall through to the processing page.
+    }
     router.push("/checkout/processing");
   };
 

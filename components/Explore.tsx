@@ -11,18 +11,18 @@ import { HeroCarousel } from "./HeroCarousel";
 import { Icon, IconName } from "./icons";
 import { ProductCard } from "./ProductCard";
 
-const categories: { id: string; label: string; icon?: IconName }[] = [
+const categories: { id: string; label: string; icon?: IconName; soon?: boolean }[] = [
   { id: "all", label: "All" },
   { id: "phones", label: "Phones", icon: "phone" },
   { id: "laptops", label: "Laptops", icon: "laptop" },
-  { id: "audio", label: "Audio", icon: "audio" },
-  { id: "wearables", label: "Wearables", icon: "watch" },
   { id: "deals", label: "Deals", icon: "tag" },
   { id: "repair", label: "Repair", icon: "wrench" },
+  { id: "audio", label: "Audio", icon: "audio", soon: true },
+  { id: "wearables", label: "Wearables", icon: "watch", soon: true },
 ];
 
 const titles: Record<string, string> = { phones: "Phones", laptops: "Laptops", audio: "Audio", wearables: "Wearables", deals: "Deals", saved: "Saved" };
-const PAGE = 6;
+const PAGE = 12;
 
 const PRICE_MIN = 250_000;
 const PRICE_MAX = 2_500_000;
@@ -163,9 +163,10 @@ export function Explore({ products }: { products: Product[] }) {
           </div>
           <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 md:mx-0 md:px-0 md:gap-2.5">
             {categories.map((c) => (
-              <button key={c.id} type="button" aria-pressed={cat === c.id} onClick={() => setCat(c.id)} className="chip">
+              <button key={c.id} type="button" aria-pressed={cat === c.id} onClick={() => setCat(c.id)} className={`chip ${c.soon ? "opacity-60" : ""}`}>
                 {c.icon && <Icon name={c.icon} size={16} />}
                 {c.label}
+                {c.soon && <span className="rounded-[4px] bg-black/[0.06] px-1.5 py-0.5 text-[10px] font-bold text-muted-2">Soon</span>}
               </button>
             ))}
           </div>

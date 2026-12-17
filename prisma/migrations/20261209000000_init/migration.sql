@@ -140,6 +140,8 @@ CREATE TABLE "status_event" (
 CREATE TABLE "listing" (
     "slug" TEXT NOT NULL,
     "published" BOOLEAN NOT NULL DEFAULT true,
+    "price" INTEGER,
+    "old_price" INTEGER,
     "updated_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "by_user_id" TEXT,
 
