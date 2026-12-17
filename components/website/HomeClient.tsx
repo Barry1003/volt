@@ -79,7 +79,7 @@ export function HomeClient({
 }) {
   return (
     <main className="flex flex-col">
-      <HeroSection product={featured[0]} />
+      <HeroSection products={featured} />
       <DeviceStory products={featured} />
       <TrustStrip />
       <FeaturedSection products={featured} />
@@ -90,7 +90,10 @@ export function HomeClient({
   );
 }
 
-function HeroSection({ product }: { product?: FeaturedProduct }) {
+function HeroSection({ products }: { products: FeaturedProduct[] }) {
+  const [index, setIndex] = useState(0);
+  const product = products[index % Math.max(1, products.length)];
+  const move = (delta: number) => setIndex(i => (i + delta + products.length) % Math.max(1, products.length));
   const wrapRef = useRef<HTMLElement>(null);
   const p = useHeroScroll(wrapRef);
   return (
@@ -106,13 +109,14 @@ function HeroSection({ product }: { product?: FeaturedProduct }) {
           </div>
         </div>
         {product && <div className="relative flex min-w-0 flex-col">
-          <div className="relative aspect-[5/4] overflow-hidden bg-[#1b1e21]">
-            <span aria-hidden="true" className="absolute left-5 top-4 text-[10px] font-semibold tracking-[0.2em] text-white/60">01 / FEATURED DEVICE</span>
-            <div className="absolute inset-[8%] motion-reduce:!transform-none" style={{transform: `translateY(${p * -32}px) scale(${1 + p * 0.08})`}}>
+          <div className="relative aspect-[5/4] overflow-hidden bg-transparent">
+            <span aria-hidden="true" className="absolute left-5 top-4 text-[10px] font-semibold tracking-[0.2em] text-white/60">{String(index + 1).padStart(2, "0")} / FEATURED DEVICE</span>
+            <div key={product.slug} className="absolute inset-[8%] volt-hero-enter motion-reduce:!transform-none" style={{transform: `translateY(${p * -32}px) scale(${1 + p * 0.08})`}}>
               <Image src={product.image} alt={product.name} fill priority sizes="(min-width: 768px) 55vw, 90vw" className="object-contain drop-shadow-[0_24px_32px_rgba(0,0,0,0.45)]"/>
             </div>
             <span aria-hidden="true" className="absolute bottom-5 right-5 text-[10px] tracking-[0.18em] text-white/60">VOLT / SELECT</span>
           </div>
+          {products.length > 1 && <div className="flex items-center justify-between gap-4 py-2" aria-label="Featured device carousel"><div className="flex gap-2">{products.map((item,i)=><button key={item.slug} type="button" aria-label={`Show ${item.name}`} aria-pressed={i===index} onClick={()=>setIndex(i)} className={`h-8 w-8 rounded-full border text-xs ${i===index ? "border-action text-action" : "border-white/30 text-white/70"}`}>{i+1}</button>)}</div><div className="flex gap-2"><button type="button" aria-label="Previous device" onClick={()=>move(-1)} className="h-10 w-10 rounded-full border border-white/30">←</button><button type="button" aria-label="Next device" onClick={()=>move(1)} className="h-10 w-10 rounded-full border border-white/30">→</button></div></div>}
           <Link href={`/product/${product.slug}`} className="flex items-center justify-between gap-4 border-b border-white/20 py-5">
             <div><p className="text-xs uppercase tracking-widest text-white/60">{product.brand}</p><p className="mt-1 text-xl font-semibold">{product.name}</p><p className="num mt-1 text-action">{naira(product.price)}</p></div>
             <Icon name="arrow" size={24}/>
@@ -136,10 +140,11 @@ function DeviceStory({ products }: { products: FeaturedProduct[] }) {
       const rect = el.getBoundingClientRect();
       const p = media.matches ? 0 : Math.min(1, Math.max(0, -rect.top / Math.max(1, rect.height - window.innerHeight)));
       const smooth = (v: number) => { const t = Math.max(0, Math.min(1, v)); return t*t*(3-2*t); };
-      const spread = smooth(p / 0.38) * (1 - smooth((p - 0.72) / 0.28));
+      const spread = smooth(p / 0.38) * (1 - smooth((p - 0.48) / 0.18));
       el.style.setProperty("--spread", String(spread));
       el.style.setProperty("--progress", String(p));
-      el.style.setProperty("--labels", String(smooth((p - 0.18) / 0.18) * (1-smooth((p-0.78)/0.22))));
+      el.style.setProperty("--quality", String(smooth((p - 0.58) / 0.16)));
+      el.style.setProperty("--labels", String(smooth((p - 0.18) / 0.18) * (1-smooth((p-0.48)/0.18))));
     };
     const schedule = () => { if (!frame) frame = requestAnimationFrame(update); };
     update();
@@ -166,6 +171,7 @@ function DeviceStory({ products }: { products: FeaturedProduct[] }) {
             </Link>
           ))}
         </div>
+        <div className="volt-story-quality"><p className="text-xs font-bold uppercase tracking-[0.24em] text-action">03 / Why buy Volt</p><h3 className="mt-3 text-3xl font-bold tracking-tight md:text-5xl">Quality you can compare.</h3><div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2">{products.slice(0,4).map(product=><Link key={product.slug} href={`/product/${product.slug}`} className="flex items-center gap-4 border-b border-white/20 pb-4"><div className="relative h-24 w-24 shrink-0"><Image src={product.image} alt="" fill sizes="96px" className="object-contain"/></div><div><p className="text-xs uppercase tracking-widest text-action">{conditionLabel[product.condition]}</p><p className="font-bold">{product.name}</p><p className="text-sm text-white/75">{product.specs}</p><p className="mt-1 font-bold">{naira(product.price)}</p></div></Link>)}</div><p className="mt-6 text-sm text-white/75">Compare specifications, condition and price before you choose. Explore each device for its full details.</p><Link href="/shop" className="mt-4 inline-block border-b border-action pb-1 font-bold text-action">Shop the collection →</Link></div>
         <div className="volt-story-progress" aria-hidden="true"><span/></div>
       </div>
     </section>
