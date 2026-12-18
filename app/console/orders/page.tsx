@@ -9,7 +9,8 @@ import { AssignUnit, ReleaseUnit } from "@/components/console/StockButtons";
 import { methodLabel, speedLabel, unitPanel } from "@/lib/order-panel";
 import { StatusTag, statusTone } from "@/components/console/StatusTag";
 import { Icon } from "@/components/icons";
-import { getOrderWithEvents, listOrders, orderCounts } from "@/lib/console-data";
+import { getOrderWithEvents, listOrders, orderCounts, whatsappFor } from "@/lib/console-data";
+import { TEMPLATES } from "@/lib/whatsapp-templates";
 import { careFor, naira } from "@/lib/data";
 import { lagosWhen } from "@/lib/lagos";
 import { nextOrderStatus, ORDER_FLOW, ORDER_STATUSES, orderAction, orderIsOpen, orderLabel } from "@/lib/status";
@@ -21,7 +22,7 @@ export default async function ConsoleOrders({ searchParams }: { searchParams: Pr
   const sp = await searchParams;
   const status = (ORDER_STATUSES as readonly string[]).includes(sp.status ?? "") ? sp.status! : "placed";
   const [counts, rows, opened] = await Promise.all([orderCounts(), listOrders(status), sp.open ? getOrderWithEvents(sp.open) : null]);
-  const units = opened ? await unitPanel(opened.order.id, opened.order.items, opened.order.status) : null;
+  const [units, wa] = opened ? await Promise.all([unitPanel(opened.order.id, opened.order.items, opened.order.status), whatsappFor(opened.order.id)]) : [null, []];
   const here = `/console/orders${status === "placed" ? "" : `?status=${status}`}`;
   const openHref = (id: string) => `/console/orders?${new URLSearchParams({ ...(status === "placed" ? {} : { status }), open: id })}`;
 
@@ -160,7 +161,7 @@ export default async function ConsoleOrders({ searchParams }: { searchParams: Pr
         </div>
       </main>
 
-      {opened && <OrderDrawer data={opened} units={units!} closeHref={here} />}
+      {opened && <OrderDrawer data={opened} units={units!} wa={wa} closeHref={here} />}
     </>
   );
 }
@@ -168,10 +169,12 @@ export default async function ConsoleOrders({ searchParams }: { searchParams: Pr
 function OrderDrawer({
   data: { order: o, events },
   units,
+  wa,
   closeHref,
 }: {
   data: NonNullable<Awaited<ReturnType<typeof getOrderWithEvents>>>;
   units: Awaited<ReturnType<typeof unitPanel>>;
+  wa: Awaited<ReturnType<typeof whatsappFor>>;
   closeHref: string;
 }) {
   const pickup = o.speed === "pickup";
@@ -302,6 +305,19 @@ function OrderDrawer({
             ))}
           </ol>
         </section>
+        {wa.length > 0 && (
+          <section className="flex flex-col gap-1.5">
+            <h3 className="text-xs font-semibold text-muted">WhatsApp to the customer</h3>
+            {wa.map((m) => (
+              <p key={m.id} className="flex justify-between gap-3 text-[13px]">
+                <span>{TEMPLATES[m.template as keyof typeof TEMPLATES]?.about ?? m.template}</span>
+                <span className={m.status === "failed" ? "text-danger" : "text-muted"} title={m.error ?? undefined}>
+                  {m.status === "skipped" ? "Not sent: WhatsApp not connected" : m.status === "failed" ? "Failed" : `${m.status.charAt(0).toUpperCase()}${m.status.slice(1)}`} · {lagosWhen(m.at)}
+                </span>
+              </p>
+            ))}
+          </section>
+        )}
         {!orderIsOpen(o.status) && o.status !== "delivered" && <p className="text-xs text-muted">This order is closed.</p>}
       </div>
     </Drawer>

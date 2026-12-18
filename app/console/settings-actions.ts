@@ -21,6 +21,7 @@ import {
   type Warranty,
 } from "@/lib/shop-settings";
 import { checkContact, type ContactDraft, type ContactErrors } from "@/lib/store";
+import { checkNotify, type NotifyDraft } from "@/lib/complaints";
 import { requireStaff } from "@/lib/staff";
 import { isEmail, isNigerianPhone, localPhone, toE164 } from "@/lib/validate";
 import type { ActionResult } from "./actions";
@@ -109,6 +110,15 @@ export async function saveContact(d: ContactDraft): Promise<Saved<ContactErrors>
   const { address: _ignored, ...rest } = contact;
   void _ignored;
   await save(staff.id, rest);
+  return { ok: true };
+}
+
+/** Which WhatsApp messages go out, and the owner's own number for new-complaint alerts. */
+export async function saveNotify(d: NotifyDraft): Promise<Saved<ReturnType<typeof checkNotify>["errors"]>> {
+  const staff = await requireStaff();
+  const { errors, clean } = checkNotify(d);
+  if (has(errors)) return { ok: false, errors };
+  await save(staff.id, { notify: clean });
   return { ok: true };
 }
 
