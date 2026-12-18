@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Icon, IconName } from "@/components/icons";
 
-export type NavCounts = { orders: number; repairs: number; lab: number };
+export type NavCounts = { orders: number; repairs: number; lab: number; complaints: number };
 type Item = { href: string; label: string; icon: IconName; count?: keyof NavCounts };
 
 export const NAV_GROUPS: { label: string; items: Item[] }[] = [
@@ -14,6 +14,7 @@ export const NAV_GROUPS: { label: string; items: Item[] }[] = [
       { href: "/console", label: "Overview", icon: "grid" },
       { href: "/console/orders", label: "Orders", icon: "box", count: "orders" },
       { href: "/console/repairs", label: "Repairs", icon: "wrench", count: "repairs" },
+      { href: "/console/complaints", label: "Complaints", icon: "chat", count: "complaints" },
     ],
   },
   {
@@ -34,16 +35,17 @@ export const NAV_GROUPS: { label: string; items: Item[] }[] = [
 ];
 export const NAV_ITEMS = NAV_GROUPS.flatMap((g) => g.items);
 
-/** Phones: four places and "More" (Products, Promotions, Settings, Customers). */
+const nav = (href: string) => NAV_ITEMS.find((i) => i.href === href)!;
+/** Phones: four places and "More" (Units, Products, Promotions, Settings, Customers). */
 const BOTTOM: (Item & { also?: string[] })[] = [
-  NAV_ITEMS[0],
-  NAV_ITEMS[1],
-  NAV_ITEMS[2],
-  NAV_ITEMS[4],
-  { href: "/console/more", label: "More", icon: "list", also: ["/console/products", "/console/customers", "/console/promotions", "/console/settings"] },
+  nav("/console"),
+  nav("/console/orders"),
+  nav("/console/repairs"),
+  nav("/console/complaints"),
+  { href: "/console/more", label: "More", icon: "list", also: ["/console/units", "/console/products", "/console/customers", "/console/promotions", "/console/settings"] },
 ];
 
-/** Sidebar links on desktop (grouped, or icons only when folded), a bottom bar on phones. Counts are new orders, booked repairs and units waiting in the lab. */
+/** Sidebar links on desktop (grouped, or icons only when folded), a bottom bar on phones. Counts are new orders, booked repairs, units waiting in the lab and unread complaints. */
 export function ConsoleNav({ counts, variant, collapsed = false }: { counts: NavCounts; variant: "side" | "bottom"; collapsed?: boolean }) {
   const path = usePathname();
   const on = (href: string, also: string[] = []) => (href === "/console" ? path === href : [href, ...also].some((h) => path.startsWith(h)));

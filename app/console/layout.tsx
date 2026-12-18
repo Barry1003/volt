@@ -3,7 +3,7 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 import { ConsoleShell, type ConsoleTheme } from "@/components/console/ConsoleShell";
 import { Icon } from "@/components/icons";
-import { orderCounts, repairCounts, unitCounts } from "@/lib/console-data";
+import { complaintCounts, orderCounts, repairCounts, unitCounts } from "@/lib/console-data";
 import { staffState } from "@/lib/staff";
 
 export const metadata: Metadata = { title: "Console · volt.", robots: { index: false } };
@@ -12,8 +12,8 @@ export default async function ConsoleLayout({ children }: { children: React.Reac
   const who = await staffState();
   if (who.state !== "staff") return <Locked state={who.state} name={who.state === "not-staff" ? who.name : undefined} />;
 
-  const [orders, repairs, units] = await Promise.all([orderCounts(), repairCounts(), unitCounts()]);
-  const counts = { orders: orders.placed, repairs: repairs.booked, lab: units.in_lab };
+  const [orders, repairs, units, complaints] = await Promise.all([orderCounts(), repairCounts(), unitCounts(), complaintCounts()]);
+  const counts = { orders: orders.placed, repairs: repairs.booked, lab: units.in_lab, complaints: complaints.unread };
 
   const jar = await cookies();
   const t = jar.get("console-theme")?.value;

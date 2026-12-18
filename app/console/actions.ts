@@ -1,10 +1,12 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { after } from "next/server";
 import { getDb } from "@/db";
 import type { CartItem } from "@/lib/cart-math";
 import { signDeliveryToken, makeDeliveryCode } from "@/lib/delivery-token";
 import { makeId } from "@/lib/ids";
+import { baseUrl, notifyOrder } from "@/lib/notify";
 import { sendSms, smsEnabled } from "@/lib/sms";
 import { orderUnits, unitsFollowOrder } from "@/lib/stock";
 import { requireStaff } from "@/lib/staff";
@@ -33,13 +35,19 @@ export async function setOrderStatus(id: string, from: string, to: string, note?
     return true;
   });
   if (!moved) return { ok: false, error: "Someone else updated this order. Refresh to see where it is now." };
+  // Deliveries go through dispatchOrder (rider and code); here only pickups get "ready", and both get "delivered".
+  if (to === "delivered" || to === "out_for_delivery") {
+    const o = await db.order.findUnique({ where: { id }, select: { speed: true } });
+    if (to === "delivered") after(() => notifyOrder(id, { kind: "delivered" }));
+    else if (o?.speed === "pickup") after(() => notifyOrder(id, { kind: "ready" }));
+  }
   refresh();
   return { ok: true };
 }
 
 /**
  * Dispatch an order: assign a rider, create a Delivery record, move status to out_for_delivery,
- * and SMS both the rider (with their tracking link) and the buyer (with the delivery code).
+ * text the rider their tracking link, and tell the buyer their delivery code: on WhatsApp if it is connected, else by SMS.
  */
 export async function dispatchOrder(
   orderId: string,
@@ -89,17 +97,21 @@ export async function dispatchOrder(
   });
   if (!moved) return { ok: false, error: "Someone else updated this order. Refresh." };
 
-  const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:3000";
-  const riderUrl = `${baseUrl}/delivery/${encodeURIComponent(token)}`;
+  const url = baseUrl();
+  const riderUrl = `${url}/delivery/${encodeURIComponent(token)}`;
 
   if (smsEnabled) {
     try {
       await sendSms(phone, `Volt delivery ${orderId}: pick up from our store and deliver to ${order.name} at ${order.street ? order.street + ", " : ""}${order.area}. Open your rider page: ${riderUrl}`);
     } catch { /* logged by sendSms */ }
-    try {
-      await sendSms(order.phone, `Your Volt order ${orderId} is on its way! Your delivery code is ${code}. Give it to the rider when they arrive. Track: ${baseUrl}/order/${orderId}/track`);
-    } catch { /* logged by sendSms */ }
   }
+  after(async () => {
+    if (await notifyOrder(orderId, { kind: "on_the_way", rider: name, code })) return;
+    if (!smsEnabled) return;
+    try {
+      await sendSms(order.phone, `Your Volt order ${orderId} is on its way! Your delivery code is ${code}. Give it to the rider when they arrive. Track: ${url}/order/${orderId}/track`);
+    } catch { /* logged by sendSms */ }
+  });
 
   refresh();
   return { ok: true };

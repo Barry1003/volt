@@ -1,6 +1,8 @@
+import { after } from "next/server";
 import { getDb } from "@/db";
 import { verifyDeliveryToken } from "@/lib/delivery-token";
 import { makeId } from "@/lib/ids";
+import { notifyOrder } from "@/lib/notify";
 import { DELIVERY_FLOW, type DeliveryStatus } from "@/lib/status";
 
 async function resolveDelivery(token: string) {
@@ -68,18 +70,20 @@ export async function POST(req: Request, { params }: { params: Promise<{ token: 
   if (to === "picked_up") updateData.pickedUpAt = now;
   if (to === "delivered") updateData.deliveredAt = now;
 
+  let delivered = false;
   await db.$transaction(async (tx) => {
     await tx.delivery.update({ where: { id: deliveryId }, data: updateData });
     await tx.statusEvent.create({
       data: { id: makeId("EV", 10), kind: "delivery", refId: d.orderId, status: to, note: `Rider update` },
     });
     if (to === "delivered") {
-      await tx.order.updateMany({ where: { id: d.orderId, status: "out_for_delivery" }, data: { status: "delivered" } });
+      delivered = (await tx.order.updateMany({ where: { id: d.orderId, status: "out_for_delivery" }, data: { status: "delivered" } })).count > 0;
       await tx.statusEvent.create({
         data: { id: makeId("EV", 10), kind: "order", refId: d.orderId, status: "delivered", note: "Confirmed by rider" },
       });
     }
   });
 
+  if (delivered) after(() => notifyOrder(d.orderId, { kind: "delivered" }));
   return Response.json({ ok: true, status: to });
 }

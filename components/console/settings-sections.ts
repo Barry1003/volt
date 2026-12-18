@@ -4,6 +4,7 @@ import type { IconName } from "@/components/icons";
 export const SETTINGS_SECTIONS: { slug: string; label: string; sub: string; icon: IconName }[] = [
   { slug: "store", label: "Store", sub: "Address, opening hours, pickup", icon: "store" },
   { slug: "contact", label: "Contact", sub: "WhatsApp, phone, email, socials", icon: "chat" },
+  { slug: "whatsapp", label: "WhatsApp", sub: "Order updates and complaint alerts", icon: "bell" },
   { slug: "delivery", label: "Delivery", sub: "Fees and delivery times", icon: "truck" },
   { slug: "payments", label: "Payments", sub: "Ways to pay at checkout", icon: "card" },
   { slug: "repairs", label: "Repairs", sub: "The repairs price list", icon: "wrench" },

@@ -5,6 +5,7 @@ import { naira } from "@/lib/data";
 import { hourLabel, hoursLabel, warrantyText } from "@/lib/shop-settings";
 import { staffState } from "@/lib/staff";
 import { getStoreInfo } from "@/lib/store-server";
+import { whatsappEnabled } from "@/lib/whatsapp";
 
 /** Settings home: every section with what it's set to now. On phones this is the way in to each one. */
 export default async function SettingsHome() {
@@ -14,6 +15,7 @@ export default async function SettingsHome() {
   const now: Record<string, string> = {
     store: `${capital(hoursLabel(s.hours))}${s.pickup ? "" : ". No pickup"}`,
     contact: s.contact.whatsapp ? "WhatsApp is set" : "No WhatsApp number yet",
+    whatsapp: whatsappEnabled ? "Connected" : "Not connected yet",
     delivery: `Standard ${naira(s.fees.standard)}, order by ${hourLabel(s.delivery.cutoff)}${s.delivery.express ? `. Express ${naira(s.fees.express)}` : ". No express"}`,
     payments: pay,
     repairs: `${s.repairs.filter((r) => !r.hidden).length} repairs on the list`,

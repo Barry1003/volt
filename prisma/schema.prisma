@@ -43,6 +43,7 @@ model User {
   checkedUnits  Unit[]
   reviews       Review[]
   cart          Cart?
+  complaints    Complaint[]
 
   @@map("user")
 }
@@ -379,6 +380,8 @@ model StoreSettings {
   lowStock         Int      @default(2) @map("low_stock")
   /// The repairs price list (RepairItem[]); null = the built-in list
   repairs          Json?
+  /// WhatsApp messages to send and where alerts go (NotifySettings in lib/complaints.ts); null = the defaults
+  notify           Json?
   updatedAt        DateTime @default(now()) @updatedAt @map("updated_at")
   byUserId         String?  @map("by_user_id")
   by               User?    @relation(fields: [byUserId], references: [id], onDelete: SetNull, map: "store_settings_by_user_id_user_id_fk")
@@ -425,4 +428,77 @@ model Review {
   @@index([slug], map: "review_slug_idx")
   @@index([userId], map: "review_user_idx")
   @@map("review")
+}
+
+/**
+ * ---------- Complaints and WhatsApp ----------
+ */
+
+/// A customer's complaint or question: started from the help form or by a WhatsApp message to the store's API number.
+model Complaint {
+  id        String   @id
+  userId    String?  @map("user_id")
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull, map: "complaint_user_id_user_id_fk")
+  name      String
+  /// +234 form
+  phone     String
+  email     String?
+  /// lib/complaints.ts TOPICS
+  topic     String
+  /// The order or repair it is about, if any
+  refId     String?  @map("ref_id")
+  /// open (needs a reply) | waiting (we replied) | resolved
+  status    String   @default("open")
+  /// A customer message the owner hasn't opened yet
+  unread    Boolean  @default(true)
+  /// "web" | "whatsapp": where it started
+  source    String   @default("web")
+  /// Last WhatsApp message from the customer: free-form replies are allowed for 24 hours after it
+  lastInboundAt DateTime? @map("last_inbound_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  lastAt    DateTime @default(now()) @map("last_at")
+  messages  ComplaintMessage[]
+
+  @@index([status, lastAt], map: "complaint_status_idx")
+  @@index([phone], map: "complaint_phone_idx")
+  @@map("complaint")
+}
+
+model ComplaintMessage {
+  id          String    @id
+  complaintId String    @map("complaint_id")
+  complaint   Complaint @relation(fields: [complaintId], references: [id], onDelete: Cascade, map: "complaint_message_complaint_id_fk")
+  /// "customer" | "store"
+  author      String
+  body        String
+  /// "web" | "whatsapp" | "wa_link" (owner sent it from their own WhatsApp) | "saved" (not sent anywhere)
+  via         String
+  byName      String?   @map("by_name")
+  /// WhatsApp message id, for delivery receipts and to skip repeats
+  waId        String?   @unique(map: "complaint_message_wa_id_unique") @map("wa_id")
+  /// sent | delivered | read | failed (WhatsApp only)
+  waStatus    String?   @map("wa_status")
+  at          DateTime  @default(now())
+
+  @@index([complaintId, at], map: "complaint_message_idx")
+  @@map("complaint_message")
+}
+
+/// Every WhatsApp message the shop tried to send (order updates, alerts), with how far it got.
+model WhatsappLog {
+  id       String   @id
+  to       String
+  /// Template name, or "text"
+  template String
+  /// "order_placed", "complaint_alert", ...
+  kind     String
+  refId    String?  @map("ref_id")
+  /// skipped (WhatsApp not set up or switched off) | sent | delivered | read | failed
+  status   String
+  error    String?
+  waId     String?  @unique(map: "whatsapp_log_wa_id_unique") @map("wa_id")
+  at       DateTime @default(now())
+
+  @@index([refId], map: "whatsapp_log_ref_idx")
+  @@map("whatsapp_log")
 }

@@ -1,3 +1,4 @@
+import { after } from "next/server";
 import { z } from "zod";
 import { accountsEnabled, getDb } from "@/db";
 import { deliveryFee, MAX_QTY, totals } from "@/lib/cart-math";
@@ -11,6 +12,7 @@ import { reserveUnits } from "@/lib/stock";
 import { sendEmail } from "@/lib/email";
 import { orderConfirmationEmail } from "@/lib/email-templates";
 import { isEmail, isNigerianPhone } from "@/lib/validate";
+import { notifyOrder } from "@/lib/notify";
 
 const Item = z.object({
   id: z.string().max(80),
@@ -87,10 +89,12 @@ export async function POST(req: Request) {
 
   const user = await currentUser(req);
   const db = await getDb();
+  let isNew = false;
   try {
     await db.$transaction(async (tx) => {
       const added = await tx.order.createMany({ data: [{ ...o, userId: user?.id ?? null }], skipDuplicates: true });
       if (!added.count) return; // sent twice: the first one already holds the units and the code
+      isNew = true;
       if (o.promoCode) {
         const problem = await redeemPromo(tx, o.promoCode, { itemsTotal, subtotal, delivery }, o.discount);
         if (problem) throw new PromoRefused(problem);
@@ -113,6 +117,8 @@ export async function POST(req: Request) {
   };
   const { subject, html } = orderConfirmationEmail(emailData);
   sendEmail({ to: o.email, subject, html }).catch((err) => console.error("[email] order confirmation failed:", err));
+  // WhatsApp "order placed", after the response so checkout doesn't wait for Meta.
+  if (isNew) after(() => notifyOrder(o.id, { kind: "placed" }));
 
   return json({ id: o.id }, 201);
 }

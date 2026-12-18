@@ -236,3 +236,35 @@ export async function productUnits(slug: string) {
   });
   return rows.map(({ checkedBy, ...u }) => ({ ...u, checkedBy: checkedBy?.name ?? null }));
 }
+
+/* ---------- Complaints ---------- */
+
+/** Complaints in one status (or all), most recent activity first, with the last message for the list. */
+export async function listComplaints(status: string | null) {
+  const db = await getDb();
+  const rows = await db.complaint.findMany({
+    where: status ? { status } : {},
+    orderBy: { lastAt: "desc" },
+    take: 100,
+    include: { messages: { orderBy: { at: "desc" }, take: 1, select: { body: true, author: true } } },
+  });
+  return rows.map(({ messages, ...c }) => ({ ...c, last: messages[0] ?? null }));
+}
+
+export async function complaintCounts() {
+  const db = await getDb();
+  const [rows, unread] = await Promise.all([db.complaint.groupBy({ by: ["status"], _count: { _all: true } }), db.complaint.count({ where: { unread: true } })]);
+  const by = Object.fromEntries(rows.map((r) => [r.status, r._count._all])) as Record<string, number>;
+  return { open: by.open ?? 0, waiting: by.waiting ?? 0, resolved: by.resolved ?? 0, unread };
+}
+
+export async function getComplaint(id: string) {
+  const db = await getDb();
+  return db.complaint.findUnique({ where: { id }, include: { messages: { orderBy: { at: "asc" } } } });
+}
+
+/** The WhatsApp messages sent about an order, newest first, for its drawer. */
+export async function whatsappFor(refId: string) {
+  const db = await getDb();
+  return db.whatsappLog.findMany({ where: { refId }, orderBy: { at: "desc" }, take: 10 });
+}

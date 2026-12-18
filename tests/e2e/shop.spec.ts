@@ -507,3 +507,37 @@ test("staff add a product with photos of every side, and shoppers can turn it ro
   await expect(page).toHaveURL(/\/console\/products$/);
   expect((await page.goto("/product/camon-30-test"))?.status()).toBe(404);
 });
+
+test("a customer reports a problem and the owner replies from the complaints inbox", async ({ page, browser, baseURL }, info) => {
+  const who = `Ngozi ${info.project.name === "phone" ? "Phone" : "Desk"} ${Date.now() % 100000}`;
+  const shopper = await (await browser.newContext({ ...info.project.use, baseURL })).newPage();
+  await shopper.goto("/help?ref=VLT-7KQ2MX");
+  await expect(shopper.getByLabel("Order or ticket number")).toHaveValue("VLT-7KQ2MX");
+  await shopper.getByRole("button", { name: "Send to volt." }).click();
+  await expect(shopper.getByText("Enter your name.")).toBeVisible();
+  await shopper.getByLabel("Your name").fill(who);
+  await shopper.getByLabel("Phone number").fill("0803 412 5590");
+  await shopper.getByLabel("What happened?").fill("The phone came with a cracked case.");
+  await shopper.getByRole("button", { name: "Send to volt." }).click();
+  await expect(shopper.getByText("We got it and will reply")).toBeVisible();
+  await expect(shopper.getByRole("heading", { name: "Order VLT-7KQ2MX" })).toBeVisible();
+  const threadUrl = shopper.url();
+
+  await signInStaff(page, "/console/complaints");
+  await page.getByRole("link", { name: new RegExp(who) }).click();
+  const drawer = page.getByRole("dialog");
+  await expect(drawer.getByText("The phone came with a cracked case.")).toBeVisible();
+  await drawer.getByLabel("Reply").fill("Sorry about that. We'll swap the case today.");
+  // Without WhatsApp keys, Send opens the owner's own WhatsApp with the reply typed in (wa.me is stubbed: no internet here).
+  await page.context().route("https://wa.me/**", (r) => r.fulfill({ body: "WhatsApp" }));
+  const popup = page.waitForEvent("popup");
+  await drawer.getByRole("button", { name: "Send with my WhatsApp" }).click();
+  expect((await popup).url()).toMatch(/^https:\/\/wa\.me\/2348034125590\?text=Sorry/);
+  await expect(drawer.getByText("Saved. Press send in WhatsApp")).toBeVisible();
+  await drawer.getByRole("button", { name: "Mark resolved" }).click();
+  await expect(drawer.getByText("Resolved", { exact: true })).toBeVisible();
+
+  await shopper.goto(threadUrl);
+  await expect(shopper.getByText("We'll swap the case today.")).toBeVisible();
+  await expect(shopper.getByText("We marked this as sorted.")).toBeVisible();
+});

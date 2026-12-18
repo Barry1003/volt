@@ -55,6 +55,10 @@ Locally, with none of these set, uploads are kept in memory.
 
 If the database can't be read, shop pages still load with every listing and the default delivery fees, and the error goes to the Vercel logs as `[db] … failed`.
 
+## WhatsApp
+
+Order messages, complaint replies and alerts go through the WhatsApp Business Cloud API once its keys are set. Until then the complaints inbox works and replies open your own WhatsApp. Setup: [docs/whatsapp.md](docs/whatsapp.md).
+
 ## Google sign-in
 
 "Continue with Google" shows on the sign-in page once one of these is set up. Until then only phone sign-in shows.

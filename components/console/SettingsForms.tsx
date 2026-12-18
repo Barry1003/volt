@@ -6,6 +6,7 @@ import {
   removeStaff,
   saveContact,
   saveDelivery,
+  saveNotify,
   savePayments,
   saveProducts,
   saveRepairs,
@@ -29,6 +30,7 @@ import {
   type Warranty,
 } from "@/lib/shop-settings";
 import { SOCIALS, type ContactDraft, type ContactErrors } from "@/lib/store";
+import type { NotifyDraft } from "@/lib/complaints";
 import { useConsoleTheme, type ConsoleTheme } from "./ConsoleShell";
 import { Labelled, Select } from "./fields";
 
@@ -260,6 +262,44 @@ export function ContactForm({ initial }: { initial: ContactDraft }) {
             </Labelled>
           </Row>
         ))}
+      </SettingsCard>
+    </Form>
+  );
+}
+
+/* ---------- WhatsApp ---------- */
+
+type NotifyErrors = Partial<Record<keyof NotifyDraft | "form", string>>;
+const NOTIFY: { key: "placed" | "onTheWay" | "delivered"; label: string; sub: string }[] = [
+  { key: "placed", label: "Order placed", sub: "Thanks, the order number and a link to it." },
+  { key: "onTheWay", label: "On its way", sub: "The rider's name and the delivery code. For pickup orders: ready at the store." },
+  { key: "delivered", label: "Delivered", sub: "Says it arrived, and that they can reply if anything is wrong." },
+];
+
+/** What goes out on WhatsApp. Works the same before WhatsApp is connected: messages are logged as not sent. */
+export function NotifyForm({ initial, connected }: { initial: NotifyDraft; connected: boolean }) {
+  const f = useSettingsForm<NotifyDraft, NotifyErrors>(initial, saveNotify, connected ? "Saved. WhatsApp messages follow these from now on." : "Saved. These apply once WhatsApp is connected.");
+  const { value: d, set, errors } = f;
+  return (
+    <Form f={f}>
+      <SettingsCard title="Messages to customers" sub="Sent to the phone number on the order. Each one costs a little: see the setup notes.">
+        {NOTIFY.map((n) => (
+          <Row key={n.key} label={n.label} sub={n.sub}>
+            <Switch on={d[n.key]} onChange={(on) => set({ ...d, [n.key]: on })} label={`Send "${n.label}" on WhatsApp`} />
+          </Row>
+        ))}
+      </SettingsCard>
+      <SettingsCard title="Alerts to you" sub="A WhatsApp message to your own phone when a new complaint comes in.">
+        <Row label="New complaints" sub="Not for every message: only when a new complaint starts.">
+          <Switch on={d.complaintAlerts} onChange={(complaintAlerts) => set({ ...d, complaintAlerts })} label="Alert me about new complaints" />
+          {d.complaintAlerts && (
+            <div className="sm:max-w-sm">
+              <Labelled label="Your WhatsApp number" error={errors.alertTo} hint={d.alertTo.trim() ? "Your own phone, not the shop's WhatsApp API number." : "Alerts start once you add your own number here."}>
+                {(a) => <input {...a} value={d.alertTo} onChange={(e) => set({ ...d, alertTo: e.target.value })} inputMode="tel" autoComplete="off" placeholder="0803 412 5590" className="input num" />}
+              </Labelled>
+            </div>
+          )}
+        </Row>
       </SettingsCard>
     </Form>
   );

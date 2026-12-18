@@ -13,6 +13,7 @@
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate deploy",
     "staff": "node scripts/staff.mjs",
+    "whatsapp:templates": "node scripts/whatsapp-templates.mts",
     "db:migration": "prisma migrate dev --create-only --name",
     "postinstall": "prisma generate"
   },

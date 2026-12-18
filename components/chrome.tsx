@@ -221,6 +221,7 @@ export function Footer({ room = "tabs" }: { room?: keyof typeof ROOM }) {
           </nav>
           <div className="flex flex-col">
             <h2 className={`${head} pb-1`}>Help</h2>
+            <Link href="/help" className={link}>Report a problem</Link>
             {c.whatsapp && (
               <a href={whatsappLink(c.whatsapp, complaintText())} target="_blank" rel="noopener noreferrer" className={link}>
                 Chat on WhatsApp
@@ -236,7 +237,6 @@ export function Footer({ room = "tabs" }: { room?: keyof typeof ROOM }) {
                 {c.email}
               </a>
             )}
-            {!c.whatsapp && !c.phone && !c.email && <p className="pt-2 text-[15px] text-white/70">Visit the store and ask for help at the counter.</p>}
           </div>
           <div className="flex flex-col">
             <h2 className={`${head} pb-1`}>Visit</h2>
@@ -260,32 +260,23 @@ export function Footer({ room = "tabs" }: { room?: keyof typeof ROOM }) {
   );
 }
 
-/** Where a complaint goes: a WhatsApp chat with the order number typed in, or a call if there's no WhatsApp. null if neither is set. */
-export function useHelpHref(ref?: string, kind: "order" | "repair" = "order") {
-  const c = useContact();
-  if (c.whatsapp) return { href: whatsappLink(c.whatsapp, complaintText(ref, kind)), external: true, via: "Chat with us on WhatsApp" };
-  if (c.phone) return { href: `tel:${c.phone}`, external: false, via: `Call us on ${localPhone(c.phone)}` };
-  return null;
-}
-
-/** "Problem with this order?" opens a WhatsApp chat with the store, the order number typed in. Calls instead if there's no WhatsApp. */
+/** "Problem with this order?" opens the help form with the order number filled in. The form lands in the owner's complaints inbox. */
 /** `inCard` drops its own card so it can sit inside one. */
 export function HelpLink({ orderId, kind = "order", inCard = false, className = "" }: { orderId?: string; kind?: "order" | "repair"; inCard?: boolean; className?: string }) {
-  const help = useHelpHref(orderId, kind);
-  if (!help) return null;
+  const c = useContact();
+  const href = orderId ? `/help?${new URLSearchParams({ ref: orderId, topic: kind === "repair" ? "repair" : "order" })}` : "/help";
   return (
-    <a
-      href={help.href}
-      {...(help.external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+    <Link
+      href={href}
       className={`flex w-full items-center gap-3 ${inCard ? "min-h-11 border-t border-line pt-3.5" : "card px-4 py-3.5 transition hover:border-ink/20"} ${className}`}
     >
-      <Icon name={help.external ? "chat" : "call"} size={18} />
+      <Icon name="chat" size={18} />
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="text-[15px] font-bold">{orderId ? `Problem with this ${kind === "repair" ? "repair" : "order"}?` : "Need help?"}</span>
-        <span className="text-[13px] text-muted">{help.via}</span>
+        <span className="text-[13px] text-muted">{c.whatsapp ? "Tell us here or on WhatsApp" : "Tell us and we'll get back to you"}</span>
       </span>
       <Icon name="right" size={16} className="text-muted-2" />
-    </a>
+    </Link>
   );
 }
 
