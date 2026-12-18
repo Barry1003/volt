@@ -6,7 +6,7 @@ import { PriceEditor } from "@/components/console/PriceEditor";
 import { PublishSwitch } from "@/components/console/StockButtons";
 import { Icon } from "@/components/icons";
 import { getCatalogue, type CatalogueEntry } from "@/lib/catalogue";
-import { conditionLabel, naira, photosOf } from "@/lib/data";
+import { conditionLabel, photosOf } from "@/lib/data";
 import { photoStore } from "@/lib/photos";
 import { staffState } from "@/lib/staff";
 import { LOW_STOCK, priceOverrides, productStock } from "@/lib/stock";

@@ -178,8 +178,8 @@ export function ProductView({ product: p, related, stock, onSale = true }: { pro
               </p>
               {showGrades && (
                 <div className="animate-fade-up rounded-[10px] bg-surface p-4 text-[15px] leading-6 text-ink-2 ring-1 ring-line">
-                  Every device passes our 40-point lab check. <b>Brand new</b> is sealed with the maker's warranty. <b>Excellent</b> looks
-                  new and keeps 90% or more battery health. <b>Good</b> has light marks you'll only see up close and 85% or more battery
+                  Every device passes our 40-point lab check. <b>Brand new</b> is sealed with the maker&apos;s warranty. <b>Excellent</b> looks
+                  new and keeps 90% or more battery health. <b>Good</b> has light marks you&apos;ll only see up close and 85% or more battery
                   health. Used devices carry our own 6-month warranty.
                 </div>
               )}
