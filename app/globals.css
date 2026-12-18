@@ -23,6 +23,10 @@
   --color-danger: #c23a12;
   --color-hero-dark: #050607;
   --color-info: #2563eb;
+  /* text and marks that sit on an ink fill (flips with the console's dark theme) */
+  --color-on-ink: #ffffff;
+  /* the console's page behind its cards */
+  --color-page: #ffffff;
 
   --radius-tag: 6px;
   --radius-control: 10px;
@@ -383,4 +387,143 @@ body {
     animation: none !important;
   }
   .draw-check path { stroke-dashoffset: 0; }
+}
+
+/* ---------- Staff console ----------
+   Admin look: neutral greys, white cards with a hairline and a soft shadow, 36px controls, and a dark theme.
+   Utilities read the colour tokens, so redefining them on .console restyles every console page at once.
+   Volt lime stays on the one main action per view. */
+.console {
+  --color-page: #ffffff;
+  --color-ground: #f5f5f5;
+  --color-surface: #ffffff;
+  --color-plate: #f0f0f0;
+  --color-soft: #fafafa;
+  --color-ink: #121314;
+  --color-ink-2: #404040;
+  --color-muted: #737373;
+  --color-muted-2: #6b6b6b;
+  --color-faint: #a3a3a3;
+  --color-line: #e5e5e5;
+  --color-on-ink: #ffffff;
+  --color-accent: #3f5a00;
+  --color-success: #007a55;
+  --color-warning: #bb4d00;
+  --color-danger: #c10007;
+  --color-info: #1447e6;
+  --console-shadow: 0 1px 3px rgb(0 0 0 / 0.06), 0 1px 2px -1px rgb(0 0 0 / 0.06);
+  --console-ring: rgb(18 19 20 / 0.12);
+  background: var(--color-page);
+  color: var(--color-ink);
+}
+.console[data-theme="dark"] {
+  color-scheme: dark;
+  --color-page: #0a0a0a;
+  --color-ground: #1f1f1f;
+  --color-surface: #171717;
+  --color-plate: #262626;
+  --color-soft: #121212;
+  --color-ink: #fafafa;
+  --color-ink-2: #d4d4d4;
+  --color-muted: #a1a1a1;
+  --color-muted-2: #a1a1a1;
+  --color-faint: #737373;
+  --color-line: rgb(255 255 255 / 0.1);
+  --color-on-ink: #0a0a0a;
+  --color-accent: #c8f542;
+  --color-success: #00d492;
+  --color-warning: #ffb900;
+  --color-danger: #ff6467;
+  --color-info: #51a2ff;
+  --console-shadow: none;
+  --console-ring: rgb(255 255 255 / 0.16);
+}
+@media (prefers-color-scheme: dark) {
+  .console[data-theme="system"] {
+    color-scheme: dark;
+    --color-page: #0a0a0a;
+    --color-ground: #1f1f1f;
+    --color-surface: #171717;
+    --color-plate: #262626;
+    --color-soft: #121212;
+    --color-ink: #fafafa;
+    --color-ink-2: #d4d4d4;
+    --color-muted: #a1a1a1;
+    --color-muted-2: #a1a1a1;
+    --color-faint: #737373;
+    --color-line: rgb(255 255 255 / 0.1);
+    --color-on-ink: #0a0a0a;
+    --color-accent: #c8f542;
+    --color-success: #00d492;
+    --color-warning: #ffb900;
+    --color-danger: #ff6467;
+    --color-info: #51a2ff;
+    --console-shadow: none;
+    --console-ring: rgb(255 255 255 / 0.16);
+  }
+}
+
+@layer components {
+  .console .card {
+    border-radius: 14px;
+    box-shadow: var(--console-shadow);
+  }
+  .console .btn {
+    min-height: 36px;
+    gap: 8px;
+    border-radius: 8px;
+    padding-inline: 14px;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .console .btn:hover,
+  .console .btn:active { transform: none; }
+  .console .btn:active { opacity: 0.85; }
+  .console .btn-outline {
+    border-color: var(--color-line);
+    background: var(--color-surface);
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
+  }
+  .console .btn-outline:hover { background: var(--color-ground); }
+  .console .btn-danger:hover { background: color-mix(in oklab, var(--color-danger) 8%, transparent); }
+  .console .input {
+    min-height: 36px;
+    border-radius: 8px;
+    border-color: var(--color-line);
+    background: var(--color-surface);
+    padding: 0 12px;
+    font-size: 16px;
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
+    transition: border-color 150ms, box-shadow 150ms;
+  }
+  @media (min-width: 768px) {
+    .console .input { font-size: 14px; }
+  }
+  .console textarea.input { padding-block: 8px; }
+  .console .input:focus {
+    border-color: var(--color-faint);
+    box-shadow: 0 0 0 3px var(--console-ring);
+  }
+  .console .input[aria-invalid="true"] { box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-danger) 20%, transparent); }
+  .console .chip {
+    min-height: 32px;
+    border-radius: 8px;
+    padding: 4px 12px;
+    font-size: 13px;
+  }
+  .console .chip[aria-pressed="true"] { color: var(--color-on-ink); }
+  .console .option[aria-pressed="true"],
+  .console .option[aria-checked="true"] { background: var(--color-ground); }
+  .console .tag { border-radius: 6px; font-weight: 600; }
+  .console .skeleton {
+    background: linear-gradient(90deg, var(--color-ground) 0px, var(--color-plate) 120px, var(--color-ground) 240px);
+    background-size: 800px 100%;
+  }
+  .console :focus-visible { outline-color: var(--color-ink); }
+  .console kbd {
+    font-family: var(--font-sans);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1;
+  }
 }

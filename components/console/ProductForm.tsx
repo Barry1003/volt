@@ -261,7 +261,7 @@ function Section({ n, title, sub, children }: { n: number; title: string; sub?: 
   return (
     <section className="card flex flex-col gap-4 px-4 py-4 lg:px-6 lg:py-5">
       <header className="flex items-start gap-3">
-        <span className="num grid h-7 w-7 shrink-0 place-items-center rounded-[8px] bg-ink text-[13px] font-bold text-white">{n}</span>
+        <span className="num grid h-7 w-7 shrink-0 place-items-center rounded-[8px] bg-ink text-[13px] font-bold text-on-ink">{n}</span>
         <div className="flex flex-col">
           <h2 className="font-display text-lg font-semibold tracking-[-0.02em]">{title}</h2>
           {sub && <p className="text-[13px] text-muted">{sub}</p>}
@@ -353,7 +353,7 @@ function Photos({
   return (
     <section className="card flex flex-col gap-4 px-4 py-4 lg:px-6 lg:py-5" data-error={!!error}>
       <header className="flex items-start gap-3">
-        <span className="num grid h-7 w-7 shrink-0 place-items-center rounded-[8px] bg-ink text-[13px] font-bold text-white">1</span>
+        <span className="num grid h-7 w-7 shrink-0 place-items-center rounded-[8px] bg-ink text-[13px] font-bold text-on-ink">1</span>
         <div className="flex flex-col">
           <h2 className="font-display text-lg font-semibold tracking-[-0.02em]">Photos of every side</h2>
           <p className="text-[13px] text-muted">
@@ -394,7 +394,7 @@ function Photos({
                     <span className="h-5 w-5 animate-spin rounded-full border-2 border-ink/20 border-t-ink" />
                   </span>
                 )}
-                {k === 0 && <span className="tag absolute left-1.5 top-1.5 bg-ink text-white">Cover</span>}
+                {k === 0 && <span className="tag absolute left-1.5 top-1.5 bg-ink text-on-ink">Cover</span>}
                 <button
                   type="button"
                   aria-label={`Remove photo ${k + 1}`}

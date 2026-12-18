@@ -99,7 +99,7 @@ export function AddUnitForm({ products, initialSlug, closeHref }: { products: Pr
       {done ? (
         <section aria-live="polite" className="flex flex-col gap-2 rounded-[10px] border border-line bg-ground px-3.5 py-3">
           <p className="flex items-center gap-2 text-[13px] font-bold">
-            <span className="grid h-5 w-5 place-items-center rounded-full bg-ink text-white">
+            <span className="grid h-5 w-5 place-items-center rounded-full bg-ink text-on-ink">
               <Icon name="check" size={12} strokeWidth={2.5} />
             </span>
             {added.length} added to the lab

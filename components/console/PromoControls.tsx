@@ -35,7 +35,7 @@ export function PromoSwitch({ code, active }: { code: string; active: boolean })
         className="flex min-h-11 items-center gap-2.5 text-[13px] font-semibold"
       >
         <span className={`relative h-6 w-10 rounded-full transition-colors duration-150 ${on ? "bg-ink" : "bg-ink/15"}`}>
-          <span className={`absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition-transform duration-150 ${on ? "translate-x-4" : ""}`} />
+          <span className={`absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-surface shadow-sm transition-transform duration-150 ${on ? "translate-x-4" : ""}`} />
         </span>
         {on ? "On" : "Off"}
       </button>
