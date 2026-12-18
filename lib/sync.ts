@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import type { Order } from "./cart";
 import type { Fees } from "./cart-math";
+import type { StoreInfo } from "./store-info-types";
 
 /**
  * Sends a copy of something made on this device (an order, a repair booking) to the server.
@@ -23,7 +24,7 @@ export type SoldOutLine = { id: string; name: string; grade: string; variant: st
  * Sends a new order and waits for the answer, because the server holds a device for each item.
  * Only "sold out", a promo code that no longer works, or delivery fees changed by staff stop the order; anything else (accounts off, offline, slow) lets it go ahead on this device.
  */
-export async function submitOrder(order: unknown): Promise<{ soldOut: SoldOutLine[]; promo?: string; fees?: Fees }> {
+export async function submitOrder(order: unknown): Promise<{ soldOut: SoldOutLine[]; promo?: string; fees?: Fees; changed?: string; store?: StoreInfo }> {
   try {
     const r = await fetch("/api/orders", {
       method: "POST",
@@ -32,8 +33,8 @@ export async function submitOrder(order: unknown): Promise<{ soldOut: SoldOutLin
       signal: AbortSignal.timeout(10_000),
     });
     if (r.status === 409) {
-      const body = (await r.json()) as { soldOut?: SoldOutLine[]; promo?: string; fees?: Fees };
-      return { soldOut: body.soldOut ?? [], promo: body.promo, fees: body.fees };
+      const body = (await r.json()) as { soldOut?: SoldOutLine[]; promo?: string; fees?: Fees; changed?: string; store?: StoreInfo };
+      return { soldOut: body.soldOut ?? [], promo: body.promo, fees: body.fees, changed: body.changed, store: body.store };
     }
     if (!r.ok && r.status !== 503) console.warn(`[sync] /api/orders answered ${r.status}`);
   } catch (e) {

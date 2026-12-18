@@ -1,21 +1,22 @@
 import { addDays, dayLabel } from "./dates";
+import { DEFAULT_TIMES, type DeliveryTimes } from "./shop-settings";
 
-/** Standard delivery leaves the next morning if ordered by 6pm, otherwise the day after. */
-export const CUTOFF_HOUR = 18;
+/** Standard delivery leaves the next morning if ordered by 6pm, otherwise the day after. The owner can change these in Settings. */
+export const CUTOFF_HOUR = DEFAULT_TIMES.cutoff;
 /** Express (same day, within 4 hours) only when ordered before noon. */
-export const EXPRESS_CUTOFF_HOUR = 12;
+export const EXPRESS_CUTOFF_HOUR = DEFAULT_TIMES.expressCutoff;
 /** Riders leave the store at this hour on the delivery day. */
-export const DISPATCH_HOUR = 9;
+export const DISPATCH_HOUR = DEFAULT_TIMES.dispatch;
 
 export const LAGOS = "Lagos";
 
-export function standardDeliveryDay(placed: Date): Date {
-  const d = addDays(placed, placed.getHours() >= CUTOFF_HOUR ? 2 : 1);
-  d.setHours(DISPATCH_HOUR, 0, 0, 0);
+export function standardDeliveryDay(placed: Date, t: DeliveryTimes = DEFAULT_TIMES): Date {
+  const d = addDays(placed, placed.getHours() >= t.cutoff ? 2 : 1);
+  d.setHours(t.dispatch, 0, 0, 0);
   return d;
 }
 
-export const expressOpen = (now: Date, state = LAGOS) => state === LAGOS && now.getHours() < EXPRESS_CUTOFF_HOUR;
+export const expressOpen = (now: Date, state = LAGOS, t: DeliveryTimes = DEFAULT_TIMES) => t.express && state === LAGOS && now.getHours() < t.expressCutoff;
 
 /** "today", "tomorrow" or "Thu 10 Dec", relative to `now`. */
 export function relDay(d: Date, now: Date): string {

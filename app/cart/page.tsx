@@ -9,9 +9,10 @@ import { RollingNumber } from "@/components/RollingNumber";
 import { CartItem, useCart } from "@/lib/cart";
 import { deliveryFee, plural } from "@/lib/cart-math";
 import { discountFor } from "@/lib/promo";
-import { useFees } from "@/lib/store-info";
+import { useStoreInfo } from "@/lib/store-info";
+import { warrantyFor } from "@/lib/shop-settings";
 import { PromoBox } from "@/components/PromoBox";
-import { careFor, naira, warrantyFor } from "@/lib/data";
+import { careFor, naira } from "@/lib/data";
 import { useWishlist } from "@/lib/wishlist";
 
 export default function CartPage() {
@@ -21,7 +22,7 @@ export default function CartPage() {
     save(slug, true);
     remove(id);
   };
-  const fees = useFees();
+  const fees = useStoreInfo().fees;
   const delivery = deliveryFee(subtotal, "standard", fees);
   const discount = promo ? discountFor(promo, { itemsTotal, subtotal, delivery }) : 0;
   const total = subtotal + delivery - discount;
@@ -147,6 +148,7 @@ function Line({
   toggleCare: (id: string, on: boolean) => void;
   saveForLater: (id: string, slug: string) => void;
 }) {
+  const { warranty } = useStoreInfo();
   return (
     <div className="overflow-hidden rounded-[16px] border border-line bg-surface">
       <div className="flex gap-3.5 p-3 md:gap-5 md:p-5 md:pr-6">
@@ -164,7 +166,7 @@ function Line({
           </span>
           <div className="hidden gap-2 md:flex">
             <span className="tag border border-line">{i.grade}</span>
-            <span className="tag border border-line">{warrantyFor(i.grade)}</span>
+            <span className="tag border border-line">{warrantyFor(i.grade, warranty)}</span>
           </div>
           <span className="num font-display text-base font-bold md:hidden">{naira(i.price)}</span>
           <div className="mt-auto flex items-center justify-between gap-3 pt-1 md:justify-start md:gap-5">

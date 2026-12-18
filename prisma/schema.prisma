@@ -359,6 +359,26 @@ model StoreSettings {
   x                String?
   tiktok           String?
   facebook         String?
+  /// Opening hours: 0-23, and days closed (0 = Sunday)
+  opensAt          Int      @default(9) @map("opens_at")
+  closesAt         Int      @default(19) @map("closes_at")
+  closedDays       Int[]    @default([]) @map("closed_days")
+  pickup           Boolean  @default(true)
+  /// Delivery times, hours 0-23
+  orderCutoff      Int      @default(18) @map("order_cutoff")
+  expressCutoff    Int      @default(12) @map("express_cutoff")
+  dispatchHour     Int      @default(9) @map("dispatch_hour")
+  expressOn        Boolean  @default(true) @map("express_on")
+  payCard          Boolean  @default(true) @map("pay_card")
+  payTransfer      Boolean  @default(true) @map("pay_transfer")
+  payCod           Boolean  @default(true) @map("pay_cod")
+  /// Pay on delivery hidden above this total; null = no limit
+  codMax           Int?     @map("cod_max")
+  warrantyNew      Int      @default(12) @map("warranty_new")
+  warrantyUsed     Int      @default(6) @map("warranty_used")
+  lowStock         Int      @default(2) @map("low_stock")
+  /// The repairs price list (RepairItem[]); null = the built-in list
+  repairs          Json?
   updatedAt        DateTime @default(now()) @updatedAt @map("updated_at")
   byUserId         String?  @map("by_user_id")
   by               User?    @relation(fields: [byUserId], references: [id], onDelete: SetNull, map: "store_settings_by_user_id_user_id_fk")

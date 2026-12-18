@@ -346,26 +346,33 @@ test("staff check delivery fees and add and remove someone from the team", async
   await them.getByLabel("Phone number").fill(phone);
   await them.getByRole("button", { name: "Text me a code" }).click();
   await them.getByLabel("6-digit code").fill("123456");
-  await them.getByLabel("Full name").fill("Tunde Bello");
+  // Each project adds its own person, so the two runs never pick each other's row.
+  const full = `Tunde ${info.project.name === "phone" ? "Bello" : "Okafor"}`;
+  await them.getByLabel("Full name").fill(full);
   await them.getByRole("button", { name: "Save and continue" }).click();
   await expect(them).toHaveURL(/\/account$/);
 
   await signInStaff(page, "/console/settings");
-  // Saving the same fees checks the form without changing what other tests are charged.
-  await page.getByLabel("Express delivery").fill("abc");
-  await page.getByRole("button", { name: "Save delivery fees" }).click();
+  await page.getByRole("link", { name: /^Delivery/ }).click();
+  await expect(page).toHaveURL(/\/console\/settings\/delivery$/);
+  // A wrong fee is refused and nothing is saved, so other tests are charged the same.
+  await expect(page.getByRole("button", { name: "Save changes" })).toBeHidden();
+  await page.getByLabel("Express delivery", { exact: true }).fill("abc");
+  await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByText("Enter an amount for express delivery.")).toBeVisible();
-  await page.getByLabel("Express delivery").fill("5,000");
-  await page.getByRole("button", { name: "Save delivery fees" }).click();
-  await expect(page.getByText("Saved. The shop uses these from now on.")).toBeVisible();
+  await page.getByRole("button", { name: "Discard" }).click();
+  await expect(page.getByLabel("Express delivery", { exact: true })).toHaveValue("5,000");
+  await expect(page.getByRole("button", { name: "Save changes" })).toBeHidden();
 
+  await page.goto("/console/settings/access");
   const add = page.getByLabel("Add someone by phone or email");
+  if (!(await add.isVisible())) await page.getByText(/Give someone/).click();
   await add.fill("0809 999 9999");
   await page.getByRole("button", { name: "Add to staff" }).click();
   await expect(page.getByText("No one has signed in with 0809 999 9999 yet")).toBeVisible();
   await add.fill(phone);
   await page.getByRole("button", { name: "Add to staff" }).click();
-  const row = page.getByRole("listitem").filter({ hasText: "Tunde Bello" });
+  const row = page.getByRole("listitem").filter({ hasText: full });
   await expect(row).toBeVisible();
 
   // They can open the console now.
@@ -380,14 +387,14 @@ test("staff check delivery fees and add and remove someone from the team", async
 });
 
 test("staff set the store's contacts and the footer offers a WhatsApp chat", async ({ page, browser, baseURL }, info) => {
-  await signInStaff(page, "/console/settings");
+  await signInStaff(page, "/console/settings/contact");
   const wa = page.getByLabel("WhatsApp number");
   await wa.fill("12345");
-  await page.getByRole("button", { name: "Save contact details" }).click();
+  await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByText("Enter the WhatsApp number as an 11-digit number")).toBeVisible();
   await wa.fill("0800 000 8658");
   await page.getByLabel("Instagram").fill("https://www.instagram.com/volt.lagos/");
-  await page.getByRole("button", { name: "Save contact details" }).click();
+  await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByText("Saved. The footer shows these from now on.")).toBeVisible();
 
   const shopper = await (await browser.newContext({ ...info.project.use, baseURL })).newPage();
@@ -399,6 +406,37 @@ test("staff set the store's contacts and the footer offers a WhatsApp chat", asy
     // The tab bar stays on screen on every main page, not only at the bottom.
     await expect(shopper.getByRole("navigation", { name: "Tabs" })).toBeInViewport();
   }
+});
+
+test("the owner edits the repairs price list and the warranty, and the shop shows them", async ({ page, browser, baseURL }, info) => {
+  test.skip(info.project.name === "phone", "both projects share the server; one run is enough");
+  await signInStaff(page, "/console/settings/repairs");
+  await page.getByRole("button", { name: "Add a repair" }).click();
+  const row = page.getByRole("listitem").last();
+  await row.getByLabel("Fault").fill("Face ID");
+  await row.getByLabel("Price").fill("70,000");
+  await row.getByLabel("Hours").fill("3");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByText("Saved. The shop uses these from now on.")).toBeVisible();
+
+  await page.goto("/console/settings/products");
+  await page.getByLabel("Brand new").fill("24");
+  await expect(page.getByText("Shows as “2-year warranty”")).toBeVisible();
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByText("Saved. The shop uses these from now on.")).toBeVisible();
+
+  const shopper = await (await browser.newContext({ ...info.project.use, baseURL })).newPage();
+  await shopper.goto("/repairs");
+  await expect(shopper.getByRole("button", { name: /Face ID/ })).toContainText("₦70,000 · 3 hrs");
+
+  // Put both back for the other tests.
+  await page.getByLabel("Brand new").fill("12");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByText("Saved. The shop uses these from now on.")).toBeVisible();
+  await page.goto("/console/settings/repairs");
+  await page.getByRole("button", { name: "Delete Face ID" }).click();
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByText("Saved. The shop uses these from now on.")).toBeVisible();
 });
 
 test("Continue with Google sends you to Google's account picker and back to the console", async ({ page }) => {

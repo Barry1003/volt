@@ -10,6 +10,7 @@ import { useCart } from "@/lib/cart";
 import { careFor, naira } from "@/lib/data";
 import { clock } from "@/lib/dates";
 import { capitalise, LAGOS, relDay, standardDeliveryDay } from "@/lib/delivery";
+import { useStoreInfo } from "@/lib/store-info";
 import { useNow } from "@/lib/persisted";
 import { useAccountOrder } from "@/lib/sync";
 
@@ -20,6 +21,7 @@ export default function OrderPage() {
   const now = useNow();
   const local = ready ? getOrder(id) : null;
   const remote = useAccountOrder(id, !ready || !!local);
+  const times = useStoreInfo().delivery;
 
   if (!ready || !now || (!local && remote === undefined)) return <main className="min-h-screen" />;
   const o = local ?? remote;
@@ -43,7 +45,7 @@ export default function OrderPage() {
   const at = (hours: number) => new Date(placed.getTime() + hours * 3_600_000);
   const when = (d: Date) => `${capitalise(relDay(d, now))}, ${clock(d)}`;
   const outOfLagos = !pickup && (o.state ?? LAGOS) !== LAGOS;
-  const delivery = standardDeliveryDay(placed);
+  const delivery = standardDeliveryDay(placed, times);
   const arrive = pickup
     ? `Ready for pickup ${relDay(at(2), now) === "today" ? `today at about ${clock(at(2))}` : `from ${when(at(2))}`}`
     : express
