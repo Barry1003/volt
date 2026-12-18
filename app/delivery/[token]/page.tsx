@@ -48,7 +48,19 @@ export default function RiderPage() {
     } catch { setError("Could not load delivery data."); }
   }, [apiBase]);
 
-  useEffect(() => { fetchData(); }, [fetchData]);
+  // First load: state is set only once the request settles, and not after the page has gone.
+  useEffect(() => {
+    let live = true;
+    fetch(apiBase)
+      .then(async (res) => {
+        if (!live) return;
+        if (!res.ok) { setError("Invalid or expired delivery link."); return; }
+        const d = await res.json();
+        if (live) setData(d);
+      })
+      .catch(() => { if (live) setError("Could not load delivery data."); });
+    return () => { live = false; };
+  }, [apiBase]);
 
   const advanceStatus = async () => {
     if (!data) return;
