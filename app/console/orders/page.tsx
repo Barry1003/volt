@@ -6,8 +6,7 @@ import { staffState } from "@/lib/staff";
 import { DispatchForm } from "@/components/console/DispatchForm";
 import { StatusButtons } from "@/components/console/StatusButtons";
 import { AssignUnit, ReleaseUnit } from "@/components/console/StockButtons";
-import type { CartItem } from "@/lib/cart-math";
-import { freeUnitsFor, orderUnits } from "@/lib/stock";
+import { methodLabel, speedLabel, unitPanel } from "@/lib/order-panel";
 import { StatusTag, statusTone } from "@/components/console/StatusTag";
 import { Icon } from "@/components/icons";
 import { getOrderWithEvents, listOrders, orderCounts } from "@/lib/console-data";
@@ -16,8 +15,6 @@ import { lagosWhen } from "@/lib/lagos";
 import { nextOrderStatus, ORDER_FLOW, ORDER_STATUSES, orderAction, orderIsOpen, orderLabel } from "@/lib/status";
 
 const TABS = ["placed", "lab_check", "packed", "out_for_delivery", "delivered", "returned", "cancelled"] as const;
-const speedLabel = (s: string) => (s === "express" ? "Express" : s === "pickup" ? "Pickup" : "Standard");
-const methodLabel = (m: string) => (m === "card" ? "Card" : m === "transfer" ? "Bank transfer" : "Pay on delivery");
 
 export default async function ConsoleOrders({ searchParams }: { searchParams: Promise<{ status?: string; open?: string }> }) {
   if ((await staffState()).state !== "staff") return null;
@@ -168,15 +165,6 @@ export default async function ConsoleOrders({ searchParams }: { searchParams: Pr
   );
 }
 
-/** Units held for each line, and units on sale that could fill the lines still short (only while they can change). */
-async function unitPanel(id: string, items: CartItem[], status: string) {
-  const lines = await orderUnits(id, items);
-  const editable = status === "placed" || status === "lab_check";
-  return Promise.all(
-    lines.map(async (l) => ({ ...l, editable, free: editable && l.missing > 0 ? await freeUnitsFor(l.item.slug, l.grade, l.color, l.storage) : [] })),
-  );
-}
-
 function OrderDrawer({
   data: { order: o, events },
   units,
@@ -207,6 +195,10 @@ function OrderDrawer({
           <StatusTag kind="order" status={o.status} pickup={pickup} />
           <span className="text-xs text-muted">Placed {lagosWhen(o.placedAt)}</span>
         </div>
+        <Link href={`/console/orders/${o.id}`} className="btn btn-outline min-h-9 justify-between px-3 text-[13px]">
+          Open the full order page
+          <Icon name="arrowUpRight" size={15} />
+        </Link>
 
         <section className="flex flex-col gap-3">
           {o.items.map((i) => (

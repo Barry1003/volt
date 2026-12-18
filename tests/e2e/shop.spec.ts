@@ -370,7 +370,7 @@ test("staff check delivery fees and add and remove someone from the team", async
 
   // They can open the console now.
   await them.goto("/console");
-  await expect(them.getByRole("heading", { name: "Overview" }).first()).toBeVisible();
+  await expect(them.getByRole("heading", { name: /Welcome back/ }).first()).toBeVisible();
 
   await row.getByRole("button", { name: "Remove" }).click();
   await row.getByRole("button", { name: "Remove Tunde from staff" }).click();
@@ -463,7 +463,7 @@ test("staff add a product with photos of every side, and shoppers can turn it ro
   await expect(page.getByRole("dialog")).toHaveCount(0);
 
   // Deleted again (it has no units), and it leaves the shop.
-  await page.goto("/console/products/camon-30-test");
+  await page.goto("/console/products/camon-30-test/edit");
   await page.getByRole("button", { name: "Delete this product" }).click();
   await page.getByRole("button", { name: "Delete", exact: true }).click();
   await expect(page).toHaveURL(/\/console\/products$/);
