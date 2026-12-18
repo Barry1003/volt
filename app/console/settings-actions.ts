@@ -1,35 +1,121 @@
 "use server";
 
 import { refresh } from "next/cache";
-import { getDb } from "@/db";
+import { getDb, type Prisma } from "@/db";
+import { headers } from "next/headers";
 import type { Fees } from "@/lib/cart-math";
 import { checkFees, type FeeErrors } from "@/lib/settings";
+import { getAuth } from "@/lib/auth-server";
+import {
+  checkPayments,
+  checkRepairs,
+  checkStore,
+  checkTimes,
+  checkWarranty,
+  repairId,
+  type DeliveryTimes,
+  type Payments,
+  type RepairErrors,
+  type RepairItem,
+  type StoreDraft,
+  type Warranty,
+} from "@/lib/shop-settings";
 import { checkContact, type ContactDraft, type ContactErrors } from "@/lib/store";
 import { requireStaff } from "@/lib/staff";
 import { isEmail, isNigerianPhone, localPhone, toE164 } from "@/lib/validate";
 import type { ActionResult } from "./actions";
 
-/** Saves delivery fees. The shop picks them up on the next visit; a checkout already open is told when it places the order. */
-export async function saveFees(f: Fees): Promise<{ ok: true } | { ok: false; errors: FeeErrors }> {
-  const staff = await requireStaff();
-  const errors = checkFees(f);
-  if (Object.keys(errors).length) return { ok: false, errors };
-  const data = { standardFee: f.standard, expressFee: f.express, freeDeliveryFrom: f.freeFrom, byUserId: staff.id };
+type Saved<E> = { ok: true } | { ok: false; errors: E };
+const has = (e: object) => Object.keys(e).length > 0;
+
+async function save(staffId: string, data: Omit<Prisma.StoreSettingsUncheckedCreateInput, "id" | "byUserId">) {
   const db = await getDb();
-  await db.storeSettings.upsert({ where: { id: 1 }, create: { id: 1, ...data }, update: data });
+  const row = { ...data, byUserId: staffId };
+  await db.storeSettings.upsert({ where: { id: 1 }, create: { id: 1, ...row }, update: row });
   refresh();
+}
+
+/** Address, opening hours and whether customers can pick up from the store. */
+export async function saveStore(d: StoreDraft): Promise<Saved<ReturnType<typeof checkStore>>> {
+  const staff = await requireStaff();
+  const errors = checkStore(d);
+  if (has(errors)) return { ok: false, errors };
+  await save(staff.id, {
+    address: d.address.trim().slice(0, 200),
+    opensAt: d.hours.opensAt,
+    closesAt: d.hours.closesAt,
+    closedDays: [...new Set(d.hours.closedDays)].sort(),
+    pickup: d.pickup,
+  });
   return { ok: true };
 }
 
-/** Saves how customers reach the store: shown in the footer, and used by the WhatsApp help links. */
-export async function saveContact(d: ContactDraft): Promise<{ ok: true } | { ok: false; errors: ContactErrors }> {
+/** Delivery fees and times. The shop picks them up on the next visit; a checkout already open is told when it places the order. */
+export async function saveDelivery(f: Fees, t: DeliveryTimes): Promise<Saved<FeeErrors & ReturnType<typeof checkTimes>>> {
   const staff = await requireStaff();
-  const { contact, errors } = checkContact(d);
-  if (Object.keys(errors).length) return { ok: false, errors };
-  const db = await getDb();
-  const data = { ...contact, byUserId: staff.id };
-  await db.storeSettings.upsert({ where: { id: 1 }, create: { id: 1, ...data }, update: data });
-  refresh();
+  const errors = { ...checkFees(f), ...checkTimes(t) };
+  if (has(errors)) return { ok: false, errors };
+  await save(staff.id, {
+    standardFee: f.standard,
+    expressFee: f.express,
+    freeDeliveryFrom: f.freeFrom,
+    orderCutoff: t.cutoff,
+    expressCutoff: t.expressCutoff,
+    dispatchHour: t.dispatch,
+    expressOn: t.express,
+  });
+  return { ok: true };
+}
+
+/** Which ways to pay checkout offers. At least one stays on. */
+export async function savePayments(p: Payments): Promise<Saved<ReturnType<typeof checkPayments>>> {
+  const staff = await requireStaff();
+  const errors = checkPayments(p);
+  if (has(errors)) return { ok: false, errors };
+  await save(staff.id, { payCard: p.card, payTransfer: p.transfer, payCod: p.cod, codMax: p.codMax });
+  return { ok: true };
+}
+
+/** The repairs price list, as a whole. */
+export async function saveRepairs(list: RepairItem[]): Promise<Saved<RepairErrors>> {
+  const staff = await requireStaff();
+  const errors = checkRepairs(list);
+  if (has(errors)) return { ok: false, errors };
+  const taken: string[] = [];
+  const clean = list.map((r) => {
+    const id = r.id && /^[a-z0-9-]{1,40}$/.test(r.id) && !taken.includes(r.id) ? r.id : repairId(r.label, taken);
+    taken.push(id);
+    return { id, label: r.label.trim(), price: r.price, hours: r.hours, note: r.note.trim().slice(0, 60), hidden: !!r.hidden };
+  });
+  await save(staff.id, { repairs: clean });
+  return { ok: true };
+}
+
+/** Warranty per grade and when a product counts as low on stock. */
+export async function saveProducts(w: Warranty, lowStock: number): Promise<Saved<ReturnType<typeof checkWarranty>>> {
+  const staff = await requireStaff();
+  const errors = checkWarranty(w, lowStock);
+  if (has(errors)) return { ok: false, errors };
+  await save(staff.id, { warrantyNew: w.newMonths, warrantyUsed: w.usedMonths, lowStock });
+  return { ok: true };
+}
+
+/** How customers reach the store: shown in the footer, and used by the WhatsApp help links. The address is saved with the store's hours. */
+export async function saveContact(d: ContactDraft): Promise<Saved<ContactErrors>> {
+  const staff = await requireStaff();
+  const { contact, errors } = checkContact({ ...d, address: "" });
+  delete errors.address;
+  if (has(errors)) return { ok: false, errors };
+  const { address: _ignored, ...rest } = contact;
+  void _ignored;
+  await save(staff.id, rest);
+  return { ok: true };
+}
+
+/** Signs this account out everywhere except here: for a lost phone or a shared computer. */
+export async function signOutOtherDevices(): Promise<ActionResult> {
+  await requireStaff();
+  await (await getAuth()).api.revokeOtherSessions({ headers: await headers() });
   return { ok: true };
 }
 

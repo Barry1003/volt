@@ -5,7 +5,9 @@ import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
 import { Footer, MobileActionBar, MobileBar, MobileTabBar, SiteHeader } from "@/components/chrome";
 import { Icon, IconName } from "@/components/icons";
-import { fullSlots, naira, repairModels, repairProblems, repairSlots, STORE_ADDRESS } from "@/lib/data";
+import { fullSlots, naira, repairModels, repairSlots, STORE_ADDRESS } from "@/lib/data";
+import { hoursLabel } from "@/lib/shop-settings";
+import { useStoreInfo } from "@/lib/store-info";
 import { addDays, atTime, clock, shortDate, weekday } from "@/lib/dates";
 import { makeId } from "@/lib/ids";
 import { record } from "@/lib/sync";
@@ -19,7 +21,10 @@ export default function RepairsPage() {
   const router = useRouter();
   const [device, setDevice] = useState<Device>("phone");
   const [model, setModel] = useState("iPhone 13 Pro");
-  const [problem, setProblem] = useState<string>("screen");
+  const [problemChoice, setProblem] = useState<string>("screen");
+  const info = useStoreInfo();
+  const repairProblems = info.repairs.filter((r) => !r.hidden);
+  const storeAddress = info.contact.address ?? `${STORE_ADDRESS}, Lagos`;
   const [method, setMethod] = useState<"walkin" | "pickup">("walkin");
   const now = useNow();
   const [dayChoice, setDay] = useState(0);
@@ -40,7 +45,9 @@ export default function RepairsPage() {
   const openSlots = repairSlots.filter(isOpen);
   const slot = now ? (slotChoice && openSlots.includes(slotChoice) ? slotChoice : (openSlots[0] ?? null)) : null;
 
-  const p = repairProblems.find((x) => x.id === problem)!;
+  // A fault the owner has since taken off the list falls back to the first one.
+  const p = repairProblems.find((x) => x.id === problemChoice) ?? repairProblems[0];
+  const problem = p.id;
   const pickupFee = method === "pickup" ? 3_000 : 0;
   const when = days[day];
   const dayName = when ? (day === 0 ? "today" : day === 1 ? "tomorrow" : `${weekday(when)} ${shortDate(when)}`) : "";
@@ -183,7 +190,7 @@ export default function RepairsPage() {
                 {repairProblems.map((x) => (
                   <button key={x.id} type="button" aria-pressed={problem === x.id} onClick={() => setProblem(x.id)} className="option flex flex-col gap-0.5 px-3.5 py-3">
                     <span className="text-sm font-bold">{x.label}</span>
-                    <span className="num text-xs font-medium text-muted">{"note" in x ? x.note : `${naira(x.price)} · ${x.hours} hr${x.hours > 1 ? "s" : ""}`}</span>
+                    <span className="num text-xs font-medium text-muted">{x.note || (x.price ? `${naira(x.price)} · ${x.hours} hr${x.hours === 1 ? "" : "s"}` : "Priced after a look")}</span>
                   </button>
                 ))}
               </div>
@@ -191,7 +198,7 @@ export default function RepairsPage() {
 
             <Step n={3} title="Drop it off or we pick it up">
               <div className="grid gap-2 md:grid-cols-2 md:gap-2.5">
-                <Method icon="store" on={method === "walkin"} onClick={() => setMethod("walkin")} title="Walk in" sub={`${STORE_ADDRESS} · open 9am–7pm`} price="Free" />
+                <Method icon="store" on={method === "walkin"} onClick={() => setMethod("walkin")} title="Walk in" sub={`${storeAddress} · ${hoursLabel(info.hours)}`} price="Free" />
                 <Method icon="truck" on={method === "pickup"} onClick={() => setMethod("pickup")} title="We pick it up" sub="A rider collects and returns it" price={naira(3_000)} />
               </div>
             </Step>

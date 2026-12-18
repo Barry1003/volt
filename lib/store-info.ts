@@ -3,21 +3,33 @@
 import { useEffect } from "react";
 import { DEFAULT_FEES, type Fees } from "./cart-math";
 import { persisted } from "./persisted";
-import { DEFAULT_CONTACT, type StoreContact } from "./store";
+import { DEFAULT_HOURS, DEFAULT_LOW_STOCK, DEFAULT_PAYMENTS, DEFAULT_REPAIRS, DEFAULT_TIMES, DEFAULT_WARRANTY } from "./shop-settings";
+import { DEFAULT_CONTACT } from "./store";
+import type { StoreInfo } from "./store-info-types";
 
-type Info = { fees: Fees; contact: StoreContact };
-/** The last fees and contacts this device saw, so a returning visitor sees the right ones straight away. */
-const store = persisted<Info>("volt.store.v1", { fees: DEFAULT_FEES, contact: DEFAULT_CONTACT });
+const DEFAULTS: StoreInfo = {
+  fees: DEFAULT_FEES,
+  contact: DEFAULT_CONTACT,
+  hours: DEFAULT_HOURS,
+  pickup: true,
+  delivery: DEFAULT_TIMES,
+  payments: DEFAULT_PAYMENTS,
+  warranty: DEFAULT_WARRANTY,
+  lowStock: DEFAULT_LOW_STOCK,
+  repairs: DEFAULT_REPAIRS,
+};
+/** The last settings this device saw, so a returning visitor sees the right ones straight away. */
+const store = persisted<StoreInfo>("volt.store.v2", DEFAULTS);
 let asked = false;
 
-/** Fees and contacts, checked with the server once per visit. Defaults until the answer comes (or if accounts are off). */
-function useStoreInfo(): Info {
+/** The shop's settings, checked with the server once per visit. Defaults until the answer comes (or if accounts are off). */
+export function useStoreInfo(): StoreInfo {
   useEffect(() => {
     if (asked) return;
     asked = true;
     fetch("/api/store")
-      .then((r) => (r.ok ? (r.json() as Promise<Info>) : null))
-      .then((i) => i && store.set(i))
+      .then((r) => (r.ok ? (r.json() as Promise<StoreInfo>) : null))
+      .then((i) => i && store.set({ ...DEFAULTS, ...i }))
       .catch(() => {
         asked = false;
       });
@@ -28,3 +40,5 @@ function useStoreInfo(): Info {
 export const useFees = () => useStoreInfo().fees;
 export const useContact = () => useStoreInfo().contact;
 export const setFees = (fees: Fees) => store.set((i) => ({ ...i, fees }));
+/** Checkout learned newer settings from the server (it refused an order): use them from now on. */
+export const setStoreInfo = (i: Partial<StoreInfo>) => store.set((prev) => ({ ...prev, ...i }));

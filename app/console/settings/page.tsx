@@ -1,64 +1,43 @@
-import { getDb } from "@/db";
-import { PageHead } from "@/components/console/PageHead";
-import { AddStaffForm, ContactForm, FeesForm, TeamRow, type TeamMember } from "@/components/console/SettingsForms";
-import { getStoreInfo } from "@/lib/store-server";
-import { contactDraft } from "@/lib/store";
+import Link from "next/link";
+import { SETTINGS_SECTIONS } from "@/components/console/settings-sections";
+import { Icon } from "@/components/icons";
+import { naira } from "@/lib/data";
+import { hourLabel, hoursLabel, warrantyText } from "@/lib/shop-settings";
 import { staffState } from "@/lib/staff";
-import { localPhone } from "@/lib/validate";
+import { getStoreInfo } from "@/lib/store-server";
 
-export default async function ConsoleSettings() {
-  const me = await staffState();
-  if (me.state !== "staff") return null;
-  const db = await getDb();
-  const [{ fees, contact }, staff] = await Promise.all([
-    getStoreInfo(),
-    db.user.findMany({ where: { role: "staff" }, select: { id: true, name: true, phoneNumber: true, email: true }, orderBy: { createdAt: "asc" } }),
-  ]);
-  const team: TeamMember[] = staff
-    .map((u) => ({ id: u.id, name: u.name, phone: u.phoneNumber ? localPhone(u.phoneNumber) : u.email.endsWith(".invalid") ? "" : u.email, you: u.id === me.user.id }))
-    .sort((a, b) => Number(b.you) - Number(a.you));
-
+/** Settings home: every section with what it's set to now. On phones this is the way in to each one. */
+export default async function SettingsHome() {
+  if ((await staffState()).state !== "staff") return null;
+  const s = await getStoreInfo();
+  const pay = [s.payments.card && "Card", s.payments.transfer && "Transfer", s.payments.cod && "Pay on delivery"].filter(Boolean).join(", ");
+  const now: Record<string, string> = {
+    store: `${capital(hoursLabel(s.hours))}${s.pickup ? "" : ". No pickup"}`,
+    contact: s.contact.whatsapp ? "WhatsApp is set" : "No WhatsApp number yet",
+    delivery: `Standard ${naira(s.fees.standard)}, order by ${hourLabel(s.delivery.cutoff)}${s.delivery.express ? `. Express ${naira(s.fees.express)}` : ". No express"}`,
+    payments: pay,
+    repairs: `${s.repairs.filter((r) => !r.hidden).length} repairs on the list`,
+    products: `${warrantyText(s.warranty.newMonths)} new, ${warrantyText(s.warranty.usedMonths).replace(" warranty", "")} used`,
+  };
   return (
-    <>
-      <PageHead title="Settings" sub="Delivery fees, contact details and who can open the console" />
-      <main className="flex max-w-3xl flex-col gap-6 px-4 py-4 lg:px-6">
-        <section aria-labelledby="fees-h" className="card flex flex-col gap-4 px-4 py-4 lg:px-5 lg:py-5">
-          <div className="flex flex-col gap-0.5">
-            <h2 id="fees-h" className="text-[17px] font-bold">
-              Delivery fees
-            </h2>
-            <p className="text-[13px] text-muted">Pickup from the store is always free. Orders already placed keep the fee they were charged.</p>
-          </div>
-          <FeesForm fees={fees} />
-        </section>
-
-        <section aria-labelledby="contact-h" className="card flex flex-col gap-4 px-4 py-4 lg:px-5 lg:py-5">
-          <div className="flex flex-col gap-0.5">
-            <h2 id="contact-h" className="text-[17px] font-bold">
-              Contact and socials
-            </h2>
-            <p className="text-[13px] text-muted">Shown in the shop’s footer. Complaints open a WhatsApp chat with the number here.</p>
-          </div>
-          <ContactForm draft={contactDraft(contact)} />
-        </section>
-
-        <section aria-labelledby="team-h" className="card flex flex-col">
-          <div className="flex flex-col gap-0.5 px-4 pt-4 lg:px-5 lg:pt-5">
-            <h2 id="team-h" className="text-[17px] font-bold">
-              Team
-            </h2>
-            <p className="text-[13px] text-muted">Everyone here can open the console, move orders and repairs, and change these settings.</p>
-          </div>
-          <ul className="mt-2 divide-y divide-line border-y border-line">
-            {team.map((m) => (
-              <TeamRow key={m.id} m={m} />
-            ))}
-          </ul>
-          <div className="px-4 py-4 lg:px-5">
-            <AddStaffForm />
-          </div>
-        </section>
-      </main>
-    </>
+    <ul className="grid gap-3 sm:grid-cols-2">
+      {SETTINGS_SECTIONS.map((x) => (
+        <li key={x.slug}>
+          <Link href={`/console/settings/${x.slug}`} className="card flex h-full items-start gap-3.5 p-4 transition-colors hover:bg-ground">
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-line bg-surface text-muted">
+              <Icon name={x.icon} size={17} />
+            </span>
+            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span className="text-sm font-semibold">{x.label}</span>
+              <span className="text-[13px] text-muted">{x.sub}</span>
+              {now[x.slug] && <span className="mt-1 truncate text-[13px] font-medium text-ink-2">{now[x.slug]}</span>}
+            </span>
+            <Icon name="right" size={16} className="mt-2.5 text-faint" />
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
 }
+
+const capital = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);

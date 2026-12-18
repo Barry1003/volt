@@ -2,12 +2,17 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Icon, IconName } from "@/components/icons";
 import { ConsoleNav, NAV_GROUPS, NAV_ITEMS, type NavCounts } from "./ConsoleNav";
 import { KeyboardShortcuts } from "./KeyboardShortcuts";
+import { SETTINGS_SECTIONS, settingsSection } from "./settings-sections";
 
 export type ConsoleTheme = "light" | "dark" | "system";
+
+const ThemeContext = createContext<{ theme: ConsoleTheme; pick: (t: ConsoleTheme) => void }>({ theme: "dark", pick: () => {} });
+/** The console's theme and a way to change it, for Settings > Appearance. */
+export const useConsoleTheme = () => useContext(ThemeContext);
 
 const YEAR = 60 * 60 * 24 * 365;
 const remember = (name: string, value: string) => {
@@ -107,7 +112,7 @@ export function ConsoleShell({
 
       <div className="flex min-w-0 flex-1 flex-col pb-20 lg:pb-0">
         <TopBar newOrders={counts.orders} theme={theme} onTheme={pickTheme} onFold={fold} onSearch={() => setSearch(true)} />
-        {children}
+        <ThemeContext.Provider value={{ theme, pick: pickTheme }}>{children}</ThemeContext.Provider>
       </div>
 
       <ConsoleNav counts={counts} variant="bottom" />
@@ -137,7 +142,9 @@ function TopBar({
   const section = NAV_ITEMS.find((i) => i.href === `/console/${parts[0] ?? ""}`) ?? NAV_ITEMS[0];
   const sub = !parts[1]
     ? null
-    : CRUMBS[parts[1]] ?? (parts[0] === "orders" ? decodeURIComponent(parts[1]) : parts[2] === "edit" ? "Edit product" : "Product details");
+    : parts[0] === "settings"
+      ? (settingsSection(parts[1])?.label ?? null)
+      : CRUMBS[parts[1]] ?? (parts[0] === "orders" ? decodeURIComponent(parts[1]) : parts[2] === "edit" ? "Edit product" : "Product details");
 
   return (
     <header className="print:hidden sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-b border-line bg-page/90 px-4 backdrop-blur-sm lg:h-16 lg:px-6">
@@ -273,6 +280,7 @@ function CommandMenu({ onClose }: { onClose: () => void }) {
       { label: "New product", hint: "Action", href: "/console/products/new", icon: "plus" },
       { label: "Add a unit", hint: "Action", href: "/console/units", icon: "lab" },
       { label: "New promo code", hint: "Action", href: "/console/promotions", icon: "star" },
+      ...SETTINGS_SECTIONS.map((x) => ({ label: `${x.label} settings`, hint: "Settings", href: `/console/settings/${x.slug}`, icon: x.icon })),
     ],
     [],
   );

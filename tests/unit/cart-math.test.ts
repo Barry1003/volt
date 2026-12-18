@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { addItem, CartItem, deliveryFee, NewItem, plural, setQty, totals } from "@/lib/cart-math";
-import { defaultGrade, DELIVERY_FEE, EXPRESS_FEE, getProduct, gradesFor, warrantyFor } from "@/lib/data";
+import { defaultGrade, DELIVERY_FEE, EXPRESS_FEE, getProduct, gradesFor } from "@/lib/data";
+import { warrantyFor } from "@/lib/shop-settings";
 
 const galaxy = getProduct("galaxy-s24-ultra")!;
 const item = (over: Partial<NewItem> = {}): NewItem => ({

@@ -12,7 +12,8 @@ import { RollingNumber } from "@/components/RollingNumber";
 import { ProductGallery } from "@/components/ProductGallery";
 import { useCart } from "@/lib/cart";
 import { useRecentlyViewed } from "@/lib/recently-viewed";
-import { useFees } from "@/lib/store-info";
+import { useStoreInfo } from "@/lib/store-info";
+import { warrantyFor } from "@/lib/shop-settings";
 import { anatomyImage, careFor, conditionLabel, getProduct, gradePrice, grades, gradesFor, naira, photosOf, type Product, sheetFor, storagesFor } from "@/lib/data";
 import { conditionTag } from "@/components/ProductCard";
 import { flyToCart } from "@/lib/motion";
@@ -29,7 +30,7 @@ export function ProductView({ product: p, related, stock, onSale = true }: { pro
   const slug = p.slug;
   const router = useRouter();
   const { add, count, openDrawer } = useCart();
-  const fees = useFees();
+  const { fees, warranty } = useStoreInfo();
   const { has, toggle } = useWishlist();
   const saved = has(p.slug);
   const { slugs: viewedSlugs, add: trackView } = useRecentlyViewed();
@@ -174,7 +175,7 @@ export function ProductView({ product: p, related, stock, onSale = true }: { pro
                 ))}
               </div>
               <p className="text-[13px] font-medium text-muted md:hidden">
-                {g.note}. {g.warranty}.
+                {g.note}. {warrantyFor(g.label, warranty)}.
               </p>
               {showGrades && (
                 <div className="animate-fade-up rounded-[10px] bg-surface p-4 text-[15px] leading-6 text-ink-2 ring-1 ring-line">

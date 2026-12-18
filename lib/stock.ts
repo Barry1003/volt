@@ -155,10 +155,8 @@ export async function priceOverrides(): Promise<Record<string, { price: number; 
   });
 }
 
-export const LOW_STOCK = 2;
-
-/** Tracked products with this many or fewer units on sale (for the overview). */
-export async function lowStockCount() {
+/** Tracked products with `low` or fewer units on sale (for the overview). The owner sets `low` in Settings. */
+export async function lowStockCount(low: number) {
   const { by } = await productStock();
-  return Object.values(by).filter((s) => (s.listed ?? 0) <= LOW_STOCK).length;
+  return Object.values(by).filter((s) => (s.listed ?? 0) <= low).length;
 }

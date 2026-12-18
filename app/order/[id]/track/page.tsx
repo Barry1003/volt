@@ -11,6 +11,8 @@ import { Order, useCart } from "@/lib/cart";
 import { getProduct, naira, STORE_ADDRESS } from "@/lib/data";
 import { clock, shortDate } from "@/lib/dates";
 import { capitalise, LAGOS, relDay, standardDeliveryDay } from "@/lib/delivery";
+import { hoursLabel } from "@/lib/shop-settings";
+import { useStoreInfo } from "@/lib/store-info";
 import { useNow } from "@/lib/persisted";
 import { useAccountOrder } from "@/lib/sync";
 
@@ -115,9 +117,11 @@ export default function TrackPage() {
   const [rating, setRating] = useState(0);
   const placedMs = o?.placedAt ? new Date(o.placedAt).getTime() : null;
   const isDemo = id === "demo";
+  const info = useStoreInfo();
+  const storeAddress = info.contact.address ?? `${STORE_ADDRESS}, Lagos`;
   const tracking = useTracking(id, !!o && !isDemo);
   // Standard orders leave the store on the delivery morning; express leaves as soon as it is placed.
-  const dispatchAt = o && !isDemo && placedMs !== null ? (o.speed === "standard" ? standardDeliveryDay(new Date(placedMs)).getTime() : placedMs) : null;
+  const dispatchAt = o && !isDemo && placedMs !== null ? (o.speed === "standard" ? standardDeliveryDay(new Date(placedMs), info.delivery).getTime() : placedMs) : null;
   const outOfLagos = !!o && !pickup && (o.state ?? LAGOS) !== LAGOS;
   const hasRealDelivery = !!tracking?.delivery;
   const scheduled = !!o && !isDemo && !hasRealDelivery && (outOfLagos || (dispatchAt !== null && now !== null && now.getTime() < dispatchAt));
@@ -156,7 +160,7 @@ export default function TrackPage() {
 
   const statusText: Record<Phase, { title: string; sub: string }> = {
     packing: { title: "Packing your order", sub: "Final lab check and sealing the box" },
-    pickup: { title: "Rider is collecting it", sub: `At our store, ${STORE_ADDRESS}` },
+    pickup: { title: "Rider is collecting it", sub: `At our store, ${storeAddress}` },
     enroute: { title: hasRealDelivery ? `${riderName} is on the way` : `Arriving in ${minsLeft} min`, sub: hasRealDelivery ? "Live tracking active" : `${kmLeft} km away · on Ikorodu Road → Herbert Macaulay Way` },
     arriving: { title: "Your rider is outside", sub: "Have your delivery code ready" },
     delivered: { title: "Delivered", sub: tracking?.delivery?.deliveredAt ? `Handed to ${o.name.split(" ")[0]}` : `Handed to ${o.name.split(" ")[0]} at ${at(24 + TRIP_MIN)}` },
@@ -213,7 +217,7 @@ export default function TrackPage() {
           <div className="card flex flex-col gap-3 p-6 md:w-[420px]">
             <p className="label">Order {o.id}</p>
             <h1 className="font-display text-2xl font-bold">Ready for pickup in about 2 hours</h1>
-            <p className="font-medium text-muted">{STORE_ADDRESS}, Lagos · open 9am–7pm. Bring your order number and a photo ID.</p>
+            <p className="font-medium text-muted">{storeAddress} · {hoursLabel(info.hours)}. Bring your order number and a photo ID.</p>
           </div>
         </main>
       </>

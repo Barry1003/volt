@@ -11,7 +11,8 @@ import { productUnits } from "@/lib/console-data";
 import { conditionLabel, gradePrice, gradesFor, photosOf, storagesFor } from "@/lib/data";
 import { lagosWhen } from "@/lib/lagos";
 import { staffState } from "@/lib/staff";
-import { LOW_STOCK, priceOverrides } from "@/lib/stock";
+import { priceOverrides } from "@/lib/stock";
+import { getLowStock } from "@/lib/store-server";
 import { gradeLabel, unitLabel } from "@/lib/units";
 
 const TABS = [
@@ -28,7 +29,7 @@ export default async function ProductDetail({ params, searchParams }: { params: 
   const [{ slug }, sp] = await Promise.all([params, searchParams]);
   const p = await findProduct(slug);
   if (!p) notFound();
-  const [units, prices] = await Promise.all([productUnits(slug), priceOverrides()]);
+  const [units, prices, LOW_STOCK] = await Promise.all([productUnits(slug), priceOverrides(), getLowStock()]);
   const tab = TABS.some(([t]) => t === sp.tab) ? sp.tab! : "overview";
 
   const price = prices[slug]?.price ?? p.price;
@@ -133,7 +134,7 @@ export default async function ProductDetail({ params, searchParams }: { params: 
               </div>
               <ul className="flex flex-col gap-3">
                 {variants.map((v, i) => (
-                  <VariantRow key={v.key} v={v} slug={p.slug} photo={photos[0]} primary={i === 0} tracked={tracked} />
+                  <VariantRow key={v.key} v={v} slug={p.slug} photo={photos[0]} primary={i === 0} tracked={tracked} low={LOW_STOCK} />
                 ))}
               </ul>
             </section>
@@ -249,14 +250,16 @@ function VariantRow({
   photo,
   primary,
   tracked,
+  low: lowAt,
 }: {
   v: { color: { name: string; hex: string }; storage: { id: string }; onSale: number; lab: number; from: number; to: number };
   slug: string;
   photo: string;
   primary: boolean;
   tracked: boolean;
+  low: number;
 }) {
-  const low = tracked && v.onSale <= LOW_STOCK;
+  const low = tracked && v.onSale <= lowAt;
   return (
     <li className="card flex flex-wrap items-center gap-4 p-4">
       <span className="relative h-16 w-16 shrink-0 overflow-hidden rounded-lg bg-white ring-1 ring-line">

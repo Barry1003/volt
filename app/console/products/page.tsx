@@ -7,12 +7,13 @@ import { getCatalogue } from "@/lib/catalogue";
 import { conditionLabel, gradePrice, gradesFor, photosOf, storagesFor } from "@/lib/data";
 import { photoStore } from "@/lib/photos";
 import { staffState } from "@/lib/staff";
-import { LOW_STOCK, priceOverrides, productStock } from "@/lib/stock";
+import { priceOverrides, productStock } from "@/lib/stock";
+import { getLowStock } from "@/lib/store-server";
 
 export default async function ConsoleProducts({ searchParams }: { searchParams: Promise<{ added?: string }> }) {
   // Pages render alongside the layout, so each one checks for itself (the layout shows the lock screen).
   if ((await staffState()).state !== "staff") return null;
-  const [{ by }, catalogue, prices, sp] = await Promise.all([productStock(), getCatalogue(), priceOverrides(), searchParams]);
+  const [{ by }, catalogue, prices, sp, low] = await Promise.all([productStock(), getCatalogue(), priceOverrides(), searchParams, getLowStock()]);
   const cards: ProductCard[] = catalogue.map((p) => {
     const s = by[p.slug] ?? {};
     const po = prices[p.slug];
@@ -81,7 +82,7 @@ export default async function ConsoleProducts({ searchParams }: { searchParams: 
           </span>
         </div>
       )}
-      <ProductGrid products={cards} low={LOW_STOCK} />
+      <ProductGrid products={cards} low={low} />
     </main>
   );
 }

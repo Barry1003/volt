@@ -11,10 +11,11 @@ import { Order, useCart } from "@/lib/cart";
 import { deliveryFee, plural } from "@/lib/cart-math";
 import { careFor, naira, STORE_ADDRESS } from "@/lib/data";
 import { shortDate } from "@/lib/dates";
-import { EXPRESS_CUTOFF_HOUR, expressOpen, LAGOS, relDay, standardDeliveryDay } from "@/lib/delivery";
+import { expressOpen, LAGOS, relDay, standardDeliveryDay } from "@/lib/delivery";
+import { hourLabel, payMethods } from "@/lib/shop-settings";
 import { makeId } from "@/lib/ids";
 import { discountFor } from "@/lib/promo";
-import { setFees, useFees } from "@/lib/store-info";
+import { setFees, setStoreInfo, useStoreInfo } from "@/lib/store-info";
 import { initializePayment, submitOrder, type SoldOutLine } from "@/lib/sync";
 import { useNow } from "@/lib/persisted";
 import { isEmail, isNigerianPhone } from "@/lib/validate";
@@ -26,7 +27,9 @@ export default function CheckoutPage() {
   const { items, itemsTotal, subtotal, ready, saveOrder, remove, promo, setPromo } = useCart();
   /** Why the last try didn't go through, when the server changed something (a promo code, the delivery fee). */
   const [notice, setNotice] = useState<{ title: string; text: string } | null>(null);
-  const fees = useFees();
+  const info = useStoreInfo();
+  const { fees } = info;
+  const storeAddress = info.contact.address ?? `${STORE_ADDRESS}, Lagos`;
   const [placing, setPlacing] = useState(false);
   const [soldOut, setSoldOut] = useState<SoldOutLine[]>([]);
   const soldOutRef = useRef<HTMLDivElement>(null);
@@ -34,22 +37,26 @@ export default function CheckoutPage() {
   const [form, setForm] = useState<Form>({ name: "", phone: "", email: "", street: "", area: "", city: "Lagos", state: "Lagos", note: "" });
   const [errors, setErrors] = useState<Partial<Record<keyof Form, string>>>({});
   const [speedChoice, setSpeed] = useState<Order["speed"]>("standard");
-  const [method, setMethod] = useState<Order["method"]>("card");
+  const [methodChoice, setMethod] = useState<Order["method"]>("card");
   const [summaryOpen, setSummaryOpen] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
   const now = useNow();
 
   const inLagos = form.state === LAGOS;
-  const expressOk = now ? expressOpen(now, form.state) : inLagos;
-  // Express falls back to standard when it is past noon or the address is outside Lagos.
-  const speed: Order["speed"] = speedChoice === "express" && !expressOk ? "standard" : speedChoice;
+  const expressOk = now ? expressOpen(now, form.state, info.delivery) : inLagos && info.delivery.express;
+  // Express falls back to standard when it is past the cutoff or the address is outside Lagos; pickup when the owner switched it off.
+  const speed: Order["speed"] = (speedChoice === "express" && !expressOk) || (speedChoice === "pickup" && !info.pickup) ? "standard" : speedChoice;
   const baseDelivery = deliveryFee(subtotal, "standard", fees);
   const delivery = deliveryFee(subtotal, speed, fees);
-  const standardDay = now ? standardDeliveryDay(now) : null;
+  const standardDay = now ? standardDeliveryDay(now, info.delivery) : null;
   const standardTitle = !inLagos ? "Standard · 2 to 4 days" : standardDay && now ? `Standard · ${relDay(standardDay, now)}` : "Standard";
   const standardSub = !inLagos ? `Delivery to ${form.state} by courier` : standardDay ? `Arrives by 6pm, ${shortDate(standardDay)}` : "Arrives by 6pm";
   const discount = promo ? discountFor(promo, { itemsTotal, subtotal, delivery }) : 0;
   const total = subtotal + delivery - discount;
+  // Ways to pay the owner has on; pay on delivery drops out above its limit.
+  const methods = payMethods(info.payments, total);
+  const method: Order["method"] = methods.includes(methodChoice) ? methodChoice : (methods[0] ?? "card");
+  const codOverLimit = info.payments.cod && !methods.includes("cod");
   const set = (k: keyof Form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     setForm((f) => ({ ...f, [k]: e.target.value }));
     if (errors[k]) setErrors((x) => ({ ...x, [k]: undefined }));
@@ -112,6 +119,14 @@ export default function CheckoutPage() {
       setPlacing(false);
       setFees(answer.fees);
       setNotice({ title: "The delivery fee has changed", text: "We've updated the total below. Check it, then place your order again. Nothing was charged." });
+      requestAnimationFrame(() => soldOutRef.current?.focus());
+      return;
+    }
+    if (answer.changed) {
+      // The owner switched off a delivery option or way to pay while this page was open.
+      setPlacing(false);
+      if (answer.store) setStoreInfo(answer.store);
+      setNotice({ title: "Something changed at the store", text: `${answer.changed} Nothing was charged.` });
       requestAnimationFrame(() => soldOutRef.current?.focus());
       return;
     }
@@ -277,16 +292,18 @@ export default function CheckoutPage() {
           <Section n={2} title="Delivery speed">
             <div className="flex flex-col gap-2.5" role="radiogroup" aria-label="Delivery speed">
               <Choice icon="truck" on={speed === "standard"} onClick={() => setSpeed("standard")} title={standardTitle} sub={standardSub} price={baseDelivery ? naira(baseDelivery) : "Free"} />
-              <Choice
-                icon="bolt"
-                on={speed === "express"}
-                disabled={!expressOk}
-                onClick={() => setSpeed("express")}
-                title="Express · today"
-                sub={!inLagos ? "Lagos addresses only" : expressOk ? "Arrives within 4 hours" : `Order before ${EXPRESS_CUTOFF_HOUR}pm for same-day delivery`}
-                price={naira(fees.express)}
-              />
-              <Choice icon="store" on={speed === "pickup"} onClick={() => setSpeed("pickup")} title="Pick up from our store" sub={`Ready in 2 hours, ${STORE_ADDRESS}`} price="Free" />
+              {info.delivery.express && (
+                <Choice
+                  icon="bolt"
+                  on={speed === "express"}
+                  disabled={!expressOk}
+                  onClick={() => setSpeed("express")}
+                  title="Express · today"
+                  sub={!inLagos ? "Lagos addresses only" : expressOk ? "Arrives within 4 hours" : `Order before ${hourLabel(info.delivery.expressCutoff)} for same-day delivery`}
+                  price={naira(fees.express)}
+                />
+              )}
+              {info.pickup && <Choice icon="store" on={speed === "pickup"} onClick={() => setSpeed("pickup")} title="Pick up from our store" sub={`Ready in 2 hours, ${storeAddress}`} price="Free" />}
             </div>
           </Section>
 
@@ -313,11 +330,14 @@ export default function CheckoutPage() {
           )}
 
           <Section n={speed === "pickup" ? 3 : 4} title="Payment">
-            <div className="grid gap-2.5 md:grid-cols-3" role="radiogroup" aria-label="Payment method">
-              <Choice icon="card" on={method === "card"} onClick={() => setMethod("card")} title="Card" sub="Visa, Mastercard, Verve" tile />
-              <Choice icon="bank" on={method === "transfer"} onClick={() => setMethod("transfer")} title="Bank transfer" sub="Pay to a one-time account" tile />
-              <Choice icon="cash" on={method === "cod"} onClick={() => setMethod("cod")} title="Pay on delivery" sub="Cash or transfer at the door" tile />
+            <div className={`grid gap-2.5 ${methods.length === 3 ? "md:grid-cols-3" : methods.length === 2 ? "md:grid-cols-2" : ""}`} role="radiogroup" aria-label="Payment method">
+              {methods.includes("card") && <Choice icon="card" on={method === "card"} onClick={() => setMethod("card")} title="Card" sub="Visa, Mastercard, Verve" tile />}
+              {methods.includes("transfer") && <Choice icon="bank" on={method === "transfer"} onClick={() => setMethod("transfer")} title="Bank transfer" sub="Pay to a one-time account" tile />}
+              {methods.includes("cod") && <Choice icon="cash" on={method === "cod"} onClick={() => setMethod("cod")} title="Pay on delivery" sub="Cash or transfer at the door" tile />}
             </div>
+            {codOverLimit && info.payments.codMax != null && (
+              <p className="text-[13px] font-medium text-muted">Pay on delivery is for orders up to {naira(info.payments.codMax)}.</p>
+            )}
             <p className="flex items-start gap-2.5 rounded-[10px] border border-line px-3.5 py-3 text-[13px] font-medium leading-[19px] text-ink-2">
               <Icon name="lock" size={16} className="mt-0.5 shrink-0" />
               {method === "card"

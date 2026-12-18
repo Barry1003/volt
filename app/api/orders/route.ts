@@ -2,7 +2,8 @@ import { z } from "zod";
 import { accountsEnabled, getDb } from "@/db";
 import { deliveryFee, MAX_QTY, totals } from "@/lib/cart-math";
 import { getCatalogue } from "@/lib/catalogue";
-import { getFees } from "@/lib/store-server";
+import { getStoreInfo } from "@/lib/store-server";
+import { payMethods } from "@/lib/shop-settings";
 import { currentUser, json, off } from "@/lib/session-server";
 import { rateLimit } from "@/lib/rate-limit";
 import { redeemPromo } from "@/lib/promo-server";
@@ -66,10 +67,21 @@ export async function POST(req: Request) {
   if (o.items.some((i) => !sold.has(i.slug))) return json({ message: "An item in the order isn't sold here." }, 400);
   // Prices per grade and storage are only checked once payments are real (Phase 4); the sums are checked now.
   const { subtotal, itemsTotal } = totals(o.items);
-  const fees = await getFees();
+  const store = await getStoreInfo();
+  const { fees } = store;
   const delivery = deliveryFee(subtotal, o.speed, fees);
   // Staff changed the fees while this customer was checking out: send the new ones so the checkout can show them.
   if (delivery !== o.delivery) return json({ message: "The delivery fee has changed.", fees }, 409);
+  // The owner switched off this delivery option or way to pay while the checkout was open: send the new settings.
+  const changed =
+    o.speed === "express" && !store.delivery.express
+      ? "Express delivery isn't available right now. Pick another delivery option."
+      : o.speed === "pickup" && !store.pickup
+        ? "Pickup from the store isn't available right now. Pick a delivery option."
+        : !payMethods(store.payments, o.total).includes(o.method)
+          ? "That way to pay isn't available for this order. Pick another one."
+          : null;
+  if (changed) return json({ message: changed, changed, store }, 409);
   if (subtotal !== o.subtotal || subtotal + delivery - o.discount !== o.total) return json({ message: "The order total doesn't add up." }, 400);
   if (o.discount > 0 && !o.promoCode) return json({ message: "A discount needs a promo code." }, 400);
 
