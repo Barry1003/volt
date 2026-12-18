@@ -58,7 +58,7 @@ export default async function ConsoleUnits({ searchParams }: { searchParams: Pro
           Add a unit
         </Link>
       </PageHead>
-      <nav aria-label="Unit status" className="flex gap-1.5 overflow-x-auto border-b border-line px-4 pb-3 pt-1 lg:px-8">
+      <nav aria-label="Unit status" className="flex gap-1.5 overflow-x-auto border-b border-line px-4 pb-3 pt-1 lg:px-6">
         {UNIT_STATUSES.map((t) => {
           const on = t === status;
           return (
@@ -66,10 +66,10 @@ export default async function ConsoleUnits({ searchParams }: { searchParams: Pro
               key={t}
               href={tabHref(t)}
               aria-current={on ? "page" : undefined}
-              className={`chip flex min-h-10 shrink-0 items-center gap-1.5 whitespace-nowrap px-3 text-[13px] font-semibold ${on ? "border-ink bg-ink text-white" : ""}`}
+              className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border px-3 text-[13px] font-medium transition-colors ${on ? "border-ink bg-ink text-white" : "border-line bg-surface text-muted hover:border-ink/20 hover:text-ink"}`}
             >
               {unitLabel(t)}
-              <span className={`num text-xs ${on ? "text-white/70" : "text-muted-2"}`}>{counts[t]}</span>
+              <span className={`num text-xs ${on ? "text-white/60" : "text-faint"}`}>{counts[t]}</span>
             </Link>
           );
         })}
@@ -82,7 +82,7 @@ export default async function ConsoleUnits({ searchParams }: { searchParams: Pro
         )}
       </nav>
 
-      <main className="px-4 py-4 lg:px-8 lg:py-5">
+      <main className="px-4 py-4 lg:px-6 lg:py-5">
         {rows.length === 0 ? (
           <div className="card flex flex-col items-center gap-3 px-6 py-14 text-center">
             <p className="text-sm font-medium text-muted">
@@ -96,22 +96,23 @@ export default async function ConsoleUnits({ searchParams }: { searchParams: Pro
           </div>
         ) : (
           <>
-            <table className="card hidden w-full overflow-hidden text-left text-sm lg:table">
-              <thead className="border-b border-line text-[13px] text-muted-2">
+            <div className="card hidden overflow-hidden lg:block">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-line bg-ground/50">
                 <tr>
-                  <th className="px-4 py-3 font-semibold">IMEI or serial</th>
-                  <th className="px-4 py-3 font-semibold">Product</th>
-                  <th className="px-4 py-3 font-semibold">Grade</th>
-                  <th className="px-4 py-3 text-right font-semibold">Battery</th>
-                  <th className="px-4 py-3 font-semibold">{status === "in_lab" ? "Lab check" : status === "listed" ? "Checked" : "Order"}</th>
-                  <th className="px-4 py-3 text-right font-semibold">Cost</th>
+                  <th className="px-4 py-3 text-xs font-medium text-muted">IMEI or serial</th>
+                  <th className="px-4 py-3 text-xs font-medium text-muted">Product</th>
+                  <th className="px-4 py-3 text-xs font-medium text-muted">Grade</th>
+                  <th className="px-4 py-3 text-right text-xs font-medium text-muted">Battery</th>
+                  <th className="px-4 py-3 text-xs font-medium text-muted">{status === "in_lab" ? "Lab check" : status === "listed" ? "Checked" : "Order"}</th>
+                  <th className="px-4 py-3 text-right text-xs font-medium text-muted">Cost</th>
                 </tr>
               </thead>
               <tbody>
                 {rows.map((u) => {
                   const p = getProduct(u.slug);
                   return (
-                    <tr key={u.id} className={`border-t border-line first:border-0 hover:bg-ground ${sp.open === u.id ? "bg-ground" : ""}`}>
+                    <tr key={u.id} className={`border-t border-line first:border-0 transition-colors hover:bg-ground/50 ${sp.open === u.id ? "bg-ground/50" : ""}`}>
                       <td className="px-4 py-2.5">
                         <Link href={query({ open: u.id })} scroll={false} className="flex flex-col">
                           <span className="font-mono text-[13px] font-medium">{u.serial}</span>
@@ -140,6 +141,7 @@ export default async function ConsoleUnits({ searchParams }: { searchParams: Pro
                 })}
               </tbody>
             </table>
+            </div>
 
             <ul className="flex flex-col gap-2.5 lg:hidden">
               {rows.map((u) => {

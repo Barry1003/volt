@@ -29,7 +29,7 @@ export default async function ConsoleRepairs({ searchParams }: { searchParams: P
       key={r.id}
       href={keep({ open: r.id })}
       scroll={false}
-      className={`card flex flex-col gap-1 px-3.5 py-3 text-sm transition hover:-translate-y-0.5 hover:border-ink/20 ${sp.open === r.id ? "border-ink" : ""}`}
+      className={`card flex flex-col gap-1 px-3.5 py-3 text-sm transition-colors hover:border-ink/20 ${sp.open === r.id ? "border-ink" : ""}`}
     >
       <span className="flex items-center justify-between gap-2">
         <span className={`num text-[13px] font-bold ${r.day === today ? "" : "text-muted-2"}`}>
@@ -51,16 +51,16 @@ export default async function ConsoleRepairs({ searchParams }: { searchParams: P
       <PageHead title="Repairs" sub="From booked to collected" />
 
       {/* desktop board */}
-      <main className="hidden gap-3 overflow-x-auto px-8 py-5 lg:flex">
+      <main className="hidden gap-3 overflow-x-auto px-6 py-5 lg:flex">
         {BOARD.map((s) => {
           const list = by(s);
           return (
             <section key={s} className="flex w-[220px] shrink-0 flex-col gap-2.5 xl:w-auto xl:flex-1" aria-label={repairLabel(s)}>
-              <h2 className="flex items-center justify-between px-1 text-[13px] font-bold">
+              <h2 className="flex items-center justify-between px-1 text-xs font-semibold">
                 {repairLabel(s)}
-                <span className="num text-muted-2">{list.length}</span>
+                <span className="num text-muted">{list.length}</span>
               </h2>
-              {list.length ? list.map(card) : <p className="rounded-[16px] border border-dashed border-line px-3 py-6 text-center text-[13px] text-muted-2">None</p>}
+              {list.length ? list.map(card) : <p className="rounded-xl border border-dashed border-line px-3 py-6 text-center text-xs text-muted">None</p>}
             </section>
           );
         })}
@@ -74,7 +74,7 @@ export default async function ConsoleRepairs({ searchParams }: { searchParams: P
               key={s}
               href={`/console/repairs?status=${s}`}
               aria-current={s === phoneTab ? "page" : undefined}
-              className={`chip flex min-h-10 shrink-0 items-center gap-1.5 whitespace-nowrap px-3 text-[13px] font-semibold ${s === phoneTab ? "border-ink bg-ink text-white" : ""}`}
+              className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border px-3 text-[13px] font-medium transition-colors ${s === phoneTab ? "border-ink bg-ink text-white" : "border-line bg-surface text-muted hover:border-ink/20 hover:text-ink"}`}
             >
               {repairLabel(s)}
               <span className={`num text-xs ${s === phoneTab ? "text-white/70" : "text-muted-2"}`}>{by(s).length}</span>
@@ -112,7 +112,7 @@ function RepairDrawer({ data: { repair: r, events }, closeHref }: { data: NonNul
           <Row k="Drop-off" v={r.method === "pickup" ? "We pick it up" : "Walk in"} />
         </dl>
         <section className="flex flex-col gap-1">
-          <h3 className="text-[13px] font-bold text-muted-2">Customer</h3>
+          <h3 className="text-xs font-semibold text-muted">Customer</h3>
           <p className="font-bold">{r.name}</p>
           <a href={`tel:${r.phone.replace(/\s/g, "")}`} className="num w-fit font-semibold underline decoration-line underline-offset-4">
             {r.phone}
@@ -120,7 +120,7 @@ function RepairDrawer({ data: { repair: r, events }, closeHref }: { data: NonNul
           {r.address && <p className="text-ink-2">{r.address}</p>}
         </section>
         <section className="flex flex-col gap-2">
-          <h3 className="text-[13px] font-bold text-muted-2">History</h3>
+          <h3 className="text-xs font-semibold text-muted">History</h3>
           <ol className="flex flex-col">
             {history.map((e, k) => (
               <li key={k} className="flex gap-3">

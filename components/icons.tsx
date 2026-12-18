@@ -53,6 +53,10 @@ const paths = {
   zoomOut: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5M8 11h6"/>',
   grip: '<circle cx="9" cy="6" r="1" fill="currentColor"/><circle cx="15" cy="6" r="1" fill="currentColor"/><circle cx="9" cy="12" r="1" fill="currentColor"/><circle cx="15" cy="12" r="1" fill="currentColor"/><circle cx="9" cy="18" r="1" fill="currentColor"/><circle cx="15" cy="18" r="1" fill="currentColor"/>',
   compass: '<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>',
+  bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>',
+  arrowUp: '<path d="m18 15-6-6-6 6"/>',
+  arrowUpRight: '<path d="M7 17 17 7M17 7H7M17 7v10"/>',
+  package: '<path d="M12 3 2 8.5v7L12 21l10-5.5v-7L12 3zM12 12 2 6.5M12 12v9M12 12l10-5.5M7 4.5l10 5.5"/>',
 } as const;
 
 export type IconName = keyof typeof paths;

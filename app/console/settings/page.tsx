@@ -21,7 +21,7 @@ export default async function ConsoleSettings() {
   return (
     <>
       <PageHead title="Settings" sub="Delivery fees, contact details and who can open the console" />
-      <main className="flex max-w-3xl flex-col gap-6 px-4 py-4 lg:px-8">
+      <main className="flex max-w-3xl flex-col gap-6 px-4 py-4 lg:px-6">
         <section aria-labelledby="fees-h" className="card flex flex-col gap-4 px-4 py-4 lg:px-5 lg:py-5">
           <div className="flex flex-col gap-0.5">
             <h2 id="fees-h" className="text-[17px] font-bold">

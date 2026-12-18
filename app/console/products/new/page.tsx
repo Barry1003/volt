@@ -12,7 +12,7 @@ export default async function NewProduct() {
   return (
     <>
       <PageHead title="New product" sub="Fill it in once: it goes on sale as soon as it's added">
-        <Link href="/console/products" aria-label="Back to products" className="grid h-11 w-11 shrink-0 place-items-center rounded-[10px] border border-line bg-surface lg:hidden">
+        <Link href="/console/products" aria-label="Back to products" className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-line bg-surface transition-colors hover:bg-ground lg:hidden">
           <Icon name="x" size={18} />
         </Link>
       </PageHead>

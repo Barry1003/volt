@@ -40,7 +40,7 @@ export default async function ConsoleProducts({ searchParams }: { searchParams: 
           New product
         </Link>
       </PageHead>
-      <main className="flex flex-col gap-4 px-4 py-4 lg:px-8 lg:py-5">
+      <main className="flex flex-col gap-4 px-4 py-4 lg:px-6 lg:py-5">
         {photoStore === "off" && <StorageOff />}
         {added && (
           <div role="status" className="card flex flex-wrap items-center gap-x-4 gap-y-2 border-ink px-4 py-3 text-sm">
@@ -61,21 +61,22 @@ export default async function ConsoleProducts({ searchParams }: { searchParams: 
           </div>
         )}
 
-        <table className="card hidden w-full overflow-hidden text-left text-sm lg:table">
-          <thead className="border-b border-line text-[13px] text-muted-2">
+        <div className="card hidden overflow-hidden lg:block">
+        <table className="w-full text-left text-sm">
+          <thead className="border-b border-line bg-ground/50">
             <tr>
-              <th className="px-4 py-3 font-semibold">Product</th>
-              <th className="px-4 py-3 font-semibold">Price</th>
-              <th className="px-4 py-3 text-right font-semibold">On sale</th>
-              <th className="px-4 py-3 text-right font-semibold">In the lab</th>
-              <th className="px-4 py-3 text-right font-semibold">Reserved</th>
-              <th className="px-4 py-3 text-right font-semibold">Sold</th>
-              <th className="px-4 py-3 font-semibold">In the shop</th>
+              <th className="px-4 py-3 text-xs font-medium text-muted">Product</th>
+              <th className="px-4 py-3 text-xs font-medium text-muted">Price</th>
+              <th className="px-4 py-3 text-right text-xs font-medium text-muted">On sale</th>
+              <th className="px-4 py-3 text-right text-xs font-medium text-muted">In the lab</th>
+              <th className="px-4 py-3 text-right text-xs font-medium text-muted">Reserved</th>
+              <th className="px-4 py-3 text-right text-xs font-medium text-muted">Sold</th>
+              <th className="px-4 py-3 text-xs font-medium text-muted">In the shop</th>
             </tr>
           </thead>
           <tbody>
             {rows.map((r) => (
-              <tr key={r.p.slug} className="border-t border-line first:border-0 hover:bg-soft">
+              <tr key={r.p.slug} className="border-t border-line first:border-0 transition-colors hover:bg-ground/50">
                 <td className="px-4 py-2">
                   <ProductCell p={r.p} />
                 </td>
@@ -115,6 +116,7 @@ export default async function ConsoleProducts({ searchParams }: { searchParams: 
             ))}
           </tbody>
         </table>
+        </div>
 
         <ul className="flex flex-col gap-2.5 lg:hidden">
           {rows.map((r) => (

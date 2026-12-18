@@ -29,12 +29,12 @@ export function Drawer({ title, closeHref, children, footer }: { title: string; 
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="relative flex h-full w-full animate-slide-in-right flex-col bg-surface outline-none sm:max-w-[460px] sm:border-l sm:border-line"
+        className="relative flex h-full w-full animate-slide-in-right flex-col bg-surface outline-none sm:max-w-[480px] sm:border-l sm:border-line"
       >
         <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-3">
           <h2 className="truncate font-display text-lg font-semibold tracking-[-0.02em]">{title}</h2>
-          <Link href={closeHref} scroll={false} aria-label="Close" className="grid h-11 w-11 shrink-0 place-items-center rounded-[10px] border border-line">
-            <Icon name="x" size={18} />
+          <Link href={closeHref} scroll={false} aria-label="Close" className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-line transition-colors hover:bg-ground">
+            <Icon name="x" size={16} />
           </Link>
         </div>
         <div className="flex-1 overflow-y-auto px-5 py-4">{children}</div>

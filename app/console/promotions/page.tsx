@@ -36,7 +36,7 @@ export default async function ConsolePromotions({ searchParams }: { searchParams
           New code
         </Link>
       </PageHead>
-      <main className="flex flex-col gap-3 px-4 py-4 lg:px-8 lg:py-5">
+      <main className="flex flex-col gap-3 px-4 py-4 lg:px-6 lg:py-5">
         {codes.length === 0 ? (
           <div className="card flex flex-col items-center gap-3 px-6 py-14 text-center">
             <p className="text-sm font-medium text-muted">No codes yet. A code can take a percentage or an amount off, or make delivery free.</p>

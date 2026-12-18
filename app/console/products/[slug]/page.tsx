@@ -26,7 +26,7 @@ export default async function EditProduct({ params }: { params: Promise<{ slug: 
   return (
     <>
       <PageHead title={p.name} sub={p.published ? "On sale in the shop" : "Off sale: customers can't see it"}>
-        <Link href="/console/products" aria-label="Back to products" className="grid h-11 w-11 shrink-0 place-items-center rounded-[10px] border border-line bg-surface lg:hidden">
+        <Link href="/console/products" aria-label="Back to products" className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-line bg-surface transition-colors hover:bg-ground lg:hidden">
           <Icon name="x" size={18} />
         </Link>
       </PageHead>

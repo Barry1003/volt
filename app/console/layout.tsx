@@ -17,19 +17,26 @@ export default async function ConsoleLayout({ children }: { children: React.Reac
   const counts = { orders: orders.placed, repairs: repairs.booked, lab: units.in_lab };
 
   return (
-    <div className="flex min-h-screen flex-1 bg-ground">
+    <div className="flex min-h-screen bg-ground">
       {/* desktop sidebar */}
-      <aside className="sticky top-0 hidden h-screen w-[232px] shrink-0 flex-col border-r border-line bg-surface px-4 py-5 lg:flex">
-        <div className="flex items-center gap-2 px-2">
+      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-line bg-soft px-3 py-4 lg:flex">
+        <div className="flex items-center gap-2.5 px-3 pb-1">
           <Logo size="sm" />
-          <span className="tag border border-line text-muted-2">Console</span>
+          <span className="rounded-md border border-line bg-surface px-1.5 py-0.5 text-[11px] font-semibold text-muted">Console</span>
         </div>
         <ConsoleNav counts={counts} variant="side" />
-        <div className="mt-auto flex flex-col gap-1 border-t border-line px-2 pt-4">
-          <span className="truncate text-[13px] font-bold">{who.user.name || "Staff"}</span>
-          <Link href="/" className="flex min-h-11 items-center gap-1.5 text-[13px] font-semibold text-ink-2">
-            <Icon name="left" size={14} strokeWidth={2} /> Back to the shop
-          </Link>
+        <div className="mt-auto border-t border-line pt-3">
+          <div className="flex items-center gap-3 rounded-lg px-3 py-2">
+            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-ink text-xs font-bold text-white">
+              {(who.user.name || "S").charAt(0).toUpperCase()}
+            </span>
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="truncate text-sm font-semibold">{who.user.name || "Staff"}</span>
+              <Link href="/" className="text-xs font-medium text-muted hover:text-ink">
+                Back to shop
+              </Link>
+            </span>
+          </div>
         </div>
       </aside>
       <div className="flex min-w-0 flex-1 flex-col pb-20 lg:pb-0">{children}</div>
@@ -42,10 +49,10 @@ export default async function ConsoleLayout({ children }: { children: React.Reac
 function Locked({ state, name }: { state: "off" | "signed-out" | "not-staff"; name?: string }) {
   const [title, body] =
     state === "off"
-      ? ["The console isn’t switched on yet", "It needs the shop’s database. Once accounts are on, staff sign in here with their phone."]
+      ? ["The console isn't switched on yet", "It needs the shop's database. Once accounts are on, staff sign in here with their phone."]
       : state === "signed-out"
         ? ["Sign in to open the console", "Use the phone number or Google account that was added as staff."]
-        : [`${name ? `${name.split(" ")[0]}, this` : "This"} account isn’t staff`, "Ask someone on the team to add your number or email in Settings, then reload this page."];
+        : [`${name ? `${name.split(" ")[0]}, this` : "This"} account isn't staff`, "Ask someone on the team to add your number or email in Settings, then reload this page."];
   return (
     <main className="flex min-h-screen flex-col items-center justify-center gap-3 px-6 text-center">
       <span className="grid h-14 w-14 place-items-center rounded-[16px] border border-line">

@@ -11,20 +11,21 @@ export default async function ConsoleCustomers() {
   return (
     <>
       <PageHead title="Customers" sub={`${customers.length} signed-up customer${customers.length !== 1 ? "s" : ""}`} />
-      <main className="flex flex-col gap-4 px-4 py-4 lg:px-8 lg:py-5">
-        <table className="card hidden w-full overflow-hidden text-left text-sm lg:table">
-          <thead className="border-b border-line text-[13px] text-muted-2">
+      <main className="flex flex-col gap-4 px-4 py-4 lg:px-6 lg:py-5">
+        <div className="card hidden overflow-hidden lg:block">
+        <table className="w-full text-left text-sm">
+          <thead className="border-b border-line bg-ground/50">
             <tr>
-              <th className="px-4 py-3 font-semibold">Customer</th>
-              <th className="px-4 py-3 font-semibold">Phone</th>
-              <th className="px-4 py-3 text-right font-semibold">Orders</th>
-              <th className="px-4 py-3 text-right font-semibold">Total spent</th>
-              <th className="px-4 py-3 font-semibold">Joined</th>
+              <th className="px-4 py-3 text-xs font-medium text-muted">Customer</th>
+              <th className="px-4 py-3 text-xs font-medium text-muted">Phone</th>
+              <th className="px-4 py-3 text-right text-xs font-medium text-muted">Orders</th>
+              <th className="px-4 py-3 text-right text-xs font-medium text-muted">Total spent</th>
+              <th className="px-4 py-3 text-xs font-medium text-muted">Joined</th>
             </tr>
           </thead>
           <tbody>
             {customers.map((c) => (
-              <tr key={c.id} className="border-t border-line first:border-0">
+              <tr key={c.id} className="border-t border-line first:border-0 transition-colors hover:bg-ground/50">
                 <td className="px-4 py-3">
                   <span className="flex flex-col">
                     <span className="font-semibold">{c.name || "—"}</span>
@@ -41,6 +42,7 @@ export default async function ConsoleCustomers() {
             ))}
           </tbody>
         </table>
+        </div>
 
         <ul className="flex flex-col gap-2.5 lg:hidden">
           {customers.map((c) => (
