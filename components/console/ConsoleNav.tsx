@@ -87,7 +87,7 @@ export function ConsoleNav({ counts, variant, collapsed = false }: { counts: Nav
   }
 
   return (
-    <nav aria-label="Console" className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden">
+    <nav aria-label="Console" className="print:hidden fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden">
       {BOTTOM.map((it) => {
         const active = on(it.href, it.also);
         const n = it.count ? counts[it.count] : 0;

@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { removeProduct, saveProduct } from "@/app/console/product-actions";
 import { Icon } from "@/components/icons";
 import { ProductCard } from "@/components/ProductCard";
@@ -119,6 +119,35 @@ export function ProductForm({
     !d.colors.length && "a colour",
   ].filter(Boolean) as string[];
 
+  const steps = [
+    { title: "Photos", sub: "Every side, cover first", icon: "camera" as const, done: keys.length > 0 || !!builtInImage },
+    { title: "What it is", sub: "Type, brand, name, condition", icon: d.kind, done: !!d.brand.trim() && d.name.trim().length > 1 },
+    { title: "Price", sub: used ? "Excellent and Good grades" : "Price for the smallest size", icon: "cash" as const, done: !!d.price && (!used || !!d.goodPrice) },
+    { title: "Colours and sizes", sub: "What customers pick from", icon: "grid" as const, done: d.colors.length > 0 && d.storages.some((x) => x.id.trim()) },
+    { title: "Specs and box", sub: "Spec sheet and box contents", icon: "list" as const, done: d.specs.some(([, v]) => v.trim()) },
+  ];
+  const doneCount = steps.filter((x) => x.done).length;
+  const pct = Math.round((doneCount / steps.length) * 100);
+  const [current, setCurrent] = useState(1);
+  useEffect(() => {
+    // The step whose card is nearest the top of the screen is the one being worked on.
+    const els = steps.map((_, k) => document.getElementById(`step-${k + 1}`)).filter(Boolean) as HTMLElement[];
+    const io = new IntersectionObserver(
+      (entries) => {
+        const top = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
+        if (top) setCurrent(Number(top.target.id.slice(5)));
+      },
+      { rootMargin: "-80px 0px -55% 0px" },
+    );
+    els.forEach((el) => io.observe(el));
+    return () => io.disconnect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const goTo = (n: number) => {
+    setCurrent(n);
+    document.getElementById(`step-${n}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
   return (
     <form
       noValidate
@@ -126,7 +155,7 @@ export function ProductForm({
         e.preventDefault();
         submit();
       }}
-      className="grid gap-5 px-4 py-4 pb-28 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-8 lg:px-8 lg:py-5 lg:pb-10"
+      className="grid gap-5 px-4 py-4 pb-28 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-6 lg:px-8 lg:py-6 lg:pb-0"
     >
       <div className="flex min-w-0 flex-col gap-5">
         <Photos tiles={tiles} setTiles={(f) => (setTiles(f), setSaved(false))} slug={slug} error={live.photos} builtInImage={builtInImage} />
@@ -193,32 +222,92 @@ export function ProductForm({
             )}
           </Labelled>
         </Section>
-      </div>
-
-      {/* Preview and save: beside the form on desktop; on phones the save bar sits just above the console tab bar */}
-      <aside className="flex flex-col gap-4 lg:sticky lg:top-5 lg:self-start">
-        <div className="flex flex-col gap-2.5">
-          <p className="label">In the shop</p>
-          <div inert className="w-full max-w-[300px] self-center lg:max-w-none">
-            <ProductCard product={preview} />
-          </div>
-        </div>
-        <div className="fixed inset-x-0 bottom-[calc(57px+env(safe-area-inset-bottom))] z-30 flex flex-col gap-2 border-t border-line bg-surface px-4 py-3 lg:static lg:rounded-[16px] lg:border lg:p-4">
+        {/* Step bar: where you are, back and forward through the steps, and save. On phones it sits above the console tab bar. */}
+        <div className="fixed inset-x-0 bottom-[calc(57px+env(safe-area-inset-bottom))] z-30 flex flex-col gap-2 border-t border-line bg-page/95 px-4 py-3 backdrop-blur-sm lg:sticky lg:bottom-0 lg:-mx-6 lg:mt-1 lg:px-6 lg:py-4">
           {error && (
             <p role="alert" className="text-[13px] font-medium text-danger">
               {error}
             </p>
           )}
-          <p className="hidden text-[13px] text-muted lg:block" aria-live="polite">
-            {uploading ? "Photos are still uploading…" : missing.length ? `Still needs ${list(missing)}.` : saved ? "Saved. The shop shows it now." : slug ? "Changes show in the shop as soon as you save." : "It goes on sale as soon as you add it."}
-          </p>
-          <div className="flex gap-2">
-            <Link href="/console/products" className="btn btn-outline min-h-11 px-4 text-sm">
-              {saved ? "Done" : "Cancel"}
-            </Link>
-            <button type="submit" disabled={pending || uploading} className="btn btn-primary min-h-11 flex-1 px-4 text-sm disabled:opacity-50">
-              {pending ? "Saving…" : uploading ? "Uploading photos…" : slug ? (saved ? "Saved" : "Save changes") : "Add to the shop"}
-            </button>
+          <div className="flex items-center gap-3">
+            <span className="hidden items-center gap-2.5 sm:flex">
+              <span className="rounded-md bg-action px-2 py-0.5 text-xs font-bold text-on-action">Step {current}</span>
+              <span className="text-sm text-muted">{steps[current - 1].title}</span>
+            </span>
+            <span className="hidden flex-1 truncate text-[13px] text-muted xl:block" aria-live="polite">
+              {uploading ? "Photos are still uploading…" : missing.length ? `Still needs ${list(missing)}.` : saved ? "Saved. The shop shows it now." : slug ? "Changes show in the shop as soon as you save." : "It goes on sale as soon as you add it."}
+            </span>
+            <div className="ml-auto flex flex-1 gap-2 sm:flex-none">
+              {current > 1 ? (
+                <button type="button" onClick={() => goTo(current - 1)} className="btn btn-outline hidden px-4 text-sm sm:inline-flex">
+                  Previous
+                </button>
+              ) : (
+                <Link href={slug ? `/console/products/${slug}` : "/console/products"} className="btn btn-outline px-4 text-sm">
+                  {saved ? "Done" : "Cancel"}
+                </Link>
+              )}
+              {current < steps.length && (
+                <button type="button" onClick={() => goTo(current + 1)} className="btn btn-outline hidden px-4 text-sm sm:inline-flex">
+                  Next step
+                </button>
+              )}
+              <button type="submit" disabled={pending || uploading} className="btn btn-primary flex-1 px-4 text-sm disabled:opacity-50 sm:flex-none">
+                {pending ? "Saving…" : uploading ? "Uploading photos…" : slug ? (saved ? "Saved" : "Save changes") : "Add to the shop"}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Progress rail: how far the setup is, each step (tap to jump), and the shop's own card as a preview */}
+      <aside className="flex flex-col gap-4 lg:sticky lg:top-22 lg:max-h-[calc(100vh-104px)] lg:self-start lg:overflow-y-auto">
+        <div className="card flex flex-col gap-5 p-5">
+          <div className="flex flex-col gap-2">
+            <div className="flex items-center justify-between text-sm">
+              <span className="text-muted">Progress</span>
+              <span className="num font-semibold">{pct}%</span>
+            </div>
+            <div className="h-2 overflow-hidden rounded-full bg-plate">
+              <div className="h-full rounded-full bg-action transition-[width] duration-300" style={{ width: `${pct}%` }} />
+            </div>
+            <div className="flex items-center justify-between text-xs text-muted">
+              <span>
+                {doneCount} of {steps.length} steps complete
+              </span>
+              <span>{saved ? "Saved" : slug ? "Editing" : "Not added yet"}</span>
+            </div>
+          </div>
+          <ol className="flex flex-col">
+            {steps.map((st, k) => {
+              const n = k + 1;
+              const on = n === current;
+              return (
+                <li key={st.title} className="flex gap-3">
+                  <span className="flex flex-col items-center">
+                    <button
+                      type="button"
+                      onClick={() => goTo(n)}
+                      aria-label={`Go to step ${n}: ${st.title}`}
+                      className={`grid h-10 w-10 shrink-0 place-items-center rounded-full border transition-colors ${on ? "border-action bg-action text-on-action" : st.done ? "border-line bg-plate text-ink" : "border-line text-muted hover:bg-ground"}`}
+                    >
+                      <Icon name={st.done && !on ? "check" : st.icon} size={17} strokeWidth={st.done && !on ? 2.4 : 1.8} />
+                    </button>
+                    {n < steps.length && <span className="my-1 w-px flex-1 bg-line" style={{ minHeight: 18 }} />}
+                  </span>
+                  <button type="button" onClick={() => goTo(n)} className="flex flex-col items-start pb-4 pt-0.5 text-left">
+                    <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">Step {n}</span>
+                    <span className={`text-sm ${on ? "font-semibold text-ink" : "text-ink-2"}`}>{st.title}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+        </div>
+        <div className="flex flex-col gap-2.5">
+          <p className="label">In the shop</p>
+          <div inert className="w-full max-w-[300px] self-center lg:max-w-none">
+            <ProductCard product={preview} />
           </div>
         </div>
         {slug && (
@@ -259,7 +348,7 @@ const list = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1)
 
 function Section({ n, title, sub, children }: { n: number; title: string; sub?: string; children: React.ReactNode }) {
   return (
-    <section className="card flex flex-col gap-4 px-4 py-4 lg:px-6 lg:py-5">
+    <section id={`step-${n}`} className="card flex scroll-mt-24 flex-col gap-4 px-4 py-4 lg:px-6 lg:py-5">
       <header className="flex items-start gap-3">
         <span className="num grid h-7 w-7 shrink-0 place-items-center rounded-[8px] bg-ink text-[13px] font-bold text-on-ink">{n}</span>
         <div className="flex flex-col">
@@ -351,7 +440,7 @@ function Photos({
     });
 
   return (
-    <section className="card flex flex-col gap-4 px-4 py-4 lg:px-6 lg:py-5" data-error={!!error}>
+    <section id="step-1" className="card flex scroll-mt-24 flex-col gap-4 px-4 py-4 lg:px-6 lg:py-5" data-error={!!error}>
       <header className="flex items-start gap-3">
         <span className="num grid h-7 w-7 shrink-0 place-items-center rounded-[8px] bg-ink text-[13px] font-bold text-on-ink">1</span>
         <div className="flex flex-col">

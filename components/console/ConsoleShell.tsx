@@ -65,7 +65,7 @@ export function ConsoleShell({
   return (
     <div className="console flex min-h-screen" data-theme={theme}>
       <aside
-        className={`sticky top-0 hidden h-screen shrink-0 flex-col border-r border-line bg-soft transition-[width] duration-200 ease-linear lg:flex ${collapsed ? "w-[60px]" : "w-64"}`}
+        className={`print:hidden sticky top-0 hidden h-screen shrink-0 flex-col border-r border-line bg-soft transition-[width] duration-200 ease-linear lg:flex ${collapsed ? "w-[60px]" : "w-64"}`}
       >
         <div className={`flex h-16 shrink-0 items-center gap-2.5 ${collapsed ? "justify-center px-2" : "px-4"}`}>
           <Link href="/console" className="flex min-w-0 items-center gap-2.5" aria-label="volt. console home">
@@ -135,10 +135,12 @@ function TopBar({
   const path = usePathname();
   const parts = path.split("/").filter(Boolean).slice(1);
   const section = NAV_ITEMS.find((i) => i.href === `/console/${parts[0] ?? ""}`) ?? NAV_ITEMS[0];
-  const sub = parts[1] ? (CRUMBS[parts[1]] ?? "Edit product") : null;
+  const sub = !parts[1]
+    ? null
+    : CRUMBS[parts[1]] ?? (parts[0] === "orders" ? decodeURIComponent(parts[1]) : parts[2] === "edit" ? "Edit product" : "Product details");
 
   return (
-    <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-b border-line bg-page/90 px-4 backdrop-blur-sm lg:h-16 lg:px-6">
+    <header className="print:hidden sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-b border-line bg-page/90 px-4 backdrop-blur-sm lg:h-16 lg:px-6">
       <Link href="/console" className="grid h-8 w-8 place-items-center rounded-[9px] bg-action text-on-action lg:hidden" aria-label="Console home">
         <Icon name="bolt" size={16} />
       </Link>

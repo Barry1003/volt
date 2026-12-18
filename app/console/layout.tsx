@@ -17,7 +17,7 @@ export default async function ConsoleLayout({ children }: { children: React.Reac
 
   const jar = await cookies();
   const t = jar.get("console-theme")?.value;
-  const theme: ConsoleTheme = t === "dark" || t === "system" ? t : "light";
+  const theme: ConsoleTheme = t === "light" || t === "system" ? t : "dark";
 
   return (
     <ConsoleShell counts={counts} user={{ name: who.user.name, phone: who.user.phone }} theme={theme} collapsed={jar.get("console-sidebar")?.value === "folded"}>

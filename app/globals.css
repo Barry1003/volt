@@ -413,22 +413,26 @@ body {
   --color-info: #1447e6;
   --console-shadow: 0 1px 3px rgb(0 0 0 / 0.06), 0 1px 2px -1px rgb(0 0 0 / 0.06);
   --console-ring: rgb(18 19 20 / 0.12);
+  /* chart marks: lime that still reads on white, and its fainter partners */
+  --console-chart-1: #65a30d;
+  --console-chart-2: #a3d93b;
+  --console-chart-3: #d9f2a0;
   background: var(--color-page);
   color: var(--color-ink);
 }
 .console[data-theme="dark"] {
   color-scheme: dark;
-  --color-page: #0a0a0a;
-  --color-ground: #1f1f1f;
-  --color-surface: #171717;
-  --color-plate: #262626;
-  --color-soft: #121212;
-  --color-ink: #fafafa;
-  --color-ink-2: #d4d4d4;
-  --color-muted: #a1a1a1;
-  --color-muted-2: #a1a1a1;
-  --color-faint: #737373;
-  --color-line: rgb(255 255 255 / 0.1);
+  --color-page: #202328;
+  --color-ground: #3a3e42;
+  --color-surface: #2e3135;
+  --color-plate: #41454a;
+  --color-soft: #202328;
+  --color-ink: #f4f4f5;
+  --color-ink-2: #d4d4d8;
+  --color-muted: #a1a1aa;
+  --color-muted-2: #a1a1aa;
+  --color-faint: #71717a;
+  --color-line: #43464b;
   --color-on-ink: #0a0a0a;
   --color-accent: #c8f542;
   --color-success: #00d492;
@@ -437,21 +441,24 @@ body {
   --color-info: #51a2ff;
   --console-shadow: none;
   --console-ring: rgb(255 255 255 / 0.16);
+  --console-chart-1: #c8f542;
+  --console-chart-2: #8fae2f;
+  --console-chart-3: #56662a;
 }
 @media (prefers-color-scheme: dark) {
   .console[data-theme="system"] {
     color-scheme: dark;
-    --color-page: #0a0a0a;
-    --color-ground: #1f1f1f;
-    --color-surface: #171717;
-    --color-plate: #262626;
-    --color-soft: #121212;
-    --color-ink: #fafafa;
-    --color-ink-2: #d4d4d4;
-    --color-muted: #a1a1a1;
-    --color-muted-2: #a1a1a1;
-    --color-faint: #737373;
-    --color-line: rgb(255 255 255 / 0.1);
+    --color-page: #202328;
+    --color-ground: #3a3e42;
+    --color-surface: #2e3135;
+    --color-plate: #41454a;
+    --color-soft: #202328;
+    --color-ink: #f4f4f5;
+    --color-ink-2: #d4d4d8;
+    --color-muted: #a1a1aa;
+    --color-muted-2: #a1a1aa;
+    --color-faint: #71717a;
+    --color-line: #43464b;
     --color-on-ink: #0a0a0a;
     --color-accent: #c8f542;
     --color-success: #00d492;
@@ -460,6 +467,9 @@ body {
     --color-info: #51a2ff;
     --console-shadow: none;
     --console-ring: rgb(255 255 255 / 0.16);
+    --console-chart-1: #c8f542;
+    --console-chart-2: #8fae2f;
+    --console-chart-3: #56662a;
   }
 }
 
