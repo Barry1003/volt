@@ -8,12 +8,12 @@ import { StatusButtons } from "@/components/console/StatusButtons";
 import { AssignUnit, ReleaseUnit } from "@/components/console/StockButtons";
 import type { CartItem } from "@/lib/cart-math";
 import { freeUnitsFor, orderUnits } from "@/lib/stock";
-import { StatusTag } from "@/components/console/StatusTag";
+import { StatusTag, statusTone } from "@/components/console/StatusTag";
 import { Icon } from "@/components/icons";
 import { getOrderWithEvents, listOrders, orderCounts } from "@/lib/console-data";
 import { careFor, naira } from "@/lib/data";
 import { lagosWhen } from "@/lib/lagos";
-import { nextOrderStatus, ORDER_STATUSES, orderAction, orderIsOpen, orderLabel } from "@/lib/status";
+import { nextOrderStatus, ORDER_FLOW, ORDER_STATUSES, orderAction, orderIsOpen, orderLabel } from "@/lib/status";
 
 const TABS = ["placed", "lab_check", "packed", "out_for_delivery", "delivered", "returned", "cancelled"] as const;
 const speedLabel = (s: string) => (s === "express" ? "Express" : s === "pickup" ? "Pickup" : "Standard");
@@ -31,7 +31,7 @@ export default async function ConsoleOrders({ searchParams }: { searchParams: Pr
   return (
     <>
       <PageHead title="Orders" sub="Oldest first, so nothing waits too long" />
-      <nav aria-label="Order status" className="flex gap-1.5 overflow-x-auto border-b border-line px-4 pb-3 pt-1 lg:px-6">
+      <nav aria-label="Order status" className="no-scrollbar mt-4 flex gap-1.5 overflow-x-auto px-4 lg:hidden">
         {TABS.map((t) => {
           const on = t === status;
           return (
@@ -39,16 +39,47 @@ export default async function ConsoleOrders({ searchParams }: { searchParams: Pr
               key={t}
               href={t === "placed" ? "/console/orders" : `/console/orders?status=${t}`}
               aria-current={on ? "page" : undefined}
-              className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border px-3 text-[13px] font-medium transition-colors ${on ? "border-ink bg-ink text-white" : "border-line bg-surface text-muted hover:border-ink/20 hover:text-ink"}`}
+              className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border px-3 text-[13px] font-medium transition-colors ${on ? "border-ink bg-ink text-on-ink" : "border-line bg-surface text-muted hover:border-ink/20 hover:text-ink"}`}
             >
               {orderLabel(t)}
-              <span className={`num text-xs ${on ? "text-white/60" : "text-faint"}`}>{counts[t]}</span>
+              <span className={`num text-xs ${on ? "text-on-ink/60" : "text-faint"}`}>{counts[t]}</span>
             </Link>
           );
         })}
       </nav>
 
-      <main className="px-4 py-4 lg:px-6 lg:py-5">
+      <main className="grid gap-6 px-4 py-4 lg:grid-cols-[220px_minmax(0,1fr)] lg:px-6 lg:py-6">
+        <aside className="hidden lg:block">
+          <div className="card sticky top-22 flex flex-col gap-1 p-2">
+            <span className="flex h-8 items-center px-2 text-xs font-medium text-muted">Order status</span>
+            {TABS.map((t) => {
+              const on = t === status;
+              return (
+                <Link
+                  key={t}
+                  href={t === "placed" ? "/console/orders" : `/console/orders?status=${t}`}
+                  aria-current={on ? "page" : undefined}
+                  className={`flex h-9 items-center gap-2.5 rounded-md px-2 text-sm transition-colors ${on ? "bg-plate font-semibold" : "text-ink-2 hover:bg-ground"}`}
+                >
+                  <span className={`h-2 w-2 rounded-full ${DOT[statusTone(t)]}`} />
+                  <span className="flex-1">{orderLabel(t)}</span>
+                  <span className="num rounded-md bg-ground px-1.5 py-0.5 text-xs font-semibold text-muted ring-1 ring-line ring-inset">{counts[t]}</span>
+                </Link>
+              );
+            })}
+          </div>
+        </aside>
+        <div className="flex min-w-0 flex-col gap-3">
+        <div className="hidden items-center justify-between text-sm text-muted lg:flex">
+          <span>
+            <span className="num font-semibold text-ink">{rows.length}</span> {rows.length === 1 ? "order" : "orders"} · {orderLabel(status).toLowerCase()}
+          </span>
+          {rows.length > 0 && (
+            <span>
+              <span className="num font-semibold text-ink">{naira(rows.reduce((n, o) => n + o.total, 0))}</span> total
+            </span>
+          )}
+        </div>
         {rows.length === 0 ? (
           <p className="card px-6 py-14 text-center text-sm text-muted">No orders are {orderLabel(status).toLowerCase()} right now.</p>
         ) : (
@@ -56,19 +87,20 @@ export default async function ConsoleOrders({ searchParams }: { searchParams: Pr
             {/* desktop table */}
             <div className="card hidden overflow-hidden lg:block">
               <table className="w-full text-left text-sm">
-                <thead className="border-b border-line bg-ground/50">
+                <thead className="border-b border-line">
                   <tr>
-                    <th className="px-4 py-3 text-xs font-medium text-muted">Order</th>
-                    <th className="px-4 py-3 text-xs font-medium text-muted">Customer</th>
-                    <th className="px-4 py-3 text-xs font-medium text-muted">Items</th>
-                    <th className="px-4 py-3 text-xs font-medium text-muted">Delivery</th>
-                    <th className="px-4 py-3 text-right text-xs font-medium text-muted">Total</th>
-                    <th className="px-4 py-3 text-xs font-medium text-muted">Status</th>
+                    <th className="h-10 px-4 text-[13px] font-medium text-muted">Order</th>
+                    <th className="h-10 px-4 text-[13px] font-medium text-muted">Customer</th>
+                    <th className="h-10 px-4 text-[13px] font-medium text-muted">Items</th>
+                    <th className="h-10 px-4 text-[13px] font-medium text-muted">Delivery</th>
+                    <th className="h-10 px-4 text-right text-[13px] font-medium text-muted">Total</th>
+                    <th className="h-10 px-4 text-[13px] font-medium text-muted">Progress</th>
+                    <th className="h-10 px-4 text-[13px] font-medium text-muted">Status</th>
                   </tr>
                 </thead>
                 <tbody>
                   {rows.map((o) => (
-                    <tr key={o.id} className={`border-t border-line transition-colors hover:bg-ground/50 ${sp.open === o.id ? "bg-ground/50" : ""}`}>
+                    <tr key={o.id} className={`border-t border-line transition-colors hover:bg-ground/60 ${sp.open === o.id ? "bg-ground" : ""}`}>
                       <td className="px-4 py-3">
                         <Link href={openHref(o.id)} scroll={false} className="flex flex-col">
                           <span className="font-mono text-[13px] font-medium">{o.id}</span>
@@ -81,7 +113,7 @@ export default async function ConsoleOrders({ searchParams }: { searchParams: Pr
                           <span className="num text-xs text-muted">{o.phone}</span>
                         </span>
                       </td>
-                      <td className="max-w-[260px] truncate px-4 py-3 text-muted">
+                      <td className="max-w-[220px] truncate px-4 py-3 text-muted">
                         {o.items.map((i) => `${i.qty > 1 ? `${i.qty} × ` : ""}${i.name}`).join(", ")}
                       </td>
                       <td className="px-4 py-3">
@@ -91,6 +123,9 @@ export default async function ConsoleOrders({ searchParams }: { searchParams: Pr
                         </span>
                       </td>
                       <td className="num px-4 py-3 text-right font-semibold">{naira(o.total)}</td>
+                      <td className="px-4 py-3">
+                        <Progress status={o.status} />
+                      </td>
                       <td className="px-4 py-3">
                         <Link href={openHref(o.id)} scroll={false} className="flex items-center justify-between gap-2">
                           <StatusTag kind="order" status={o.status} pickup={o.speed === "pickup"} />
@@ -125,6 +160,7 @@ export default async function ConsoleOrders({ searchParams }: { searchParams: Pr
             </ul>
           </>
         )}
+        </div>
       </main>
 
       {opened && <OrderDrawer data={opened} units={units!} closeHref={here} />}
@@ -277,6 +313,21 @@ function OrderDrawer({
         {!orderIsOpen(o.status) && o.status !== "delivered" && <p className="text-xs text-muted">This order is closed.</p>}
       </div>
     </Drawer>
+  );
+}
+
+const DOT: Record<string, string> = { new: "bg-ink", warning: "bg-warning", info: "bg-info", neutral: "bg-faint", success: "bg-success", danger: "bg-danger" };
+
+/** Where an order is along placed → lab check → packed → out → delivered, as five short segments. */
+function Progress({ status }: { status: string }) {
+  const at = ORDER_FLOW.indexOf(status as (typeof ORDER_FLOW)[number]);
+  const stopped = at < 0;
+  return (
+    <span className="flex w-24 gap-1" title={stopped ? orderLabel(status) : `Step ${at + 1} of ${ORDER_FLOW.length}`}>
+      {ORDER_FLOW.map((s, k) => (
+        <span key={s} className={`h-1.5 flex-1 rounded-full ${stopped ? "bg-danger/25" : k < at ? "bg-ink" : k === at ? "bg-ink/45" : "bg-plate"} ${at === ORDER_FLOW.length - 1 && !stopped ? "!bg-success" : ""}`} />
+      ))}
+    </span>
   );
 }
 

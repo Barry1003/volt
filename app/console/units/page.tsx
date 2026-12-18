@@ -58,7 +58,7 @@ export default async function ConsoleUnits({ searchParams }: { searchParams: Pro
           Add a unit
         </Link>
       </PageHead>
-      <nav aria-label="Unit status" className="flex gap-1.5 overflow-x-auto border-b border-line px-4 pb-3 pt-1 lg:px-6">
+      <nav aria-label="Unit status" className="mt-4 flex gap-1.5 overflow-x-auto border-b border-line px-4 pb-3 lg:px-6">
         {UNIT_STATUSES.map((t) => {
           const on = t === status;
           return (
@@ -66,10 +66,10 @@ export default async function ConsoleUnits({ searchParams }: { searchParams: Pro
               key={t}
               href={tabHref(t)}
               aria-current={on ? "page" : undefined}
-              className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border px-3 text-[13px] font-medium transition-colors ${on ? "border-ink bg-ink text-white" : "border-line bg-surface text-muted hover:border-ink/20 hover:text-ink"}`}
+              className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border px-3 text-[13px] font-medium transition-colors ${on ? "border-ink bg-ink text-on-ink" : "border-line bg-surface text-muted hover:border-ink/20 hover:text-ink"}`}
             >
               {unitLabel(t)}
-              <span className={`num text-xs ${on ? "text-white/60" : "text-faint"}`}>{counts[t]}</span>
+              <span className={`num text-xs ${on ? "text-on-ink/60" : "text-faint"}`}>{counts[t]}</span>
             </Link>
           );
         })}

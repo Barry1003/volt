@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Logo } from "@/components/chrome";
-import { ConsoleNav } from "@/components/console/ConsoleNav";
-import { KeyboardShortcuts } from "@/components/console/KeyboardShortcuts";
+import { cookies } from "next/headers";
+import { ConsoleShell, type ConsoleTheme } from "@/components/console/ConsoleShell";
 import { Icon } from "@/components/icons";
 import { orderCounts, repairCounts, unitCounts } from "@/lib/console-data";
 import { staffState } from "@/lib/staff";
@@ -16,33 +15,14 @@ export default async function ConsoleLayout({ children }: { children: React.Reac
   const [orders, repairs, units] = await Promise.all([orderCounts(), repairCounts(), unitCounts()]);
   const counts = { orders: orders.placed, repairs: repairs.booked, lab: units.in_lab };
 
+  const jar = await cookies();
+  const t = jar.get("console-theme")?.value;
+  const theme: ConsoleTheme = t === "dark" || t === "system" ? t : "light";
+
   return (
-    <div className="flex min-h-screen bg-ground">
-      {/* desktop sidebar */}
-      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-line bg-soft px-3 py-4 lg:flex">
-        <div className="flex items-center gap-2.5 px-3 pb-1">
-          <Logo size="sm" />
-          <span className="rounded-md border border-line bg-surface px-1.5 py-0.5 text-[11px] font-semibold text-muted">Console</span>
-        </div>
-        <ConsoleNav counts={counts} variant="side" />
-        <div className="mt-auto border-t border-line pt-3">
-          <div className="flex items-center gap-3 rounded-lg px-3 py-2">
-            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-ink text-xs font-bold text-white">
-              {(who.user.name || "S").charAt(0).toUpperCase()}
-            </span>
-            <span className="flex min-w-0 flex-1 flex-col">
-              <span className="truncate text-sm font-semibold">{who.user.name || "Staff"}</span>
-              <Link href="/" className="text-xs font-medium text-muted hover:text-ink">
-                Back to shop
-              </Link>
-            </span>
-          </div>
-        </div>
-      </aside>
-      <div className="flex min-w-0 flex-1 flex-col pb-20 lg:pb-0">{children}</div>
-      <ConsoleNav counts={counts} variant="bottom" />
-      <KeyboardShortcuts />
-    </div>
+    <ConsoleShell counts={counts} user={{ name: who.user.name, phone: who.user.phone }} theme={theme} collapsed={jar.get("console-sidebar")?.value === "folded"}>
+      {children}
+    </ConsoleShell>
   );
 }
 

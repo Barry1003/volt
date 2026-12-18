@@ -22,7 +22,7 @@ export function Drawer({ title, closeHref, children, footer }: { title: string; 
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end">
-      <Link href={closeHref} scroll={false} aria-label="Close" tabIndex={-1} className="absolute inset-0 animate-fade-in bg-ink/30" />
+      <Link href={closeHref} scroll={false} aria-label="Close" tabIndex={-1} className="absolute inset-0 animate-fade-in bg-black/40" />
       <div
         ref={panel}
         tabIndex={-1}

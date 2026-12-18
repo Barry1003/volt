@@ -45,7 +45,7 @@ export default async function ConsoleProducts({ searchParams }: { searchParams: 
         {added && (
           <div role="status" className="card flex flex-wrap items-center gap-x-4 gap-y-2 border-ink px-4 py-3 text-sm">
             <span className="flex items-center gap-2 font-bold">
-              <span className="grid h-5 w-5 place-items-center rounded-full bg-success text-white">
+              <span className="grid h-5 w-5 place-items-center rounded-full bg-success text-on-ink">
                 <Icon name="check" size={12} strokeWidth={2.6} />
               </span>
               {added.name} is in the shop.

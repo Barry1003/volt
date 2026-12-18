@@ -102,7 +102,7 @@ function Scanner({ accept, onScan, onClose }: { accept: (raw: string) => string 
   }, []);
 
   return (
-    <div role="dialog" aria-modal="true" aria-label="Scan a barcode" className="fixed inset-0 z-[60] flex flex-col bg-ink text-white">
+    <div role="dialog" aria-modal="true" aria-label="Scan a barcode" className="fixed inset-0 z-[60] flex flex-col bg-black text-white">
       <div className="flex items-center justify-between px-5 py-3">
         <span className="font-display text-lg font-semibold">Scan the barcode</span>
         <button type="button" onClick={onClose} aria-label="Close the scanner" className="grid h-11 w-11 place-items-center rounded-[10px] border border-white/25">

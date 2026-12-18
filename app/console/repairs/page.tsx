@@ -68,16 +68,16 @@ export default async function ConsoleRepairs({ searchParams }: { searchParams: P
 
       {/* phone: one status at a time */}
       <div className="lg:hidden">
-        <nav aria-label="Repair status" className="flex gap-1.5 overflow-x-auto border-b border-line px-4 pb-3 pt-1">
+        <nav aria-label="Repair status" className="mt-4 flex gap-1.5 overflow-x-auto border-b border-line px-4 pb-3">
           {REPAIR_FLOW.map((s) => (
             <Link
               key={s}
               href={`/console/repairs?status=${s}`}
               aria-current={s === phoneTab ? "page" : undefined}
-              className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border px-3 text-[13px] font-medium transition-colors ${s === phoneTab ? "border-ink bg-ink text-white" : "border-line bg-surface text-muted hover:border-ink/20 hover:text-ink"}`}
+              className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border px-3 text-[13px] font-medium transition-colors ${s === phoneTab ? "border-ink bg-ink text-on-ink" : "border-line bg-surface text-muted hover:border-ink/20 hover:text-ink"}`}
             >
               {repairLabel(s)}
-              <span className={`num text-xs ${s === phoneTab ? "text-white/70" : "text-muted-2"}`}>{by(s).length}</span>
+              <span className={`num text-xs ${s === phoneTab ? "text-on-ink/70" : "text-muted-2"}`}>{by(s).length}</span>
             </Link>
           ))}
         </nav>
