@@ -25,7 +25,13 @@ export async function safeRead<T>(what: string, fallback: T, read: () => Promise
   try {
     return await read();
   } catch (e) {
-    console.error(`[db] ${what} failed; showing the page without it.`, e);
+    if (process.env.NODE_ENV === "development") {
+      // Next's dev overlay treats console.error as an uncaught page error, even though
+      // the shop has recovered with fallback data (for example during a DNS outage).
+      console.warn(`[db] ${what} unavailable; using fallback data.`, e instanceof Error ? e.message : e);
+    } else {
+      console.error(`[db] ${what} failed; showing the page without it.`, e);
+    }
     return fallback;
   }
 }
