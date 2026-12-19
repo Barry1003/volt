@@ -7,6 +7,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { conditionLabel, Condition, naira, nairaShort, Product } from "@/lib/data";
 import { useWishlist } from "@/lib/wishlist";
 import { Footer, MobileTabBar, SEARCH_EVENT, SiteHeader } from "./chrome";
+import { ShopHeroCarousel } from "./ShopHeroCarousel";
 import { HeroCarousel } from "./HeroCarousel";
 import type { HeroSlideView } from "@/lib/hero-config";
 import { Icon, IconName } from "./icons";
@@ -47,7 +48,7 @@ type Filters = {
 const emptyFilters: Filters = { brands: [], min: PRICE_MIN, max: PRICE_MAX, condition: null, storage: [] };
 
 /** products: what is on sale, built in and added in the console, with their uploaded photos (lib/catalogue.ts). */
-export function Explore({ products, heroSlides }: { products: Product[]; heroSlides: HeroSlideView[] }) {
+export function Explore({ products, shopHeroSlugs, heroSlides }: { products: Product[]; shopHeroSlugs?: string[]; heroSlides?: HeroSlideView[] }) {
   const params = useSearchParams();
   const router = useRouter();
   const cat = params.get("cat") ?? "all";
@@ -75,7 +76,7 @@ export function Explore({ products, heroSlides }: { products: Product[]; heroSli
 
   const setCat = (id: string) => {
     if (id === "repair") return router.push("/repairs");
-    router.replace(id === "all" ? "/" : `/?cat=${id}`, { scroll: false });
+    router.replace(id === "all" ? "/shop" : `/shop?cat=${id}`, { scroll: false });
   };
 
   const list = useMemo(() => {
@@ -134,7 +135,8 @@ export function Explore({ products, heroSlides }: { products: Product[]; heroSli
           </button>
         </label>
 
-        <HeroCarousel products={products} slides={heroSlides} />
+        {heroSlides ? <HeroCarousel products={products} slides={heroSlides} /> : <ShopHeroCarousel products={products} chosen={shopHeroSlugs ?? []} />}
+
 
         {/* Shop header */}
         <section className="flex flex-col gap-4 md:gap-5">

@@ -13,4 +13,5 @@ export type StoreInfo = {
   warranty: Warranty;
   lowStock: number;
   repairs: RepairItem[];
+  shopHeroSlugs: string[];
 };

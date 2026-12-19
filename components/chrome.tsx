@@ -76,11 +76,11 @@ export function IconButton({
 export const SEARCH_EVENT = "volt:focus-search";
 
 const links = [
-  { label: "Explore", href: "/" },
-  { label: "Phones", href: "/?cat=phones" },
-  { label: "Laptops", href: "/?cat=laptops" },
+  { label: "Explore", href: "/shop" },
+  { label: "Phones", href: "/shop?cat=phones" },
+  { label: "Laptops", href: "/shop?cat=laptops" },
   { label: "Repairs", href: "/repairs" },
-  { label: "Deals", href: "/?cat=deals" },
+  { label: "Deals", href: "/shop?cat=deals" },
 ];
 
 function NavLinks() {
@@ -90,10 +90,8 @@ function NavLinks() {
   const active = (href: string) => {
     if (href === "/repairs") return pathname.startsWith("/repairs");
     if (href.startsWith("/product")) return false;
-    if (pathname.startsWith("/product")) {
-      return false;
-    }
-    if (pathname !== "/") return false;
+    if (pathname.startsWith("/product")) return false;
+    if (pathname !== "/shop") return false;
     const c = href.split("cat=")[1] ?? null;
     return c === cat;
   };
@@ -125,8 +123,8 @@ export function SiteHeader({ mobileHome = false }: { mobileHome?: boolean }) {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        if (pathname === "/") window.dispatchEvent(new Event(SEARCH_EVENT));
-        else router.push("/?focus=search");
+        if (pathname === "/shop") window.dispatchEvent(new Event(SEARCH_EVENT));
+        else router.push("/shop?focus=search");
       }
     };
     window.addEventListener("keydown", onKey);
@@ -144,14 +142,14 @@ export function SiteHeader({ mobileHome = false }: { mobileHome?: boolean }) {
         </Suspense>
         <div className="flex items-center gap-2 md:gap-3">
           <Link
-            href="/?focus=search"
+            href="/shop?focus=search"
             className="hidden h-11 items-center gap-2.5 rounded-[10px] border border-line bg-surface pl-3.5 pr-2.5 text-sm font-medium text-muted-2 transition-colors duration-150 hover:border-black/25 xl:flex"
           >
             <Icon name="search" size={18} className="text-muted-2" />
             <span className="w-[190px] whitespace-nowrap">Search phones, laptops…</span>
             <kbd className="rounded-[6px] border border-line px-1.5 py-0.5 font-sans text-xs font-semibold text-muted-2">⌘K</kbd>
           </Link>
-          <IconButton icon="heart" label={`Saved, ${slugs.length} ${slugs.length === 1 ? "item" : "items"}`} href="/?cat=saved" badge={slugs.length} className="hidden sm:grid" />
+          <IconButton icon="heart" label={`Saved, ${slugs.length} ${slugs.length === 1 ? "item" : "items"}`} href="/shop?cat=saved" badge={slugs.length} className="hidden sm:grid" />
           <IconButton icon="cart" label={`Cart, ${count} ${count === 1 ? "item" : "items"}`} href="/cart" badge={count} cartTarget />
           <AccountButton />
         </div>
@@ -184,7 +182,7 @@ export function MobileBar({
         <button
           type="button"
           aria-label="Go back"
-          onClick={() => (window.history.length > 1 ? router.back() : router.push("/"))}
+          onClick={() => (window.history.length > 1 ? router.back() : router.push("/shop"))}
           className="grid h-11 w-11 place-items-center rounded-[10px] border border-line bg-surface"
         >
           <Icon name="left" size={18} strokeWidth={2} />
@@ -220,8 +218,8 @@ export function Footer({ room = "tabs" }: { room?: keyof typeof ROOM }) {
         <div className="grid grid-cols-2 gap-x-6 gap-y-7 md:grid-cols-4">
           <nav aria-label="Shop" className="flex flex-col">
             <h2 className={`${head} pb-1`}>Shop</h2>
-            <Link href="/" className={link}>Phones and laptops</Link>
-            <Link href="/?cat=saved" className={link}>Saved</Link>
+            <Link href="/shop" className={link}>Phones and laptops</Link>
+            <Link href="/shop?cat=saved" className={link}>Saved</Link>
             <Link href="/repairs" className={link}>Repairs</Link>
             <Link href="/account" className={link}>Your orders</Link>
           </nav>
@@ -301,10 +299,10 @@ function TabBar() {
   const { count } = useCart();
   const { user } = useSession();
   const signedIn = !!user;
-  const saved = pathname === "/" && params.get("cat") === "saved";
+  const saved = pathname === "/shop" && params.get("cat") === "saved";
   const tabs: { label: string; icon: IconName; href: string; on: boolean; badge?: number }[] = [
-    { label: "Shop", icon: "compass", href: "/", on: pathname === "/" && !saved },
-    { label: "Saved", icon: "heart", href: "/?cat=saved", on: saved },
+    { label: "Shop", icon: "compass", href: "/shop", on: pathname === "/shop" && !saved },
+    { label: "Saved", icon: "heart", href: "/shop?cat=saved", on: saved },
     { label: "Repairs", icon: "wrench", href: "/repairs", on: pathname.startsWith("/repairs") },
     { label: "Cart", icon: "cart", href: "/cart", on: pathname === "/cart", badge: count },
     { label: signedIn ? "Account" : "Sign in", icon: "user", href: signedIn ? "/account" : "/sign-in", on: pathname === "/account" || pathname === "/sign-in" },

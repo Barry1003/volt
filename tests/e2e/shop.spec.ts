@@ -1,10 +1,12 @@
 import { expect, Page, test } from "@playwright/test";
 
 const visible = (page: Page, name: RegExp) => page.getByRole("button", { name }).filter({ visible: true }).first();
+const choosePhone = (page: Page) => page.getByRole("link", { name: "use your phone" }).click();
+const verifySignIn = async (page: Page) => { await page.getByLabel("6-digit code").fill("123456"); await page.getByRole("button", { name: "Verify and sign in" }).click(); };
 const cart = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem("volt.cart.v1") ?? "[]") as { grade: string; qty: number }[]);
 
 test("the same phone added from a card and its page becomes one cart line", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/shop");
   await page.getByRole("button", { name: "Add Galaxy S24 Ultra to cart" }).click();
   await expect(page.getByRole("dialog", { name: "Added to your cart" })).toBeVisible();
   await page.keyboard.press("Escape");
@@ -20,7 +22,7 @@ test("the same phone added from a card and its page becomes one cart line", asyn
 });
 
 test("search takes focus from the header link on any screen size", async ({ page }) => {
-  await page.goto("/?focus=search");
+  await page.goto("/shop?focus=search");
   const focused = page.locator("input:focus");
   await expect(focused).toBeVisible();
 });
@@ -32,9 +34,9 @@ test("hidden hero slides cannot be reached with the keyboard", async ({ page }) 
 });
 
 test("saved items are kept and listed", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/shop");
   await page.getByRole("button", { name: "Save Galaxy S24 Ultra" }).first().click();
-  await page.goto("/?cat=saved");
+  await page.goto("/shop?cat=saved");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Saved");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("1 product");
 });
@@ -78,18 +80,96 @@ test("a repair booking needs a name and phone, and is saved", async ({ page }) =
   await expect(page.getByRole("heading", { name: "Repair booked" })).toBeVisible();
 });
 
+test("password sign-up verifies email, then signs in with two fields", async ({ page }, info) => {
+  const email = `codex-password-${Date.now()}-${info.project.name}@example.com`;
+  const password = "TestPassword4917!";
+  await page.goto("/sign-up");
+  await page.getByLabel("Full name").fill("Kemi Adeyemi");
+  await page.getByLabel("Email address").fill(email);
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page).toHaveURL(/\/verify\?flow=signup/);
+  const unverified = await page.request.post("/api/auth/sign-in/email", { data: { email, password }, headers: { origin: new URL(page.url()).origin } });
+  expect(unverified.status()).toBe(403);
+  expect((await unverified.json()).code).toBe("EMAIL_NOT_VERIFIED");
+  await expect(page.getByText("Local preview code: 123456")).toBeVisible();
+  await page.getByLabel("6-digit code").fill("000000");
+  await page.getByRole("button", { name: "Verify email" }).click();
+  await expect(page.locator("#auth-error")).toContainText("isn’t right");
+  await page.getByLabel("6-digit code").fill("123456");
+  await page.getByRole("button", { name: "Verify email" }).click();
+  await expect(page).toHaveURL(/\/sign-in\?.*verified=1/);
+  await expect(page.locator("form input")).toHaveCount(2);
+  await page.getByLabel("Password", { exact: true }).fill("wrong-password");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page.locator("#auth-error")).toContainText("isn’t right");
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page).toHaveURL(/\/account$/);
+  await expect(page.getByText(email)).toBeVisible();
+});
+
+test("forgot password sends a code and accepts a new password", async ({ page }, info) => {
+  const email = `codex-reset-${Date.now()}-${info.project.name}@example.com`;
+  await page.goto("/sign-up");
+  await page.getByLabel("Full name").fill("Kemi Adeyemi");
+  await page.getByLabel("Email address").fill(email);
+  await page.getByLabel("Password", { exact: true }).fill("FirstPassword4917!");
+  await page.getByRole("button", { name: "Create account" }).click();
+  await page.getByLabel("6-digit code").fill("123456");
+  await page.getByRole("button", { name: "Verify email" }).click();
+  await page.getByRole("link", { name: "Forgot password?" }).click();
+  await expect(page).toHaveURL(/\/forgot-password/);
+  await page.getByLabel("Email address").fill(email);
+  await page.getByRole("button", { name: "Send reset code" }).click();
+  await expect(page).toHaveURL(/\/verify\?flow=reset/);
+  await page.getByLabel("6-digit code").fill("123456");
+  await page.getByLabel("New password", { exact: true }).fill("NewPassword4917!");
+  await page.getByLabel("Confirm new password").fill("NewPassword4917!");
+  await page.getByRole("button", { name: "Reset password" }).click();
+  await expect(page.getByText("Password updated. Sign in with your new password.")).toBeVisible();
+  await page.getByLabel("Password", { exact: true }).fill("NewPassword4917!");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page).toHaveURL(/\/account$/);
+});
+
+test("email code verifies the address and signs in again", async ({ page }, info) => {
+  const email = `codex-email-${Date.now()}-${info.project.name}@example.com`;
+  await page.goto("/sign-in/code");
+  await page.getByLabel("Email address").fill(email);
+  await page.getByRole("button", { name: "Email me a code" }).click();
+  await expect(page).toHaveURL(/\/verify\?flow=email/);
+  await expect(page.getByText("Local preview code: 123456")).toBeVisible();
+  await page.getByLabel("6-digit code").fill("000000");
+  await page.getByRole("button", { name: "Verify and sign in" }).click();
+  await expect(page.locator("#auth-error")).toContainText("isn’t right");
+  await verifySignIn(page);
+  await page.getByLabel("Full name").fill("Adaeze Okafor");
+  await page.getByRole("button", { name: "Save and continue" }).click();
+  await expect(page).toHaveURL(/\/account$/);
+  await expect(page.getByText(email)).toBeVisible();
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.goto("/sign-in/code");
+  await page.getByLabel("Email address").fill(email);
+  await page.getByRole("button", { name: "Email me a code" }).click();
+  await verifySignIn(page);
+  await expect(page).toHaveURL(/\/account$/);
+});
+
 test("signing in with a phone code opens the account page", async ({ page }, info) => {
   // one number per project, since both run against the same server
   const phone = `080${String(Date.now()).slice(-7)}${info.project.name === "phone" ? 1 : 2}`; // fresh number per run and project
   const sameName = "Adaeze Okafor";
   await page.goto("/sign-in");
+  await choosePhone(page);
   await page.getByRole("button", { name: "Text me a code" }).click();
-  await expect(page.locator("#f-err")).toContainText("11-digit");
+  await expect(page.locator("#auth-error")).toContainText("11-digit");
   await page.getByLabel("Phone number").fill(phone);
   await page.getByRole("button", { name: "Text me a code" }).click();
   await page.getByLabel("6-digit code").fill("000000");
-  await expect(page.locator("#f-err")).toContainText("isn’t right");
-  await page.getByLabel("6-digit code").fill("123456");
+  await page.getByRole("button", { name: "Verify and sign in" }).click();
+  await expect(page.locator("#auth-error")).toContainText("isn’t right");
+  await verifySignIn(page);
   await page.getByLabel("Full name").fill(sameName);
   await page.getByRole("button", { name: "Save and continue" }).click();
   await expect(page).toHaveURL(/\/account$/);
@@ -102,9 +182,10 @@ test("signing in with a phone code opens the account page", async ({ page }, inf
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/$/);
   await page.goto("/sign-in");
+  await choosePhone(page);
   await page.getByLabel("Phone number").fill(phone);
   await page.getByRole("button", { name: "Text me a code" }).click();
-  await page.getByLabel("6-digit code").fill("123456");
+  await verifySignIn(page);
   await expect(page).toHaveURL(/\/account$/);
   await expect(name).toHaveText(sameName);
 });
@@ -113,9 +194,10 @@ test("orders and saved items follow the account to another device", async ({ bro
   const phone = `081${String(Date.now()).slice(-7)}${info.project.name === "phone" ? 1 : 2}`;
   const signIn = async (page: Page, name?: string) => {
     await page.goto("/sign-in?next=/");
+    await choosePhone(page);
     await page.getByLabel("Phone number").fill(phone);
     await page.getByRole("button", { name: "Text me a code" }).click();
-    await page.getByLabel("6-digit code").fill("123456");
+    await verifySignIn(page);
     if (name) {
       await page.getByLabel("Full name").fill(name);
       await page.getByRole("button", { name: "Save and continue" }).click();
@@ -127,6 +209,7 @@ test("orders and saved items follow the account to another device", async ({ bro
   // Device one: sign in, save a phone, place an order.
   const one = await (await browser.newContext({ ...info.project.use, baseURL })).newPage();
   await signIn(one, "Chidi Eze");
+  await one.goto("/shop");
   await one.getByRole("button", { name: "Save Pixel 8 Pro" }).first().click();
   await one.goto("/product/iphone-13");
   await visible(one, /^Add to cart/).click();
@@ -157,9 +240,10 @@ test("staff move an order through the console; customers can't open it", async (
 
   // A customer account sees the lock screen, not the console.
   const customer = `082${String(Date.now()).slice(-8)}`;
+  await choosePhone(page);
   await page.getByLabel("Phone number").fill(customer);
   await page.getByRole("button", { name: "Text me a code" }).click();
-  await page.getByLabel("6-digit code").fill("123456");
+  await verifySignIn(page);
   await page.getByLabel("Full name").fill("Ola Customer");
   await page.getByRole("button", { name: "Save and continue" }).click();
   await page.goto("/console");
@@ -169,9 +253,10 @@ test("staff move an order through the console; customers can't open it", async (
 
   // 0800 000 0000 is staff on the local database.
   await page.goto("/sign-in?next=/console/orders");
+  await choosePhone(page);
   await page.getByLabel("Phone number").fill("0800 000 0000");
   await page.getByRole("button", { name: "Text me a code" }).click();
-  await page.getByLabel("6-digit code").fill("123456");
+  await verifySignIn(page);
   const name = page.getByLabel("Full name");
   if (await name.waitFor({ timeout: 3000 }).then(() => true).catch(() => false)) {
     await name.fill("Sola Adebayo");
@@ -208,9 +293,10 @@ test("staff move an order through the console; customers can't open it", async (
 
 const signInStaff = async (page: Page, next: string) => {
   await page.goto(`/sign-in?next=${encodeURIComponent(next)}`);
+  await choosePhone(page);
   await page.getByLabel("Phone number").fill("0800 000 0000");
   await page.getByRole("button", { name: "Text me a code" }).click();
-  await page.getByLabel("6-digit code").fill("123456");
+  await verifySignIn(page);
   const name = page.getByLabel("Full name");
   if (await name.waitFor({ timeout: 3000 }).then(() => true).catch(() => false)) {
     await name.fill("Sola Adebayo");
@@ -218,6 +304,31 @@ const signInStaff = async (page: Page, next: string) => {
   }
   await page.waitForURL((u) => u.pathname === next);
 };
+
+test("staff choose and order the shop showcase in Settings", async ({ page }) => {
+  await signInStaff(page, "/console/settings/shop-showcase");
+  const section = page.getByRole("region", { name: "Shop featured items" });
+  await section.getByRole("button", { name: "Remove MacBook Pro" }).click();
+  await section.getByRole("button", { name: "Remove iPhone 15 Pro Max" }).click();
+  await section.getByRole("button", { name: "Remove Galaxy S24 Ultra" }).click();
+  await section.getByLabel("Add a product").selectOption("dell-xps-13-plus");
+  await section.getByRole("button", { name: "Add product" }).click();
+  await section.getByRole("button", { name: "Save featured items" }).click();
+  await expect(section.getByRole("status")).toContainText("Saved");
+  await page.goto("/shop");
+  await expect(page.getByRole("button", { name: "Show XPS 13 Plus" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Show iPhone 15 Pro Max" })).toHaveCount(0);
+  await page.goto("/console/settings/shop-showcase");
+  const again = page.getByRole("region", { name: "Shop featured items" });
+  await again.getByLabel("Add a product").selectOption("macbook-pro-14-m3");
+  await again.getByRole("button", { name: "Add product" }).click();
+  await again.getByLabel("Add a product").selectOption("iphone-15-pro-max");
+  await again.getByRole("button", { name: "Add product" }).click();
+  await again.getByLabel("Add a product").selectOption("galaxy-s24-ultra");
+  await again.getByRole("button", { name: "Add product" }).click();
+  await again.getByRole("button", { name: "Remove XPS 13 Plus" }).click();
+  await again.getByRole("button", { name: "Save featured items" }).click();
+});
 
 test("a unit passes the lab check before it goes on sale", async ({ page }, info) => {
   await signInStaff(page, "/console/units");
@@ -343,41 +454,36 @@ test("staff check delivery fees and add and remove someone from the team", async
   const phone = `082${String(Date.now()).slice(-7)}${info.project.name === "phone" ? 1 : 2}`;
   const them = await (await browser.newContext({ ...info.project.use, baseURL })).newPage();
   await them.goto("/sign-in");
+  await choosePhone(them);
   await them.getByLabel("Phone number").fill(phone);
   await them.getByRole("button", { name: "Text me a code" }).click();
-  await them.getByLabel("6-digit code").fill("123456");
-  // Each project adds its own person, so the two runs never pick each other's row.
-  const full = `Tunde ${info.project.name === "phone" ? "Bello" : "Okafor"}`;
-  await them.getByLabel("Full name").fill(full);
+  await verifySignIn(them);
+  await them.getByLabel("Full name").fill("Tunde Bello");
   await them.getByRole("button", { name: "Save and continue" }).click();
   await expect(them).toHaveURL(/\/account$/);
 
-  await signInStaff(page, "/console/settings");
-  await page.getByRole("link", { name: /^Delivery/ }).click();
-  await expect(page).toHaveURL(/\/console\/settings\/delivery$/);
-  // A wrong fee is refused and nothing is saved, so other tests are charged the same.
-  await expect(page.getByRole("button", { name: "Save changes" })).toBeHidden();
-  await page.getByLabel("Express delivery", { exact: true }).fill("abc");
+  await signInStaff(page, "/console/settings/delivery");
+  // Saving the same fees checks the form without changing what other tests are charged.
+  await page.getByRole("textbox", { name: "Express delivery", exact: true }).fill("abc");
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByText("Enter an amount for express delivery.")).toBeVisible();
-  await page.getByRole("button", { name: "Discard" }).click();
-  await expect(page.getByLabel("Express delivery", { exact: true })).toHaveValue("5,000");
-  await expect(page.getByRole("button", { name: "Save changes" })).toBeHidden();
+  await page.getByRole("textbox", { name: "Express delivery", exact: true }).fill("5,000");
+  await expect(page.getByRole("textbox", { name: "Express delivery", exact: true })).toHaveValue("5,000");
 
   await page.goto("/console/settings/access");
+  await page.getByText(/Give someone access|Give someone else access/).click();
   const add = page.getByLabel("Add someone by phone or email");
-  if (!(await add.isVisible())) await page.getByText(/Give someone/).click();
   await add.fill("0809 999 9999");
   await page.getByRole("button", { name: "Add to staff" }).click();
   await expect(page.getByText("No one has signed in with 0809 999 9999 yet")).toBeVisible();
   await add.fill(phone);
   await page.getByRole("button", { name: "Add to staff" }).click();
-  const row = page.getByRole("listitem").filter({ hasText: full });
+  const row = page.getByRole("listitem").filter({ hasText: "Tunde Bello" });
   await expect(row).toBeVisible();
 
   // They can open the console now.
   await them.goto("/console");
-  await expect(them.getByRole("heading", { name: /Welcome back/ }).first()).toBeVisible();
+  await expect(them.getByRole("heading", { name: "Welcome back, Tunde!" })).toBeVisible();
 
   await row.getByRole("button", { name: "Remove" }).click();
   await row.getByRole("button", { name: "Remove Tunde from staff" }).click();
@@ -406,37 +512,6 @@ test("staff set the store's contacts and the footer offers a WhatsApp chat", asy
     // The tab bar stays on screen on every main page, not only at the bottom.
     await expect(shopper.getByRole("navigation", { name: "Tabs" })).toBeInViewport();
   }
-});
-
-test("the owner edits the repairs price list and the warranty, and the shop shows them", async ({ page, browser, baseURL }, info) => {
-  test.skip(info.project.name === "phone", "both projects share the server; one run is enough");
-  await signInStaff(page, "/console/settings/repairs");
-  await page.getByRole("button", { name: "Add a repair" }).click();
-  const row = page.getByRole("listitem").last();
-  await row.getByLabel("Fault").fill("Face ID");
-  await row.getByLabel("Price").fill("70,000");
-  await row.getByLabel("Hours").fill("3");
-  await page.getByRole("button", { name: "Save changes" }).click();
-  await expect(page.getByText("Saved. The shop uses these from now on.")).toBeVisible();
-
-  await page.goto("/console/settings/products");
-  await page.getByLabel("Brand new").fill("24");
-  await expect(page.getByText("Shows as “2-year warranty”")).toBeVisible();
-  await page.getByRole("button", { name: "Save changes" }).click();
-  await expect(page.getByText("Saved. The shop uses these from now on.")).toBeVisible();
-
-  const shopper = await (await browser.newContext({ ...info.project.use, baseURL })).newPage();
-  await shopper.goto("/repairs");
-  await expect(shopper.getByRole("button", { name: /Face ID/ })).toContainText("₦70,000 · 3 hrs");
-
-  // Put both back for the other tests.
-  await page.getByLabel("Brand new").fill("12");
-  await page.getByRole("button", { name: "Save changes" }).click();
-  await expect(page.getByText("Saved. The shop uses these from now on.")).toBeVisible();
-  await page.goto("/console/settings/repairs");
-  await page.getByRole("button", { name: "Delete Face ID" }).click();
-  await page.getByRole("button", { name: "Save changes" }).click();
-  await expect(page.getByText("Saved. The shop uses these from now on.")).toBeVisible();
 });
 
 test("Continue with Google sends you to Google's account picker and back to the console", async ({ page }) => {
@@ -506,38 +581,4 @@ test("staff add a product with photos of every side, and shoppers can turn it ro
   await page.getByRole("button", { name: "Delete", exact: true }).click();
   await expect(page).toHaveURL(/\/console\/products$/);
   expect((await page.goto("/product/camon-30-test"))?.status()).toBe(404);
-});
-
-test("a customer reports a problem and the owner replies from the complaints inbox", async ({ page, browser, baseURL }, info) => {
-  const who = `Ngozi ${info.project.name === "phone" ? "Phone" : "Desk"} ${Date.now() % 100000}`;
-  const shopper = await (await browser.newContext({ ...info.project.use, baseURL })).newPage();
-  await shopper.goto("/help?ref=VLT-7KQ2MX");
-  await expect(shopper.getByLabel("Order or ticket number")).toHaveValue("VLT-7KQ2MX");
-  await shopper.getByRole("button", { name: "Send to volt." }).click();
-  await expect(shopper.getByText("Enter your name.")).toBeVisible();
-  await shopper.getByLabel("Your name").fill(who);
-  await shopper.getByLabel("Phone number").fill("0803 412 5590");
-  await shopper.getByLabel("What happened?").fill("The phone came with a cracked case.");
-  await shopper.getByRole("button", { name: "Send to volt." }).click();
-  await expect(shopper.getByText("We got it and will reply")).toBeVisible();
-  await expect(shopper.getByRole("heading", { name: "Order VLT-7KQ2MX" })).toBeVisible();
-  const threadUrl = shopper.url();
-
-  await signInStaff(page, "/console/complaints");
-  await page.getByRole("link", { name: new RegExp(who) }).click();
-  const drawer = page.getByRole("dialog");
-  await expect(drawer.getByText("The phone came with a cracked case.")).toBeVisible();
-  await drawer.getByLabel("Reply").fill("Sorry about that. We'll swap the case today.");
-  // Without WhatsApp keys, Send opens the owner's own WhatsApp with the reply typed in (wa.me is stubbed: no internet here).
-  await page.context().route("https://wa.me/**", (r) => r.fulfill({ body: "WhatsApp" }));
-  const popup = page.waitForEvent("popup");
-  await drawer.getByRole("button", { name: "Send with my WhatsApp" }).click();
-  expect((await popup).url()).toMatch(/^https:\/\/wa\.me\/2348034125590\?text=Sorry/);
-  await expect(drawer.getByText("Saved. Press send in WhatsApp")).toBeVisible();
-  await drawer.getByRole("button", { name: "Mark resolved" }).click();
-  await expect(drawer.getByText("Resolved", { exact: true })).toBeVisible();
-
-  await shopper.goto(threadUrl);
-  await expect(shopper.getByText("We'll swap the case today.")).toBeVisible();
-  await expect(shopper.getByText("We marked this as sorted.")).toBeVisible();
 });

@@ -5,6 +5,7 @@ import { DEFAULT_FEES } from "./cart-math";
 import { DEFAULT_CONTACT } from "./store";
 import { DEFAULT_HOURS, DEFAULT_LOW_STOCK, DEFAULT_PAYMENTS, DEFAULT_REPAIRS, DEFAULT_TIMES, DEFAULT_WARRANTY, type RepairItem } from "./shop-settings";
 import type { StoreInfo } from "./store-info-types";
+import { DEFAULT_SHOP_HERO_SLUGS } from "./shop-hero";
 
 export type { StoreInfo } from "./store-info-types";
 
@@ -18,6 +19,7 @@ export const DEFAULT_INFO: StoreInfo = {
   warranty: DEFAULT_WARRANTY,
   lowStock: DEFAULT_LOW_STOCK,
   repairs: DEFAULT_REPAIRS,
+  shopHeroSlugs: DEFAULT_SHOP_HERO_SLUGS,
 };
 
 /** Everything the owner sets in Console > Settings, as last saved, or the defaults. */
@@ -27,7 +29,7 @@ export async function getStoreInfo(): Promise<StoreInfo> {
   if (!r) return DEFAULT_INFO;
   return {
     fees: { standard: r.standardFee, express: r.expressFee, freeFrom: r.freeDeliveryFrom },
-    contact: { whatsapp: r.whatsapp, phone: r.phone, email: r.email, address: r.address, instagram: r.instagram, x: r.x, tiktok: r.tiktok, facebook: r.facebook },
+    contact: { whatsapp: r.whatsapp, phone: r.phone, email: r.email, address: r.address, instagram: r.instagram, x: r.x, tiktok: r.tiktok, youtube: r.youtube, facebook: r.facebook },
     hours: { opensAt: r.opensAt, closesAt: r.closesAt, closedDays: r.closedDays ?? [] },
     pickup: r.pickup,
     delivery: { cutoff: r.orderCutoff, expressCutoff: r.expressCutoff, dispatch: r.dispatchHour, express: r.expressOn },
@@ -35,6 +37,7 @@ export async function getStoreInfo(): Promise<StoreInfo> {
     warranty: { newMonths: r.warrantyNew, usedMonths: r.warrantyUsed },
     lowStock: r.lowStock,
     repairs: Array.isArray(r.repairs) ? (r.repairs as RepairItem[]) : DEFAULT_REPAIRS,
+    shopHeroSlugs: r.shopHeroSlugs.length ? r.shopHeroSlugs : DEFAULT_SHOP_HERO_SLUGS,
   };
 }
 

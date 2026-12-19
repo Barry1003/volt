@@ -17,6 +17,7 @@ export default async function SettingsHome() {
   const pay = [s.payments.card && "Card", s.payments.transfer && "Transfer", s.payments.cod && "Pay on delivery"].filter(Boolean).join(", ");
   const now: Record<string, string> = {
     homepage: `${hero.length} featured ${hero.length === 1 ? "device" : "devices"}`,
+    "shop-showcase": `${s.shopHeroSlugs.length} featured ${s.shopHeroSlugs.length === 1 ? "product" : "products"}`,
     store: `${capital(hoursLabel(s.hours))}${s.pickup ? "" : ". No pickup"}`,
     contact: s.contact.whatsapp ? "WhatsApp is set" : "No WhatsApp number yet",
     whatsapp: whatsappEnabled ? "Connected" : "Not connected yet",

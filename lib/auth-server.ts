@@ -6,7 +6,9 @@ import { setSessionCookie } from "better-auth/cookies";
 import { nextCookies } from "better-auth/next-js";
 import * as z from "zod";
 import { phoneNumber } from "better-auth/plugins/phone-number";
+import { emailOTP } from "better-auth/plugins/email-otp";
 import { getDb } from "@/db";
+import { emailEnabled, sendEmail } from "./email";
 import { neonAuthUrl, readNeonGoogleUser } from "./neon-google";
 import { isNigerianPhone, toE164 } from "./validate";
 import { sendSms, smsEnabled } from "./sms";
@@ -21,6 +23,11 @@ const demoCode =
   process.env.VERCEL_ENV === "production" && smsEnabled
     ? undefined
     : (process.env.AUTH_DEMO_CODE ?? (process.env.VERCEL ? undefined : "123456"));
+
+// Local preview only. A deployed site must have Resend configured to send email codes.
+const emailDemoCode = !emailEnabled && !process.env.VERCEL && !process.env.DATABASE_URL ? "123456" : undefined;
+export const usesEmailDemoCode = () => emailDemoCode;
+export const emailSignInEnabled = () => emailEnabled || !!emailDemoCode;
 
 /**
  * Phone numbers that become staff when they first sign in (comma-separated, any format).
@@ -133,6 +140,8 @@ async function create() {
     secret: process.env.BETTER_AUTH_SECRET ?? (process.env.VERCEL ? undefined : "volt-local-development-secret-not-for-production"),
     trustedOrigins: process.env.VERCEL_BRANCH_URL ? [`https://${process.env.VERCEL_BRANCH_URL}`] : [],
     database: prismaAdapter(db, { provider: "postgresql" }),
+    emailAndPassword: { enabled: true, disableSignUp: !emailSignInEnabled(), requireEmailVerification: true },
+    emailVerification: { sendOnSignUp: false, sendOnSignIn: emailSignInEnabled() },
     user: {
       additionalFields: {
         // Never settable from the client: staff are promoted by hand (see README, Phase 3).
@@ -156,6 +165,24 @@ async function create() {
     ...(google ? { socialProviders: { google: { ...google, prompt: "select_account" as const } } } : {}),
     session: { expiresIn: 60 * 60 * 24 * 30, updateAge: 60 * 60 * 24 },
     plugins: [
+      emailOTP({
+        overrideDefaultEmailVerification: true,
+        otpLength: 6,
+        expiresIn: 10 * 60,
+        allowedAttempts: 5,
+        storeOTP: "hashed",
+        ...(emailDemoCode ? { generateOTP: () => emailDemoCode } : {}),
+        sendVerificationOTP: async ({ email, otp, type }) => {
+          if (emailDemoCode) return;
+          if (!emailEnabled) throw new Error("Email sign-in is not configured.");
+          const purpose = type === "sign-in" ? "sign in or create your account" : type === "email-verification" ? "verify your email address" : type === "forget-password" ? "reset your password" : "confirm your email change";
+          await sendEmail({
+            to: email,
+            subject: "Your volt. verification code",
+            html: `<div style="font-family:Arial,sans-serif;color:#17211d;max-width:480px;margin:auto"><p style="font-size:22px;font-weight:700">volt.</p><h1 style="font-size:24px">Your verification code</h1><p>Enter this code to ${purpose}:</p><p style="font-size:32px;font-weight:700;letter-spacing:8px">${otp}</p><p>This code expires in 10 minutes. If you didn't request it, you can ignore this email.</p></div>`,
+          });
+        },
+      }),
       phoneNumber({
         otpLength: 6,
         expiresIn: 10 * 60,

@@ -30,7 +30,7 @@ export default function OrderPage() {
       <main className="flex min-h-screen flex-col items-center justify-center gap-3 px-6 text-center">
         <h1 className="font-display text-2xl font-bold">We couldn’t find order {id}</h1>
         <p className="font-medium text-muted">Check the order number in your receipt email, or call us on 0700 VOLT NG.</p>
-        <Link href="/" className="btn btn-primary mt-2 px-6 py-3.5 text-sm">
+        <Link href="/shop" className="btn btn-primary mt-2 px-6 py-3.5 text-sm">
           Back to the shop
         </Link>
       </main>
@@ -158,7 +158,7 @@ export default function OrderPage() {
           <Link href={`/order/${o.id}/track`} className="btn btn-primary flex-1 py-4 text-base">
             {pickup ? "See pickup status" : "Track this order"}
           </Link>
-          <Link href="/" className="btn btn-outline flex-1 py-4 text-base">
+          <Link href="/shop" className="btn btn-outline flex-1 py-4 text-base">
             Continue shopping
           </Link>
         </div>

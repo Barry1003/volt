@@ -6,6 +6,7 @@ import { persisted } from "./persisted";
 import { DEFAULT_HOURS, DEFAULT_LOW_STOCK, DEFAULT_PAYMENTS, DEFAULT_REPAIRS, DEFAULT_TIMES, DEFAULT_WARRANTY } from "./shop-settings";
 import { DEFAULT_CONTACT } from "./store";
 import type { StoreInfo } from "./store-info-types";
+import { DEFAULT_SHOP_HERO_SLUGS } from "./shop-hero";
 
 const DEFAULTS: StoreInfo = {
   fees: DEFAULT_FEES,
@@ -17,6 +18,7 @@ const DEFAULTS: StoreInfo = {
   warranty: DEFAULT_WARRANTY,
   lowStock: DEFAULT_LOW_STOCK,
   repairs: DEFAULT_REPAIRS,
+  shopHeroSlugs: DEFAULT_SHOP_HERO_SLUGS,
 };
 /** The last settings this device saw, so a returning visitor sees the right ones straight away. */
 const store = persisted<StoreInfo>("volt.store.v2", DEFAULTS);

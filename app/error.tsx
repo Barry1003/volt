@@ -27,7 +27,7 @@ export default function GlobalError({
         <button onClick={reset} className="btn btn-primary px-6 py-3.5 text-sm">
           Try again
         </button>
-        <Link href="/" className="btn btn-outline px-6 py-3.5 text-sm">
+        <Link href="/shop" className="btn btn-outline px-6 py-3.5 text-sm">
           Back to the shop
         </Link>
       </div>

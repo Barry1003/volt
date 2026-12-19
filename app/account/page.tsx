@@ -43,7 +43,7 @@ export default function AccountPage() {
             <h1 className="font-display text-2xl font-bold tracking-[-0.02em]">Sign in to see your account</h1>
             <p className="max-w-sm text-[15px] font-medium text-ink-2">Your orders, saved items and repair tickets, on every device.</p>
             <Link href="/sign-in?next=/account" className="btn btn-primary mt-2 px-6 py-3.5 text-sm">
-              Sign in with your phone
+              Sign in with email or phone
             </Link>
           </section>
         ) : (
@@ -81,7 +81,7 @@ export default function AccountPage() {
             <section className="card flex flex-col px-5 py-5 md:px-7 md:py-6">
               <h2 className="mb-3 font-display text-lg font-semibold tracking-[-0.02em] md:text-xl">Orders</h2>
               {orders.length === 0 ? (
-                <Empty text="No orders yet." href="/" cta="Browse gadgets" />
+                <Empty text="No orders yet." href="/shop" cta="Browse gadgets" />
               ) : (
                 <ul className="flex flex-col">
                   {orders.map((o, k) => (

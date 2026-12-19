@@ -24,6 +24,7 @@ import { checkContact, type ContactDraft, type ContactErrors } from "@/lib/store
 import { checkNotify, type NotifyDraft } from "@/lib/complaints";
 import { checkHeroSelections, type HeroErrors } from "@/lib/hero-config";
 import { shopProducts } from "@/lib/catalogue";
+import { MAX_SHOP_HERO_ITEMS } from "@/lib/shop-hero";
 import { requireStaff } from "@/lib/staff";
 import { isEmail, isNigerianPhone, localPhone, toE164 } from "@/lib/validate";
 import type { ActionResult } from "./actions";
@@ -130,6 +131,17 @@ export async function saveHeroSlides(input: unknown): Promise<Saved<HeroErrors>>
   const checked = checkHeroSelections(input, await shopProducts());
   if (!checked.selections) return { ok: false, errors: checked.errors };
   await save(staff.id, { heroSlides: checked.selections as unknown as Prisma.InputJsonValue });
+  return { ok: true };
+}
+
+/** Ordered products at the top of the shop. Only products currently on sale can be featured. */
+export async function saveShopHero(slugs: string[]): Promise<{ ok: true } | { ok: false; error: string }> {
+  const staff = await requireStaff();
+  if (!Array.isArray(slugs) || slugs.length < 1 || slugs.length > MAX_SHOP_HERO_ITEMS || slugs.some((s) => typeof s !== "string") || new Set(slugs).size !== slugs.length)
+    return { ok: false, error: `Choose 1 to ${MAX_SHOP_HERO_ITEMS} different products.` };
+  const available = new Set((await shopProducts()).map((product) => product.slug));
+  if (slugs.some((slug) => !available.has(slug))) return { ok: false, error: "One of these products is no longer on sale. Refresh and choose another." };
+  await save(staff.id, { shopHeroSlugs: slugs });
   return { ok: true };
 }
 

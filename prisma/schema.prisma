@@ -359,6 +359,7 @@ model StoreSettings {
   instagram        String?
   x                String?
   tiktok           String?
+  youtube          String?
   facebook         String?
   /// Opening hours: 0-23, and days closed (0 = Sunday)
   opensAt          Int      @default(9) @map("opens_at")
@@ -384,6 +385,8 @@ model StoreSettings {
   notify           Json?
   /// Homepage carousel choices and their callout pins (HeroSelection[]); null = built-in choices.
   heroSlides       Json?    @map("hero_slides")
+  /// Ordered product slugs featured on the shop page.
+  shopHeroSlugs    String[] @default([]) @map("shop_hero_slugs")
   updatedAt        DateTime @default(now()) @updatedAt @map("updated_at")
   byUserId         String?  @map("by_user_id")
   by               User?    @relation(fields: [byUserId], references: [id], onDelete: SetNull, map: "store_settings_by_user_id_user_id_fk")
