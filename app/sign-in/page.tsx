@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { accountsEnabled } from "@/db";
-import { googleMode, usesDemoCode } from "@/lib/auth-server";
+import { emailSignInEnabled, googleMode, usesDemoCode, usesEmailDemoCode } from "@/lib/auth-server";
 import { SignInForm } from "./SignInForm";
 
 export const metadata: Metadata = { title: "Sign in · volt." };
@@ -17,5 +17,5 @@ export default async function SignInPage() {
         : "[sign-in] Accounts are off: set DATABASE_URL, then redeploy.",
     );
   }
-  return <SignInForm enabled={accountsEnabled} demoCode={usesDemoCode()} google={google} />;
+  return <SignInForm enabled={accountsEnabled} demoCode={usesDemoCode()} emailDemoCode={usesEmailDemoCode()} emailEnabled={emailSignInEnabled()} google={google} />;
 }

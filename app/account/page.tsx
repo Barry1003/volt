@@ -43,7 +43,7 @@ export default function AccountPage() {
             <h1 className="font-display text-2xl font-bold tracking-[-0.02em]">Sign in to see your account</h1>
             <p className="max-w-sm text-[15px] font-medium text-ink-2">Your orders, saved items and repair tickets, on every device.</p>
             <Link href="/sign-in?next=/account" className="btn btn-primary mt-2 px-6 py-3.5 text-sm">
-              Sign in with your phone
+              Sign in with email or phone
             </Link>
           </section>
         ) : (

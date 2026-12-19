@@ -1,15 +1,15 @@
 "use client";
 
-import { inferAdditionalFields, phoneNumberClient } from "better-auth/client/plugins";
+import { emailOTPClient, inferAdditionalFields, phoneNumberClient } from "better-auth/client/plugins";
 import { createAuthClient } from "better-auth/react";
 import { toE164 } from "./validate";
 
 /**
- * Sign-in with a phone number and a one-time code (Better Auth, phone-number plugin; server in lib/auth-server.ts).
+ * Passwordless sign-in with email or phone (Better Auth; server in lib/auth-server.ts).
  * Pages use only what this file exports, so the auth library stays in one place.
  */
 export const authClient = createAuthClient({
-  plugins: [phoneNumberClient(), inferAdditionalFields({ user: { role: { type: "string", input: false } } })],
+  plugins: [emailOTPClient(), phoneNumberClient(), inferAdditionalFields({ user: { role: { type: "string", input: false } } })],
 });
 
 export type Role = "customer" | "staff";
@@ -32,13 +32,24 @@ export async function verifyCode(phone: string, code: string): Promise<Result & 
   return { ok: true, isNew: !data?.user?.name };
 }
 
+export async function sendEmailCode(email: string): Promise<Result> {
+  const { error } = await authClient.emailOtp.sendVerificationOtp({ email: email.trim().toLowerCase(), type: "sign-in" });
+  return error ? { ok: false, error: message(error, "We couldn’t send a code to that email. Check the address and try again.") } : { ok: true };
+}
+
+export async function verifyEmailCode(email: string, otp: string, name?: string): Promise<Result & { isNew?: boolean }> {
+  const { data, error } = await authClient.signIn.emailOtp({ email: email.trim().toLowerCase(), otp, ...(name?.trim() ? { name: name.trim() } : {}) });
+  if (error) return { ok: false, error: message(error, "That code isn’t right or has expired. Check the email and try again.") };
+  return { ok: true, isNew: !data?.user?.name };
+}
+
 /**
  * Leaves for Google's account picker; Google sends the person back to `next` once signed in.
  * mode "neon": through Neon Auth (app/api/google); "own": Better Auth's own Google provider.
  */
 export async function signInWithGoogle(next: string, mode: "neon" | "own" = "own"): Promise<Result> {
   if (mode === "neon") {
-    const fail = "Google sign-in didn’t start. Try again, or use your phone number.";
+    const fail = "Google sign-in didn’t start. Try again, or use email or phone.";
     try {
       const res = await fetch("/api/google", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ next }) });
       const data = (await res.json().catch(() => null)) as { url?: string; message?: string } | null;
@@ -51,7 +62,7 @@ export async function signInWithGoogle(next: string, mode: "neon" | "own" = "own
     }
   }
   const { error } = await authClient.signIn.social({ provider: "google", callbackURL: next, errorCallbackURL: `/sign-in?error=google&next=${encodeURIComponent(next)}` });
-  return error ? { ok: false, error: message(error, "Google sign-in didn’t start. Try again, or use your phone number.") } : { ok: true };
+  return error ? { ok: false, error: message(error, "Google sign-in didn’t start. Try again, or use email or phone.") } : { ok: true };
 }
 
 export async function updateName(name: string): Promise<Result> {

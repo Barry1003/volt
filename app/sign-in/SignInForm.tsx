@@ -5,12 +5,14 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/icons";
 import { SignInSlides } from "@/components/SignInSlides";
-import { CODE_LENGTH, RESEND_AFTER_S, safeNext, sendCode, signInWithGoogle, updateName, verifyCode } from "@/lib/auth";
+import { CODE_LENGTH, RESEND_AFTER_S, safeNext, sendCode, sendEmailCode, signInWithGoogle, updateName, verifyCode, verifyEmailCode } from "@/lib/auth";
 import { isNigerianPhone, localPhone, toE164 } from "@/lib/validate";
 
-type Step = "phone" | "code" | "name";
+type Step = "contact" | "code" | "name";
+type Method = "email" | "phone";
+type Mode = "signin" | "signup";
 
-type Props = { demoCode?: string; enabled: boolean; google: "neon" | "own" | null };
+type Props = { demoCode?: string; emailDemoCode?: string; emailEnabled: boolean; enabled: boolean; google: "neon" | "own" | null; initialMode?: Mode };
 
 /**
  * demoCode: shown as a hint while texts aren't switched on. enabled: false when the site has no database yet.
@@ -24,13 +26,16 @@ export function SignInForm(props: Props) {
   );
 }
 
-function SignIn({ demoCode, enabled, google }: Props) {
+function SignIn({ demoCode, emailDemoCode, emailEnabled, enabled, google, initialMode = "signin" }: Props) {
   const router = useRouter();
   const params = useSearchParams();
   const next = safeNext(params.get("next"));
   const [googleBusy, setGoogleBusy] = useState(false);
-  const [googleError, setGoogleError] = useState(params.get("error") === "google" ? `Google sign-in didn’t finish. Try again, or use your phone number.${params.get("reason") ? ` (${params.get("reason")})` : ""}` : "");
-  const [step, setStep] = useState<Step>("phone");
+  const [googleError, setGoogleError] = useState(params.get("error") === "google" ? `Google sign-in didn’t finish. Try again, or use email or phone.${params.get("reason") ? ` (${params.get("reason")})` : ""}` : "");
+  const [mode, setMode] = useState<Mode>(initialMode);
+  const [method, setMethod] = useState<Method>("email");
+  const [step, setStep] = useState<Step>("contact");
+  const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [code, setCode] = useState("");
   const [name, setName] = useState("");
@@ -48,12 +53,15 @@ function SignIn({ demoCode, enabled, google }: Props) {
 
   const requestCode = async () => {
     setError("");
-    if (!isNigerianPhone(phone)) {
-      setError("Enter an 11-digit phone number, like 0803 412 5590.");
-      return;
+    if (method === "email") {
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return setError("Enter a valid email address.");
+      if (mode === "signup" && !name.trim()) return setError("Enter your full name to create an account.");
+      if (!emailEnabled) return setError("Email sign-in isn’t ready yet. Please use your phone number or Google.");
+    } else {
+      if (!isNigerianPhone(phone)) return setError("Enter an 11-digit phone number, like 0803 412 5590.");
     }
     setBusy(true);
-    const r = await sendCode(phone);
+    const r = method === "email" ? await sendEmailCode(email) : await sendCode(phone);
     setBusy(false);
     if (!r.ok) return setError(r.error);
     setCode("");
@@ -65,11 +73,11 @@ function SignIn({ demoCode, enabled, google }: Props) {
   const confirm = async (value = code) => {
     setError("");
     if (value.length !== CODE_LENGTH) {
-      setError(`Enter the ${CODE_LENGTH}-digit code from the text.`);
+      setError(`Enter the ${CODE_LENGTH}-digit code from the ${method === "email" ? "email" : "text"}.`);
       return;
     }
     setBusy(true);
-    const r = await verifyCode(phone, value);
+    const r = method === "email" ? await verifyEmailCode(email, value, mode === "signup" ? name : undefined) : await verifyCode(phone, value);
     setBusy(false);
     if (!r.ok) {
       setError(r.error);
@@ -92,7 +100,7 @@ function SignIn({ demoCode, enabled, google }: Props) {
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     if (busy) return;
-    if (step === "phone") requestCode();
+    if (step === "contact") requestCode();
     else if (step === "code") confirm();
     else saveName();
   };
@@ -108,12 +116,12 @@ function SignIn({ demoCode, enabled, google }: Props) {
     }
   };
 
-  const heading = step === "phone" ? "Sign in" : step === "code" ? "Enter the code we texted you" : "What should we call you?";
+  const heading = step === "contact" ? (mode === "signup" ? "Create your account" : "Sign in") : step === "code" ? `Enter the code we ${method === "email" ? "emailed" : "texted"} you` : "What should we call you?";
   const sub =
-    step === "phone"
-      ? "New here? The same steps make your account. No password to remember."
+    step === "contact"
+      ? mode === "signup" ? "Join volt. with a verified email or phone number. No password needed." : "Use a one-time code to get back to your account."
       : step === "code"
-        ? `Sent to ${localPhone(toE164(phone))}.`
+        ? `Sent to ${method === "email" ? email.trim().toLowerCase() : localPhone(toE164(phone))}.`
         : "This goes on your orders and repair tickets.";
 
   return (
@@ -143,7 +151,7 @@ function SignIn({ demoCode, enabled, google }: Props) {
 
         <form onSubmit={submit} noValidate className="mx-auto flex w-full max-w-[380px] flex-1 flex-col gap-6 md:justify-center">
           {/* keyed by step so each step arrives with the same short rise */}
-          <div key={step} className="animate-fade-up flex flex-col gap-1.5">
+          <div key={`${step}-${mode}-${method}`} className="animate-fade-up flex flex-col gap-1.5">
             <h1 className="font-display text-[30px] font-bold leading-[1.1] tracking-[-0.03em]">{heading}</h1>
             <p className="text-[15px] text-ink-2">{sub}</p>
           </div>
@@ -154,7 +162,17 @@ function SignIn({ demoCode, enabled, google }: Props) {
               </p>
             )}
 
-            {step === "phone" && google && (
+            {step === "contact" && (
+              <div className="grid grid-cols-2 rounded-xl bg-white p-1 ring-1 ring-line" aria-label="Account action">
+                {(["signin", "signup"] as const).map((value) => (
+                  <button key={value} type="button" onClick={() => { setMode(value); setError(""); }} aria-pressed={mode === value} className={`min-h-11 rounded-[9px] text-sm font-bold transition-colors ${mode === value ? "bg-ink text-white" : "text-ink-2 hover:text-ink"}`}>
+                    {value === "signin" ? "Sign in" : "Sign up"}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {step === "contact" && google && (
               <div className="flex flex-col gap-4">
                 <button
                   type="button"
@@ -178,8 +196,31 @@ function SignIn({ demoCode, enabled, google }: Props) {
               </div>
             )}
 
-            {step === "phone" && (
-              <Field label="Phone number" error={error}>
+            {step === "contact" && (
+              <div className="grid grid-cols-2 gap-2" aria-label="Sign-in method">
+                {(["email", "phone"] as const).map((value) => (
+                  <button key={value} type="button" onClick={() => { setMethod(value); setError(""); }} aria-pressed={method === value} className={`min-h-11 rounded-xl border text-sm font-bold transition-colors ${method === value ? "border-ink bg-ink/5 text-ink" : "border-line text-ink-2 hover:border-ink/40"}`}>
+                    {value === "email" ? "Email" : "Phone"}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {step === "contact" && method === "email" && mode === "signup" && (
+              <Field label="Full name" error={error.includes("full name") ? error : undefined} htmlFor="f-signup-name">
+                <input id="f-signup-name" name="name" type="text" autoComplete="name" placeholder="Adaeze Okafor" className="input" value={name} onChange={(e) => setName(e.target.value)} aria-invalid={error.includes("full name")} aria-describedby={error.includes("full name") ? "f-err" : undefined} />
+              </Field>
+            )}
+
+            {step === "contact" && method === "email" && (
+              <Field label="Email address" error={!error.includes("full name") ? error : undefined} htmlFor="f-email">
+                <input id="f-email" name="email" type="email" inputMode="email" autoComplete="email" placeholder="you@example.com" className="input" value={email} onChange={(e) => setEmail(e.target.value)} aria-invalid={!!error && !error.includes("full name")} aria-describedby={error && !error.includes("full name") ? "f-err" : undefined} autoFocus={!google} />
+                {!emailEnabled && enabled && <p className="text-[13px] text-ink-2">Email codes aren’t configured yet. You can use phone or Google.</p>}
+              </Field>
+            )}
+
+            {step === "contact" && method === "phone" && (
+              <Field label="Phone number" error={error} htmlFor="f-phone">
                 <input
                   id="f-phone"
                   name="phone"
@@ -192,7 +233,6 @@ function SignIn({ demoCode, enabled, google }: Props) {
                   onChange={(e) => setPhone(e.target.value)}
                   aria-invalid={!!error}
                   aria-describedby={error ? "f-err" : undefined}
-                  autoFocus={!google}
                 />
               </Field>
             )}
@@ -216,11 +256,11 @@ function SignIn({ demoCode, enabled, google }: Props) {
                     if (v.length === CODE_LENGTH) confirm(v);
                   }}
                   aria-invalid={!!error}
-                  aria-describedby={error ? "f-err" : demoCode ? "f-demo" : undefined}
+                  aria-describedby={error ? "f-err" : (method === "email" ? emailDemoCode : demoCode) ? "f-demo" : undefined}
                 />
-                {demoCode && (
+                {(method === "email" ? emailDemoCode : demoCode) && (
                   <p id="f-demo" className="text-[13px] font-medium text-muted">
-                    Texts aren’t switched on yet. Use {demoCode} for now.
+                    {method === "email" ? "Email delivery isn’t switched on locally." : "Texts aren’t switched on yet."} Use {method === "email" ? emailDemoCode : demoCode} for now.
                   </p>
                 )}
               </Field>
@@ -245,7 +285,7 @@ function SignIn({ demoCode, enabled, google }: Props) {
 
             <div className="flex flex-col gap-2">
               <button type="submit" disabled={busy || !enabled} className="btn btn-primary w-full py-4 text-base disabled:opacity-70">
-                {busy ? "One moment…" : step === "phone" ? "Text me a code" : step === "code" ? "Sign in" : "Save and continue"}
+                {busy ? "One moment…" : step === "contact" ? method === "email" ? "Email me a code" : "Text me a code" : step === "code" ? mode === "signup" ? "Verify and create account" : "Verify and sign in" : "Save and continue"}
               </button>
 
               {step === "code" && (
@@ -254,11 +294,11 @@ function SignIn({ demoCode, enabled, google }: Props) {
                     type="button"
                     className="min-h-11 text-ink-2"
                     onClick={() => {
-                      setStep("phone");
+                      setStep("contact");
                       setError("");
                     }}
                   >
-                    Change number
+                    Change {method === "email" ? "email" : "number"}
                   </button>
                   <button type="button" className="num min-h-11 disabled:text-muted-2" disabled={resendIn > 0 || busy} onClick={requestCode}>
                     {resendIn > 0 ? `New code in ${resendIn}s` : "Send a new code"}
@@ -268,7 +308,7 @@ function SignIn({ demoCode, enabled, google }: Props) {
             </div>
             <p className="flex items-start gap-2 text-[13px] text-muted">
               <Icon name="lock" size={14} className="mt-0.5 shrink-0" />
-              We only use your number or Google account to sign you in and to text you about orders.
+              We use your email or phone to verify your account and contact you about orders.
             </p>
           </form>
       </main>

@@ -1,6 +1,7 @@
 import { expect, Page, test } from "@playwright/test";
 
 const visible = (page: Page, name: RegExp) => page.getByRole("button", { name }).filter({ visible: true }).first();
+const choosePhone = (page: Page) => page.getByRole("button", { name: "Phone", exact: true }).click();
 const cart = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem("volt.cart.v1") ?? "[]") as { grade: string; qty: number }[]);
 
 test("the same phone added from a card and its page becomes one cart line", async ({ page }) => {
@@ -78,11 +79,37 @@ test("a repair booking needs a name and phone, and is saved", async ({ page }) =
   await expect(page.getByRole("heading", { name: "Repair booked" })).toBeVisible();
 });
 
+test("email sign-up verifies the address and signs in again", async ({ page }, info) => {
+  const email = `codex-email-${Date.now()}-${info.project.name}@example.com`;
+  await page.goto("/sign-up");
+  await expect(page.getByRole("heading", { name: "Create your account" })).toBeVisible();
+  await page.getByLabel("Full name").fill("Adaeze Okafor");
+  await page.getByLabel("Email address").fill(email);
+  await page.getByRole("button", { name: "Email me a code" }).click();
+  await expect(page.getByText("Email delivery isn’t switched on locally.")).toBeVisible();
+  await page.getByLabel("6-digit code").fill("000000");
+  await expect(page.locator("#f-err")).toContainText("isn’t right");
+  await page.getByLabel("6-digit code").fill("123456");
+  await expect(page).toHaveURL(/\/account$/);
+  await expect(page.getByRole("heading", { name: "Adaeze Okafor" })).toBeVisible();
+  await expect(page.getByText(email)).toBeVisible();
+  await page.reload();
+  await expect(page.getByText(email)).toBeVisible();
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.goto("/sign-in");
+  await page.getByLabel("Email address").fill(email);
+  await page.getByRole("button", { name: "Email me a code" }).click();
+  await page.getByLabel("6-digit code").fill("123456");
+  await expect(page).toHaveURL(/\/account$/);
+  await expect(page.getByText(email)).toBeVisible();
+});
+
 test("signing in with a phone code opens the account page", async ({ page }, info) => {
   // one number per project, since both run against the same server
   const phone = `080${String(Date.now()).slice(-7)}${info.project.name === "phone" ? 1 : 2}`; // fresh number per run and project
   const sameName = "Adaeze Okafor";
   await page.goto("/sign-in");
+  await choosePhone(page);
   await page.getByRole("button", { name: "Text me a code" }).click();
   await expect(page.locator("#f-err")).toContainText("11-digit");
   await page.getByLabel("Phone number").fill(phone);
@@ -102,6 +129,7 @@ test("signing in with a phone code opens the account page", async ({ page }, inf
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/$/);
   await page.goto("/sign-in");
+  await choosePhone(page);
   await page.getByLabel("Phone number").fill(phone);
   await page.getByRole("button", { name: "Text me a code" }).click();
   await page.getByLabel("6-digit code").fill("123456");
@@ -113,6 +141,7 @@ test("orders and saved items follow the account to another device", async ({ bro
   const phone = `081${String(Date.now()).slice(-7)}${info.project.name === "phone" ? 1 : 2}`;
   const signIn = async (page: Page, name?: string) => {
     await page.goto("/sign-in?next=/");
+    await choosePhone(page);
     await page.getByLabel("Phone number").fill(phone);
     await page.getByRole("button", { name: "Text me a code" }).click();
     await page.getByLabel("6-digit code").fill("123456");
@@ -157,6 +186,7 @@ test("staff move an order through the console; customers can't open it", async (
 
   // A customer account sees the lock screen, not the console.
   const customer = `082${String(Date.now()).slice(-8)}`;
+  await choosePhone(page);
   await page.getByLabel("Phone number").fill(customer);
   await page.getByRole("button", { name: "Text me a code" }).click();
   await page.getByLabel("6-digit code").fill("123456");
@@ -169,6 +199,7 @@ test("staff move an order through the console; customers can't open it", async (
 
   // 0800 000 0000 is staff on the local database.
   await page.goto("/sign-in?next=/console/orders");
+  await choosePhone(page);
   await page.getByLabel("Phone number").fill("0800 000 0000");
   await page.getByRole("button", { name: "Text me a code" }).click();
   await page.getByLabel("6-digit code").fill("123456");
@@ -208,6 +239,7 @@ test("staff move an order through the console; customers can't open it", async (
 
 const signInStaff = async (page: Page, next: string) => {
   await page.goto(`/sign-in?next=${encodeURIComponent(next)}`);
+  await choosePhone(page);
   await page.getByLabel("Phone number").fill("0800 000 0000");
   await page.getByRole("button", { name: "Text me a code" }).click();
   await page.getByLabel("6-digit code").fill("123456");
@@ -343,6 +375,7 @@ test("staff check delivery fees and add and remove someone from the team", async
   const phone = `082${String(Date.now()).slice(-7)}${info.project.name === "phone" ? 1 : 2}`;
   const them = await (await browser.newContext({ ...info.project.use, baseURL })).newPage();
   await them.goto("/sign-in");
+  await choosePhone(them);
   await them.getByLabel("Phone number").fill(phone);
   await them.getByRole("button", { name: "Text me a code" }).click();
   await them.getByLabel("6-digit code").fill("123456");

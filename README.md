@@ -55,9 +55,17 @@ Locally, with none of these set, uploads are kept in memory.
 
 If the database can't be read, shop pages still load with every listing and the default delivery fees, and the error goes to the Vercel logs as `[db] … failed`.
 
+## Email sign-in and sign-up
+
+The sign-in and sign-up pages offer email and phone. Email uses Better Auth's email OTP plugin on the same account database as phone and Google. The first successful email code creates an account; every successful code verifies ownership of that email. Codes expire after 10 minutes and have five attempts. Locally, with no `RESEND_API_KEY`, the form shows a demo code of `123456` instead of sending mail. Deployed sites never use this email demo code.
+
+To send real codes, set `RESEND_API_KEY` and a verified `EMAIL_FROM` address in Vercel and redeploy. `DATABASE_URL` and `BETTER_AUTH_SECRET` are also required for deployed accounts. If Resend is not configured, the email option explains that it is unavailable; phone and Google remain available where configured.
+
+Phone-only accounts currently use placeholder email addresses. A person who later signs up with an email creates a separate account; joining those accounts needs a separate verified linking flow.
+
 ## Google sign-in
 
-"Continue with Google" shows on the sign-in page once one of these is set up. Until then only phone sign-in shows.
+"Continue with Google" shows on the sign-in page once one of these is set up. Email and phone remain available independently.
 
 ### With Neon Auth (no Google keys needed)
 
