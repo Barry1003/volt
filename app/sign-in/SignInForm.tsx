@@ -5,12 +5,13 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/icons";
 import { SignInSlides } from "@/components/SignInSlides";
-import { CODE_LENGTH, RESEND_AFTER_S, safeNext, sendCode, sendEmailCode, signInWithGoogle, updateName, verifyCode, verifyEmailCode } from "@/lib/auth";
+import { CODE_LENGTH, RESEND_AFTER_S, safeNext, sendCode, sendEmailCode, sendEmailVerificationCode, signInWithGoogle, signInWithPassword, signUpWithPassword, updateName, verifyCode, verifyEmailCode, verifyEmailVerificationCode } from "@/lib/auth";
 import { isNigerianPhone, localPhone, toE164 } from "@/lib/validate";
 
-type Step = "contact" | "code" | "name";
+type Step = "contact" | "code" | "verify-email" | "name";
 type Method = "email" | "phone";
 type Mode = "signin" | "signup";
+type EmailAccess = "code" | "password";
 
 type Props = { demoCode?: string; emailDemoCode?: string; emailEnabled: boolean; enabled: boolean; google: "neon" | "own" | null; initialMode?: Mode };
 
@@ -34,8 +35,11 @@ function SignIn({ demoCode, emailDemoCode, emailEnabled, enabled, google, initia
   const [googleError, setGoogleError] = useState(params.get("error") === "google" ? `Google sign-in didn’t finish. Try again, or use email or phone.${params.get("reason") ? ` (${params.get("reason")})` : ""}` : "");
   const [mode, setMode] = useState<Mode>(initialMode);
   const [method, setMethod] = useState<Method>("email");
+  const [emailAccess, setEmailAccess] = useState<EmailAccess>("code");
   const [step, setStep] = useState<Step>("contact");
   const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [phone, setPhone] = useState("");
   const [code, setCode] = useState("");
   const [name, setName] = useState("");
@@ -70,6 +74,53 @@ function SignIn({ demoCode, emailDemoCode, emailEnabled, enabled, google, initia
     requestAnimationFrame(() => codeRef.current?.focus());
   };
 
+  const withPassword = async () => {
+    setError("");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return setError("Enter a valid email address.");
+    if (!emailEnabled) return setError("Email sign-in isn’t ready yet. Please use your phone number or Google.");
+    if (mode === "signup") {
+      if (!name.trim()) return setError("Enter your full name to create an account.");
+      if (password.length < 8) return setError("Use a password with at least 8 characters.");
+      if (password !== confirmPassword) return setError("Passwords don’t match.");
+    } else if (!password) return setError("Enter your password.");
+    setBusy(true);
+    if (mode === "signup") {
+      const result = await signUpWithPassword(email, name, password);
+      if (!result.ok) {
+        setBusy(false);
+        return setError(result.error);
+      }
+      setStep("verify-email");
+      setCode("");
+      const sent = await sendEmailVerificationCode(email);
+      setBusy(false);
+      if (!sent.ok) return setError(sent.error);
+      setResendIn(RESEND_AFTER_S);
+      requestAnimationFrame(() => codeRef.current?.focus());
+    } else {
+      const result = await signInWithPassword(email, password);
+      setBusy(false);
+      if (result.ok) {
+        setPassword("");
+        router.replace(next);
+      } else if (result.needsVerification) {
+        setStep("verify-email");
+        setCode("");
+        setResendIn(RESEND_AFTER_S);
+        requestAnimationFrame(() => codeRef.current?.focus());
+      } else setError(result.error);
+    }
+  };
+
+  const resendVerification = async () => {
+    setError("");
+    setBusy(true);
+    const result = await sendEmailVerificationCode(email);
+    setBusy(false);
+    if (!result.ok) return setError(result.error);
+    setResendIn(RESEND_AFTER_S);
+  };
+
   const confirm = async (value = code) => {
     setError("");
     if (value.length !== CODE_LENGTH) {
@@ -77,6 +128,25 @@ function SignIn({ demoCode, emailDemoCode, emailEnabled, enabled, google, initia
       return;
     }
     setBusy(true);
+    if (step === "verify-email") {
+      const verified = await verifyEmailVerificationCode(email, value);
+      if (!verified.ok) {
+        setBusy(false);
+        setError(verified.error);
+        codeRef.current?.select();
+        return;
+      }
+      const signedIn = await signInWithPassword(email, password);
+      setBusy(false);
+      if (!signedIn.ok) {
+        setError("This email already has an account with a different password. Sign in with an email code or your existing password.");
+        return;
+      }
+      setPassword("");
+      setConfirmPassword("");
+      router.replace(next);
+      return;
+    }
     const r = method === "email" ? await verifyEmailCode(email, value, mode === "signup" ? name : undefined) : await verifyCode(phone, value);
     setBusy(false);
     if (!r.ok) {
@@ -100,8 +170,10 @@ function SignIn({ demoCode, emailDemoCode, emailEnabled, enabled, google, initia
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     if (busy) return;
-    if (step === "contact") requestCode();
-    else if (step === "code") confirm();
+    if (step === "contact") {
+      if (method === "email" && emailAccess === "password") withPassword();
+      else requestCode();
+    } else if (step === "code" || step === "verify-email") confirm();
     else saveName();
   };
 
@@ -116,12 +188,14 @@ function SignIn({ demoCode, emailDemoCode, emailEnabled, enabled, google, initia
     }
   };
 
-  const heading = step === "contact" ? (mode === "signup" ? "Create your account" : "Sign in") : step === "code" ? `Enter the code we ${method === "email" ? "emailed" : "texted"} you` : "What should we call you?";
+  const heading = step === "contact" ? (mode === "signup" ? "Create your account" : "Sign in") : step === "verify-email" ? "Verify your email" : step === "code" ? `Enter the code we ${method === "email" ? "emailed" : "texted"} you` : "What should we call you?";
   const sub =
     step === "contact"
-      ? mode === "signup" ? "Join volt. with a verified email or phone number. No password needed." : "Use a one-time code to get back to your account."
+      ? mode === "signup" ? "Join volt. with a verified email or phone number." : "Choose how you’d like to get back to your account."
       : step === "code"
         ? `Sent to ${method === "email" ? email.trim().toLowerCase() : localPhone(toE164(phone))}.`
+        : step === "verify-email"
+          ? `Enter the code sent to ${email.trim().toLowerCase()} to activate your password.`
         : "This goes on your orders and repair tickets.";
 
   return (
@@ -151,7 +225,7 @@ function SignIn({ demoCode, emailDemoCode, emailEnabled, enabled, google, initia
 
         <form onSubmit={submit} noValidate className="mx-auto flex w-full max-w-[380px] flex-1 flex-col gap-6 md:justify-center">
           {/* keyed by step so each step arrives with the same short rise */}
-          <div key={`${step}-${mode}-${method}`} className="animate-fade-up flex flex-col gap-1.5">
+          <div key={`${step}-${mode}-${method}-${emailAccess}`} className="animate-fade-up flex flex-col gap-1.5">
             <h1 className="font-display text-[30px] font-bold leading-[1.1] tracking-[-0.03em]">{heading}</h1>
             <p className="text-[15px] text-ink-2">{sub}</p>
           </div>
@@ -206,6 +280,16 @@ function SignIn({ demoCode, emailDemoCode, emailEnabled, enabled, google, initia
               </div>
             )}
 
+            {step === "contact" && method === "email" && (
+              <div className="grid grid-cols-2 gap-2" aria-label="Email sign-in option">
+                {(["code", "password"] as const).map((value) => (
+                  <button key={value} type="button" onClick={() => { setEmailAccess(value); setError(""); }} aria-pressed={emailAccess === value} className={`min-h-11 rounded-xl border text-sm font-semibold transition-colors ${emailAccess === value ? "border-action bg-action/10 text-ink" : "border-line text-ink-2 hover:border-ink/40"}`}>
+                    {value === "code" ? "One-time code" : "Password"}
+                  </button>
+                ))}
+              </div>
+            )}
+
             {step === "contact" && method === "email" && mode === "signup" && (
               <Field label="Full name" error={error.includes("full name") ? error : undefined} htmlFor="f-signup-name">
                 <input id="f-signup-name" name="name" type="text" autoComplete="name" placeholder="Adaeze Okafor" className="input" value={name} onChange={(e) => setName(e.target.value)} aria-invalid={error.includes("full name")} aria-describedby={error.includes("full name") ? "f-err" : undefined} />
@@ -213,9 +297,21 @@ function SignIn({ demoCode, emailDemoCode, emailEnabled, enabled, google, initia
             )}
 
             {step === "contact" && method === "email" && (
-              <Field label="Email address" error={!error.includes("full name") ? error : undefined} htmlFor="f-email">
-                <input id="f-email" name="email" type="email" inputMode="email" autoComplete="email" placeholder="you@example.com" className="input" value={email} onChange={(e) => setEmail(e.target.value)} aria-invalid={!!error && !error.includes("full name")} aria-describedby={error && !error.includes("full name") ? "f-err" : undefined} autoFocus={!google} />
+              <Field label="Email address" error={!/full name|password/i.test(error) ? error : undefined} htmlFor="f-email">
+                <input id="f-email" name="email" type="email" inputMode="email" autoComplete="email" placeholder="you@example.com" className="input" value={email} onChange={(e) => setEmail(e.target.value)} aria-invalid={!!error && !/full name|password/i.test(error)} aria-describedby={error && !/full name|password/i.test(error) ? "f-err" : undefined} autoFocus={!google} />
                 {!emailEnabled && enabled && <p className="text-[13px] text-ink-2">Email codes aren’t configured yet. You can use phone or Google.</p>}
+              </Field>
+            )}
+
+            {step === "contact" && method === "email" && emailAccess === "password" && (
+              <Field label="Password" htmlFor="f-password" error={/password/i.test(error) ? error : undefined}>
+                <input id="f-password" name="password" type="password" autoComplete={mode === "signup" ? "new-password" : "current-password"} minLength={8} placeholder={mode === "signup" ? "At least 8 characters" : "Your password"} className="input" value={password} onChange={(e) => setPassword(e.target.value)} aria-invalid={/password/i.test(error)} aria-describedby={/password/i.test(error) ? "f-err" : undefined} />
+              </Field>
+            )}
+
+            {step === "contact" && method === "email" && emailAccess === "password" && mode === "signup" && (
+              <Field label="Confirm password" htmlFor="f-confirm-password">
+                <input id="f-confirm-password" name="confirmPassword" type="password" autoComplete="new-password" minLength={8} placeholder="Repeat your password" className="input" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} />
               </Field>
             )}
 
@@ -237,7 +333,7 @@ function SignIn({ demoCode, emailDemoCode, emailEnabled, enabled, google, initia
               </Field>
             )}
 
-            {step === "code" && (
+            {(step === "code" || step === "verify-email") && (
               <Field label="6-digit code" error={error} htmlFor="f-code">
                 <input
                   ref={codeRef}
@@ -285,10 +381,10 @@ function SignIn({ demoCode, emailDemoCode, emailEnabled, enabled, google, initia
 
             <div className="flex flex-col gap-2">
               <button type="submit" disabled={busy || !enabled} className="btn btn-primary w-full py-4 text-base disabled:opacity-70">
-                {busy ? "One moment…" : step === "contact" ? method === "email" ? "Email me a code" : "Text me a code" : step === "code" ? mode === "signup" ? "Verify and create account" : "Verify and sign in" : "Save and continue"}
+                {busy ? "One moment…" : step === "contact" ? method === "phone" ? "Text me a code" : emailAccess === "password" ? mode === "signup" ? "Create account" : "Sign in with password" : "Email me a code" : step === "code" ? mode === "signup" ? "Verify and create account" : "Verify and sign in" : step === "verify-email" ? "Verify email and continue" : "Save and continue"}
               </button>
 
-              {step === "code" && (
+              {(step === "code" || step === "verify-email") && (
                 <div className="flex items-center justify-between text-[13px] font-semibold">
                   <button
                     type="button"
@@ -300,10 +396,15 @@ function SignIn({ demoCode, emailDemoCode, emailEnabled, enabled, google, initia
                   >
                     Change {method === "email" ? "email" : "number"}
                   </button>
-                  <button type="button" className="num min-h-11 disabled:text-muted-2" disabled={resendIn > 0 || busy} onClick={requestCode}>
+                  <button type="button" className="num min-h-11 disabled:text-muted-2" disabled={resendIn > 0 || busy} onClick={step === "verify-email" ? resendVerification : requestCode}>
                     {resendIn > 0 ? `New code in ${resendIn}s` : "Send a new code"}
                   </button>
                 </div>
+              )}
+              {step === "verify-email" && error.includes("already has an account") && (
+                <button type="button" className="min-h-11 text-sm font-semibold text-ink underline" onClick={() => { setStep("contact"); setMode("signin"); setEmailAccess("code"); setError(""); }}>
+                  Sign in with an email code
+                </button>
               )}
             </div>
             <p className="flex items-start gap-2 text-[13px] text-muted">

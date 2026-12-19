@@ -57,9 +57,9 @@ If the database can't be read, shop pages still load with every listing and the 
 
 ## Email sign-in and sign-up
 
-The sign-in and sign-up pages offer email and phone. Email uses Better Auth's email OTP plugin on the same account database as phone and Google. The first successful email code creates an account; every successful code verifies ownership of that email. Codes expire after 10 minutes and have five attempts. Locally, with no `RESEND_API_KEY`, the form shows a demo code of `123456` instead of sending mail. Deployed sites never use this email demo code.
+The sign-in and sign-up pages offer email and phone. Email supports either a one-time code or a password. Both use Better Auth on the same account database as phone and Google. The first successful sign-in code creates an account and verifies its email. Password sign-up requires an email verification code before password sign-in is allowed. Codes expire after 10 minutes and have five attempts. Locally, with no `RESEND_API_KEY` or `DATABASE_URL`, the form shows a demo code of `123456` instead of sending mail. Deployed sites never use this email demo code.
 
-To send real codes, set `RESEND_API_KEY` and a verified `EMAIL_FROM` address in Vercel and redeploy. `DATABASE_URL` and `BETTER_AUTH_SECRET` are also required for deployed accounts. If Resend is not configured, the email option explains that it is unavailable; phone and Google remain available where configured.
+To send real codes, set `RESEND_API_KEY` and a verified `EMAIL_FROM` address in Vercel and redeploy. `DATABASE_URL` and `BETTER_AUTH_SECRET` are also required for deployed accounts. If Resend is not configured, email sign-in and password sign-up are unavailable; phone and Google remain available where configured. A user who forgets a password can still sign in with an email code.
 
 Phone-only accounts currently use placeholder email addresses. A person who later signs up with an email creates a separate account; joining those accounts needs a separate verified linking flow.
 

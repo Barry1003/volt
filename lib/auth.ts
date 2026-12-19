@@ -43,6 +43,27 @@ export async function verifyEmailCode(email: string, otp: string, name?: string)
   return { ok: true, isNew: !data?.user?.name };
 }
 
+export async function signUpWithPassword(email: string, name: string, password: string): Promise<Result> {
+  const { error } = await authClient.signUp.email({ email: email.trim().toLowerCase(), name: name.trim(), password });
+  return error ? { ok: false, error: message(error, "We couldn’t create your account. Check your details and try again.") } : { ok: true };
+}
+
+export async function sendEmailVerificationCode(email: string): Promise<Result> {
+  const { error } = await authClient.emailOtp.sendVerificationOtp({ email: email.trim().toLowerCase(), type: "email-verification" });
+  return error ? { ok: false, error: message(error, "We couldn’t send your verification code. Try again.") } : { ok: true };
+}
+
+export async function verifyEmailVerificationCode(email: string, otp: string): Promise<Result> {
+  const { error } = await authClient.emailOtp.verifyEmail({ email: email.trim().toLowerCase(), otp });
+  return error ? { ok: false, error: message(error, "That code isn’t right or has expired. Check your email and try again.") } : { ok: true };
+}
+
+export async function signInWithPassword(email: string, password: string): Promise<Result & { needsVerification?: boolean }> {
+  const { error } = await authClient.signIn.email({ email: email.trim().toLowerCase(), password });
+  if (error?.status === 403) return { ok: false, error: "Your email needs verification. Enter the code we emailed you.", needsVerification: true };
+  return error ? { ok: false, error: message(error, "The email or password isn’t right. Try again, or sign in with a code.") } : { ok: true };
+}
+
 /**
  * Leaves for Google's account picker; Google sends the person back to `next` once signed in.
  * mode "neon": through Neon Auth (app/api/google); "own": Better Auth's own Google provider.

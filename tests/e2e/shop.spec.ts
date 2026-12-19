@@ -79,6 +79,39 @@ test("a repair booking needs a name and phone, and is saved", async ({ page }) =
   await expect(page.getByRole("heading", { name: "Repair booked" })).toBeVisible();
 });
 
+test("password sign-up requires email verification before password sign-in", async ({ page }, info) => {
+  const email = `codex-password-${Date.now()}-${info.project.name}@example.com`;
+  const password = "TestPassword4917!";
+  await page.goto("/sign-up");
+  await page.getByRole("button", { name: "Password", exact: true }).click();
+  await page.getByLabel("Full name").fill("Kemi Adeyemi");
+  await page.getByLabel("Email address").fill(email);
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByLabel("Confirm password").fill(password);
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page.getByRole("heading", { name: "Verify your email" })).toBeVisible();
+  const unverified = await page.request.post("/api/auth/sign-in/email", { data: { email, password }, headers: { origin: new URL(page.url()).origin } });
+  expect(unverified.status()).toBe(403);
+  expect((await unverified.json()).code).toBe("EMAIL_NOT_VERIFIED");
+  await expect(page.getByText("Email delivery isn’t switched on locally.")).toBeVisible();
+  await page.getByLabel("6-digit code").fill("000000");
+  await expect(page.locator("#f-err")).toContainText("isn’t right");
+  await page.getByLabel("6-digit code").fill("123456");
+  await expect(page).toHaveURL(/\/account$/);
+  await expect(page.getByText(email)).toBeVisible();
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.goto("/sign-in");
+  await page.getByRole("button", { name: "Password", exact: true }).click();
+  await page.getByLabel("Email address").fill(email);
+  await page.getByLabel("Password", { exact: true }).fill("wrong-password");
+  await page.getByRole("button", { name: "Sign in with password" }).click();
+  await expect(page.locator("#f-err")).toContainText("isn’t right");
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Sign in with password" }).click();
+  await expect(page).toHaveURL(/\/account$/);
+  await expect(page.getByText(email)).toBeVisible();
+});
+
 test("email sign-up verifies the address and signs in again", async ({ page }, info) => {
   const email = `codex-email-${Date.now()}-${info.project.name}@example.com`;
   await page.goto("/sign-up");

@@ -140,6 +140,8 @@ async function create() {
     secret: process.env.BETTER_AUTH_SECRET ?? (process.env.VERCEL ? undefined : "volt-local-development-secret-not-for-production"),
     trustedOrigins: process.env.VERCEL_BRANCH_URL ? [`https://${process.env.VERCEL_BRANCH_URL}`] : [],
     database: prismaAdapter(db, { provider: "postgresql" }),
+    emailAndPassword: { enabled: emailSignInEnabled(), requireEmailVerification: true },
+    emailVerification: { sendOnSignUp: false, sendOnSignIn: true },
     user: {
       additionalFields: {
         // Never settable from the client: staff are promoted by hand (see README, Phase 3).
@@ -164,6 +166,7 @@ async function create() {
     session: { expiresIn: 60 * 60 * 24 * 30, updateAge: 60 * 60 * 24 },
     plugins: [
       emailOTP({
+        overrideDefaultEmailVerification: true,
         otpLength: 6,
         expiresIn: 10 * 60,
         allowedAttempts: 5,
