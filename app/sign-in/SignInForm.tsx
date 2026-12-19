@@ -77,8 +77,8 @@ function SignIn({ demoCode, emailDemoCode, emailEnabled, enabled, google, initia
   const withPassword = async () => {
     setError("");
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return setError("Enter a valid email address.");
-    if (!emailEnabled) return setError("Email sign-in isn’t ready yet. Please use your phone number or Google.");
     if (mode === "signup") {
+      if (!emailEnabled) return setError("Email signup isn’t ready yet. Please use your phone number or Google.");
       if (!name.trim()) return setError("Enter your full name to create an account.");
       if (password.length < 8) return setError("Use a password with at least 8 characters.");
       if (password !== confirmPassword) return setError("Passwords don’t match.");
@@ -299,13 +299,14 @@ function SignIn({ demoCode, emailDemoCode, emailEnabled, enabled, google, initia
             {step === "contact" && method === "email" && (
               <Field label="Email address" error={!/full name|password/i.test(error) ? error : undefined} htmlFor="f-email">
                 <input id="f-email" name="email" type="email" inputMode="email" autoComplete="email" placeholder="you@example.com" className="input" value={email} onChange={(e) => setEmail(e.target.value)} aria-invalid={!!error && !/full name|password/i.test(error)} aria-describedby={error && !/full name|password/i.test(error) ? "f-err" : undefined} autoFocus={!google} />
-                {!emailEnabled && enabled && <p className="text-[13px] text-ink-2">Email codes aren’t configured yet. You can use phone or Google.</p>}
+                {!emailEnabled && enabled && <p className="text-[13px] text-ink-2">{emailAccess === "password" && mode === "signin" ? "Email codes are unavailable, but existing verified accounts can sign in with a password." : "Email codes aren’t configured yet. You can use phone or Google."}</p>}
               </Field>
             )}
 
             {step === "contact" && method === "email" && emailAccess === "password" && (
               <Field label="Password" htmlFor="f-password" error={/password/i.test(error) ? error : undefined}>
                 <input id="f-password" name="password" type="password" autoComplete={mode === "signup" ? "new-password" : "current-password"} minLength={8} placeholder={mode === "signup" ? "At least 8 characters" : "Your password"} className="input" value={password} onChange={(e) => setPassword(e.target.value)} aria-invalid={/password/i.test(error)} aria-describedby={/password/i.test(error) ? "f-err" : undefined} />
+                {mode === "signin" && <button type="button" className="self-end text-[13px] font-semibold text-ink-2 underline" onClick={() => { setEmailAccess("code"); setError(""); }}>Forgot password? Use a code</button>}
               </Field>
             )}
 
