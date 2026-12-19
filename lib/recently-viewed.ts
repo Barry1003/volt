@@ -4,6 +4,7 @@ import { useSyncExternalStore, useCallback } from "react";
 
 const KEY = "volt.viewed.v1";
 const MAX = 10;
+const EMPTY: string[] = [];
 
 function getViewed(): string[] {
   try {
@@ -25,9 +26,9 @@ function subscribe(cb: () => void) {
   };
 }
 
-let snapshot = typeof window !== "undefined" ? getViewed() : [];
+let snapshot = typeof window !== "undefined" ? getViewed() : EMPTY;
 function getSnapshot() { return snapshot; }
-function getServerSnapshot() { return [] as string[]; }
+function getServerSnapshot() { return EMPTY; }
 
 export function useRecentlyViewed() {
   const slugs = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);

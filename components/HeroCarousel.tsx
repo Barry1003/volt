@@ -15,22 +15,32 @@ import { PhotoStudioView } from "./PhotoStudioView";
 
 const HeroDeviceView = dynamic(() => import("./3d/HeroDeviceView").then((m) => m.HeroDeviceView), { ssr: false });
 
-const SLIDE_MS = 7000;
+const FEATURE_MS = 2800;
+const HOME_EVENT = "volt:home";
 
 /** Products determine live price and availability; settings choose the hero artwork and labels. */
 export function HeroCarousel({ products, slides }: { products: Product[]; slides: HeroSlideView[] }) {
   const getProduct = (slug: string) => products.find((p) => p.slug === slug);
   const [i, setI] = useState(0);
-  const [paused, setPaused] = useState(false);
+  const [featureIndex, setFeatureIndex] = useState(0);
+  const [hovered, setHovered] = useState(false);
+  const [userPaused, setUserPaused] = useState(false);
   const [visualMode, setVisualMode] = useState<"mobile" | "tablet" | "desktop">("mobile");
-  // Autoplay stops for good once someone picks a slide, and never runs with reduced motion.
-  const [stopped, setStopped] = useState(false);
   const reduced = useReducedMotion();
   const lit = true;
   const touchX = useRef<number | null>(null);
   const router = useRouter();
   const { add } = useCart();
   const n = slides.length;
+  const activeSlideIndex = n ? i % n : 0;
+  const activeFeatures = slides[activeSlideIndex]?.features.length ?? 0;
+  const activeFeatureIndex = activeFeatures ? Math.min(featureIndex, activeFeatures - 1) : 0;
+
+  useEffect(() => {
+    const home = () => { setI(0); setFeatureIndex(0); };
+    window.addEventListener(HOME_EVENT, home);
+    return () => window.removeEventListener(HOME_EVENT, home);
+  }, []);
 
   useEffect(() => {
     const update = () => setVisualMode(window.innerWidth >= 1280 ? "desktop" : window.innerWidth >= 768 ? "tablet" : "mobile");
@@ -40,18 +50,21 @@ export function HeroCarousel({ products, slides }: { products: Product[]; slides
   }, []);
 
   useEffect(() => {
-    if (!n || !lit || paused || stopped || reduced) return;
-    const t = setTimeout(() => setI((v) => (v + 1) % n), SLIDE_MS);
+    if (!n || !lit || hovered || userPaused || reduced) return;
+    const t = setTimeout(() => {
+      if (activeFeatureIndex + 1 < activeFeatures) setFeatureIndex(activeFeatureIndex + 1);
+      else { setFeatureIndex(0); setI((v) => (v + 1) % n); }
+    }, FEATURE_MS);
     return () => clearTimeout(t);
-  }, [lit, paused, stopped, reduced, i, n]);
+  }, [lit, hovered, userPaused, reduced, activeFeatureIndex, activeFeatures, activeSlideIndex, n]);
 
   const go = (d: number) => {
-    setStopped(true);
     setI((v) => (v + d + n) % n);
+    setFeatureIndex(0);
   };
   const show = (idx: number) => {
-    setStopped(true);
     setI(idx);
+    setFeatureIndex(0);
   };
 
   const buyNow = (slug: string) => {
@@ -79,10 +92,8 @@ export function HeroCarousel({ products, slides }: { products: Product[]; slides
     <section
       aria-roledescription="carousel"
       aria-label="Trending this week"
-      onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => setPaused(false)}
-      onFocus={() => setPaused(true)}
-      onBlur={() => setPaused(false)}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
       onTouchStart={(e) => (touchX.current = e.touches[0].clientX)}
       onTouchEnd={(e) => {
         if (touchX.current == null) return;
@@ -93,7 +104,7 @@ export function HeroCarousel({ products, slides }: { products: Product[]; slides
       className="relative h-[560px] overflow-hidden rounded-[24px] border border-line bg-surface md:h-[620px] xl:h-[600px]"
     >
       {slides.map((s, idx) => {
-        const on = lit && idx === i;
+        const on = lit && idx === activeSlideIndex;
         const w = s.kind === "laptop" ? 560 : 440;
         return (
           <div
@@ -114,7 +125,7 @@ export function HeroCarousel({ products, slides }: { products: Product[]; slides
                   <HeroDeviceView slug={s.slug} image={s.image} name={s.name} priority={idx === 0} className="h-full w-full" />
                 ) : null}
               </div>
-              <HeroFeatureLeaders features={s.features} viewportWidth={w} active={on} />
+              <HeroFeatureLeaders features={s.features} viewportWidth={w} active={on} activeIndex={on ? activeFeatureIndex : 0} />
 
               <div
                 className="absolute right-16 top-1/2 flex w-[340px] flex-col gap-[18px] transition-[transform,opacity] duration-[420ms] ease-[cubic-bezier(.2,.8,.2,1)]"
@@ -153,15 +164,16 @@ export function HeroCarousel({ products, slides }: { products: Product[]; slides
                   <Image src={s.image} alt={s.name} fill loading={idx === 0 ? "eager" : "lazy"} sizes="90vw" className="object-contain drop-shadow-[0_16px_22px_rgba(0,0,0,0.14)]" />
                 </div>
                 <div className="hidden h-full w-full md:block">
-                  {s.presentation === "studio" ? <PhotoStudioView image={s.image} name={s.name} /> : on && visualMode === "tablet" ? <HeroDeviceView slug={s.slug} image={s.image} name={s.name} tablet /> : null}
+                  {s.presentation === "studio" ? <PhotoStudioView image={s.image} name={s.name} priority={idx === 0} /> : on && visualMode === "tablet" ? <HeroDeviceView slug={s.slug} image={s.image} name={s.name} tablet /> : null}
                 </div>
               </div>
               <ul className="mt-4 grid grid-cols-2 gap-2">
                 {s.features.map(({ label, value }, si) => (
                   <li
                     key={`${label}-${si}`}
-                    className="rounded-[10px] border border-line bg-surface px-3 py-2 transition-[transform,opacity] duration-[280ms]"
-                    style={{ opacity: on ? 1 : 0, transform: on ? "none" : "translateY(8px)", transitionDelay: on ? `${150 + si * 30}ms` : "0ms" }}
+                    data-active={on && si === activeFeatureIndex}
+                    className={`rounded-[10px] border bg-surface px-3 py-2 transition-[transform,opacity,border-color,box-shadow] duration-[420ms] ${on && si === activeFeatureIndex ? "border-ink/50 shadow-[0_4px_18px_rgba(0,0,0,0.08)]" : "border-line"}`}
+                    style={{ opacity: on ? si === activeFeatureIndex ? 1 : .56 : 0, transform: on ? si === activeFeatureIndex ? "translateY(-2px)" : "none" : "translateY(8px)" }}
                   >
                     <p className="text-xs font-semibold text-muted-2">{label}</p>
                     <p className="line-clamp-2 text-[12.5px] font-semibold leading-[16px]">{value}</p>
@@ -183,24 +195,27 @@ export function HeroCarousel({ products, slides }: { products: Product[]; slides
       {/* Controls */}
       <div className={`absolute bottom-6 left-12 hidden items-center gap-5 transition-opacity duration-700 xl:flex ${lit ? "opacity-100" : "opacity-30"}`}>
         {slides.map((s, idx) => (
-          <button key={s.slug} onClick={() => show(idx)} className="flex min-h-11 w-[150px] flex-col justify-center gap-2 text-left" aria-label={`Show ${s.name}`} aria-current={idx === i}>
+          <button key={s.slug} onClick={() => show(idx)} className="flex min-h-11 w-[150px] flex-col justify-center gap-2 text-left" aria-label={`Show ${s.name}`} aria-current={idx === activeSlideIndex}>
             <span className="relative h-0.5 w-full overflow-hidden rounded bg-black/10">
-              {lit && idx < i && <span className="absolute inset-0 bg-ink" />}
-              {lit && idx === i && (
+              {lit && idx < activeSlideIndex && <span className="absolute inset-0 bg-ink" />}
+              {lit && idx === activeSlideIndex && (
                 <span
-                  key={`${i}-${paused}`}
+                  key={s.slug}
                   className="absolute inset-0 origin-left bg-ink"
-                  style={stopped || reduced ? undefined : { animation: `progress ${SLIDE_MS}ms linear forwards`, animationPlayState: paused ? "paused" : "running" }}
+                  style={reduced ? undefined : { animation: `progress ${FEATURE_MS * s.features.length}ms linear forwards`, animationPlayState: hovered || userPaused ? "paused" : "running" }}
                 />
               )}
             </span>
             <span className="flex gap-2 text-[13px] font-semibold">
-              <span className={lit && idx === i ? "text-ink" : "text-muted-2"}>{s.name}</span>
+              <span className={lit && idx === activeSlideIndex ? "text-ink" : "text-muted-2"}>{s.name}</span>
             </span>
           </button>
         ))}
       </div>
       <div className={`absolute bottom-5 right-12 hidden gap-2.5 transition-opacity xl:flex ${lit ? "opacity-100" : "opacity-30"}`}>
+        <button onClick={() => setUserPaused((value) => !value)} aria-label={userPaused ? "Play carousel" : "Pause carousel"} className="grid h-11 w-11 place-items-center rounded-[10px] border border-line bg-surface transition-colors duration-150 hover:border-black/25">
+          <span aria-hidden="true" className="text-base font-bold">{userPaused ? "▶" : "Ⅱ"}</span>
+        </button>
         <button onClick={() => go(-1)} aria-label="Previous" className="grid h-11 w-11 place-items-center rounded-[10px] border border-line bg-surface transition-colors duration-150 hover:border-black/25">
           <Icon name="left" size={18} strokeWidth={2} />
         </button>
@@ -210,16 +225,19 @@ export function HeroCarousel({ products, slides }: { products: Product[]; slides
       </div>
       <div className="absolute bottom-0 left-2 flex xl:hidden">
         {slides.map((s, idx) => (
-          <button key={s.slug} onClick={() => show(idx)} aria-label={`Show ${s.name}`} aria-current={idx === i} className="grid h-11 w-11 place-items-center">
+          <button key={s.slug} onClick={() => show(idx)} aria-label={`Show ${s.name}`} aria-current={idx === activeSlideIndex} className="grid h-11 w-11 place-items-center">
             <span className="h-1 w-8 overflow-hidden rounded-full bg-black/15">
               <span
                 className="block h-full origin-left rounded-full bg-ink transition-transform duration-[280ms] ease-[cubic-bezier(.2,.8,.2,1)]"
-                style={{ transform: `scaleX(${idx === i ? 1 : 0})` }}
+                style={{ transform: `scaleX(${idx === activeSlideIndex ? 1 : 0})` }}
               />
             </span>
           </button>
         ))}
       </div>
+      <button onClick={() => setUserPaused((value) => !value)} aria-label={userPaused ? "Play carousel" : "Pause carousel"} className="absolute bottom-2 right-3 grid h-11 w-11 place-items-center rounded-lg border border-line bg-surface xl:hidden">
+        <span aria-hidden="true" className="text-base font-bold">{userPaused ? "▶" : "Ⅱ"}</span>
+      </button>
 
     </section>
   );

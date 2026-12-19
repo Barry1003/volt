@@ -12,10 +12,16 @@ import { useWishlist } from "@/lib/wishlist";
 import { Icon, IconName } from "./icons";
 import { RollingNumber } from "./RollingNumber";
 
+function returnToShopStart() {
+  if (window.location.pathname !== "/") return;
+  window.dispatchEvent(new Event("volt:home"));
+  window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+}
+
 export function Logo({ size = "md" }: { size?: "md" | "sm" }) {
   const box = size === "md" ? "h-[34px] w-[34px] rounded-[10px]" : "h-[30px] w-[30px] rounded-[9px]";
   return (
-    <Link href="/" className="flex items-center gap-2.5" aria-label="volt. home">
+    <Link href="/" onClick={returnToShopStart} className="flex items-center gap-2.5" aria-label="volt. home">
       <span className={`grid place-items-center bg-action text-on-action ${box}`}>
         <Icon name="bolt" size={size === "md" ? 18 : 16} />
       </span>
@@ -203,12 +209,12 @@ export function Footer({ room = "tabs" }: { room?: keyof typeof ROOM }) {
     <footer className="mt-auto bg-ink text-white [&_:focus-visible]:outline-white">
       <div className={`mx-auto flex max-w-[1440px] flex-col gap-8 px-4 pt-8 md:px-8 md:pb-10 md:pt-10 ${ROOM[room]}`}>
         <div className="flex flex-col gap-1.5">
-          <span className="flex items-center gap-2">
+          <Link href="/" onClick={returnToShopStart} aria-label="volt. home" className="flex w-fit items-center gap-2">
             <span className="grid h-[26px] w-[26px] place-items-center rounded-[8px] bg-action text-on-action">
               <Icon name="bolt" size={14} />
             </span>
             <span className="font-display text-xl font-bold tracking-[-0.03em]">volt.</span>
-          </span>
+          </Link>
           <span className="max-w-[320px] text-[15px] text-white/70">Phones, laptops and repairs, checked in our own lab.</span>
         </div>
         <div className="grid grid-cols-2 gap-x-6 gap-y-7 md:grid-cols-4">

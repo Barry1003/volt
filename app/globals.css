@@ -292,6 +292,17 @@ body {
   from { transform: scaleX(0); }
   to { transform: scaleX(1); }
 }
+@keyframes hero-line-trace {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+@keyframes hero-target-halo {
+  0% { opacity: 0; transform: scale(.35); }
+  55% { opacity: 1; transform: scale(1.45); }
+  100% { opacity: 1; transform: scale(1); }
+}
+.hero-leader-trace { stroke-dasharray: 1; animation: hero-line-trace 720ms ease-out both; }
+.hero-target-halo { transform-box: fill-box; transform-origin: center; animation: hero-target-halo 950ms ease-out both; }
 @keyframes spin {
   to { transform: rotate(360deg); }
 }
