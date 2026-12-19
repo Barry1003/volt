@@ -5,6 +5,7 @@ import { Icon } from "@/components/icons";
 import { useContact } from "@/lib/store-info";
 import { SOCIALS, whatsappLink } from "@/lib/store";
 import { localPhone } from "@/lib/validate";
+import { SocialIcon } from "./SocialIcon";
 
 export function WebsiteFooter() {
   const c = useContact();
@@ -66,8 +67,17 @@ export function WebsiteFooter() {
             ))}
           </nav>
 
-          <div className="flex flex-col gap-1">
+          <nav aria-label="Help" className="flex flex-col gap-1">
             <h2 className="pb-2 text-[12px] font-bold uppercase tracking-[0.12em] text-white/40">Help</h2>
+            <Link href="/contact" className="flex min-h-10 items-center text-[14px] font-semibold text-white/70 transition-colors hover:text-white">
+              Contact us
+            </Link>
+            <Link href="/contact#faq" className="flex min-h-10 items-center text-[14px] font-semibold text-white/70 transition-colors hover:text-white">
+              Common questions
+            </Link>
+            <Link href="/account" className="flex min-h-10 items-center text-[14px] font-semibold text-white/70 transition-colors hover:text-white">
+              Your orders
+            </Link>
             {c.whatsapp && (
               <a href={whatsappLink(c.whatsapp, "")} target="_blank" rel="noopener noreferrer" className="flex min-h-10 items-center text-[14px] font-semibold text-white/70 transition-colors hover:text-white">
                 Chat on WhatsApp
@@ -83,7 +93,7 @@ export function WebsiteFooter() {
                 {c.email}
               </a>
             )}
-          </div>
+          </nav>
 
           <div className="flex flex-col gap-1">
             <h2 className="pb-2 text-[12px] font-bold uppercase tracking-[0.12em] text-white/40">Visit</h2>
@@ -100,7 +110,7 @@ export function WebsiteFooter() {
                     className="inline-flex min-h-10 items-center gap-1.5 rounded-[8px] bg-white/[0.08] px-3 text-[12px] font-semibold text-white/70 transition-colors hover:bg-white/[0.14] hover:text-white"
                     aria-label={s.label}
                   >
-                    <Icon name="link" size={13} />
+                    <SocialIcon name={s.key} size={15} />
                     {s.label}
                   </a>
                 ))}

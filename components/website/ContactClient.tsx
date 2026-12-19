@@ -6,6 +6,7 @@ import { useContact } from "@/lib/store-info";
 import { SOCIALS, whatsappLink } from "@/lib/store";
 import { localPhone } from "@/lib/validate";
 import { FadeIn } from "./FadeIn";
+import { SocialIcon } from "./SocialIcon";
 
 const HOURS = [
   { day: "Monday – Friday", time: "9:00 AM – 6:00 PM" },
@@ -159,6 +160,7 @@ export function ContactClient() {
                           rel="noopener noreferrer"
                           className="inline-flex h-10 items-center gap-2 rounded-[10px] border border-line px-3.5 text-[13px] font-semibold text-ink-2 transition-colors hover:border-black/20"
                         >
+                          <SocialIcon name={s.key} size={16} />
                           {s.label}
                         </a>
                       ))}
@@ -172,7 +174,7 @@ export function ContactClient() {
       </section>
 
       {/* FAQ */}
-      <section className="bg-surface py-20 md:py-28">
+      <section id="faq" className="scroll-mt-20 bg-surface py-20 md:py-28">
         <div className="mx-auto max-w-[720px] px-5 md:px-8">
           <FadeIn className="text-center">
             <h2 className="font-display text-[28px] font-bold tracking-[-0.03em] md:text-[36px]">
