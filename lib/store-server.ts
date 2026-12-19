@@ -13,7 +13,7 @@ export async function getStoreInfo(): Promise<StoreInfo> {
   if (!r) return { fees: DEFAULT_FEES, contact: DEFAULT_CONTACT };
   return {
     fees: { standard: r.standardFee, express: r.expressFee, freeFrom: r.freeDeliveryFrom },
-    contact: { whatsapp: r.whatsapp, phone: r.phone, email: r.email, address: r.address, instagram: r.instagram, x: r.x, tiktok: r.tiktok, facebook: r.facebook },
+    contact: { whatsapp: r.whatsapp, phone: r.phone, email: r.email, address: r.address, instagram: r.instagram, x: r.x, tiktok: r.tiktok, youtube: r.youtube, facebook: r.facebook },
   };
 }
 

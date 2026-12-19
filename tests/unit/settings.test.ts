@@ -17,7 +17,7 @@ describe("delivery fee settings", () => {
 });
 
 describe("store contact", () => {
-  const empty = { whatsapp: "", phone: "", email: "", address: "", instagram: "", x: "", tiktok: "", facebook: "" };
+  const empty = { whatsapp: "", phone: "", email: "", address: "", instagram: "", x: "", tiktok: "", youtube: "", facebook: "" };
 
   it("stores numbers in +234 form and socials as handles", () => {
     const { contact, errors } = checkContact({
@@ -26,12 +26,14 @@ describe("store contact", () => {
       instagram: "https://www.instagram.com/volt.lagos/",
       x: "@voltlagos",
       tiktok: "tiktok.com/@volt.lagos",
+      youtube: "https://youtube.com/@volt.lagos",
     });
     expect(errors).toEqual({});
     expect(contact.whatsapp).toBe("+2348034125590");
     expect(contact.instagram).toBe("volt.lagos");
     expect(contact.x).toBe("voltlagos");
     expect(contact.tiktok).toBe("volt.lagos");
+    expect(contact.youtube).toBe("volt.lagos");
     expect(contact.email).toBeNull();
   });
 

@@ -90,17 +90,18 @@ export function WebsiteFooter() {
             {c.address && <p className="text-[14px] font-semibold text-white/70 pt-1">{c.address}</p>}
             <p className="text-[13px] text-white/40 pt-1">Walk-in repairs and pickups</p>
             {socials.length > 0 && (
-              <div className="flex gap-3 pt-3">
+              <div className="flex flex-wrap gap-2 pt-3" aria-label="Social media">
                 {socials.map((s) => (
                   <a
                     key={s.key}
                     href={s.url(c[s.key]!)}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="grid h-10 w-10 place-items-center rounded-[8px] bg-white/[0.08] text-white/60 transition-colors hover:bg-white/[0.14] hover:text-white"
+                    className="inline-flex min-h-10 items-center gap-1.5 rounded-[8px] bg-white/[0.08] px-3 text-[12px] font-semibold text-white/70 transition-colors hover:bg-white/[0.14] hover:text-white"
                     aria-label={s.label}
                   >
-                    <Icon name="link" size={16} />
+                    <Icon name="link" size={13} />
+                    {s.label}
                   </a>
                 ))}
               </div>

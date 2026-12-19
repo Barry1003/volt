@@ -10,25 +10,28 @@ export type StoreContact = {
   instagram: string | null;
   x: string | null;
   tiktok: string | null;
+  youtube: string | null;
   facebook: string | null;
 };
 
 export const DEFAULT_CONTACT: StoreContact = {
   whatsapp: null,
   phone: null,
-  email: null,
+  email: "zaadng@gmail.com",
   address: `${STORE_ADDRESS}, Lagos`,
-  instagram: null,
-  x: null,
-  tiktok: null,
-  facebook: null,
+  instagram: "zaad.ng",
+  x: "zaadng",
+  tiktok: "zaadng",
+  youtube: "zaadng",
+  facebook: "zaadng",
 };
 
 export const SOCIALS = [
-  { key: "instagram", label: "Instagram", url: (h: string) => `https://instagram.com/${h}` },
-  { key: "x", label: "X", url: (h: string) => `https://x.com/${h}` },
-  { key: "tiktok", label: "TikTok", url: (h: string) => `https://www.tiktok.com/@${h}` },
   { key: "facebook", label: "Facebook", url: (h: string) => `https://facebook.com/${h}` },
+  { key: "instagram", label: "Instagram", url: (h: string) => `https://instagram.com/${h}` },
+  { key: "tiktok", label: "TikTok", url: (h: string) => `https://www.tiktok.com/@${h}` },
+  { key: "youtube", label: "YouTube", url: (h: string) => `https://youtube.com/@${h}` },
+  { key: "x", label: "X", url: (h: string) => `https://x.com/${h}` },
 ] as const;
 export type SocialKey = (typeof SOCIALS)[number]["key"];
 
@@ -36,7 +39,7 @@ export type SocialKey = (typeof SOCIALS)[number]["key"];
 export function normalizeHandle(input: string): string {
   let t = input.trim();
   t = t.replace(/^https?:\/\//i, "").replace(/^(www\.|m\.)/i, "");
-  t = t.replace(/^(instagram\.com|x\.com|twitter\.com|tiktok\.com|facebook\.com|fb\.com)\//i, "");
+  t = t.replace(/^(instagram\.com|x\.com|twitter\.com|tiktok\.com|youtube\.com|facebook\.com|fb\.com)\//i, "");
   t = t.replace(/^@/, "").split(/[/?#]/)[0];
   return t;
 }
@@ -72,6 +75,7 @@ export function checkContact(d: ContactDraft): { contact: StoreContact; errors: 
     instagram: null,
     x: null,
     tiktok: null,
+    youtube: null,
     facebook: null,
   };
   if (contact.email && !isEmail(contact.email)) errors.email = "Enter an email address, like hello@volt.ng.";
@@ -93,5 +97,6 @@ export const contactDraft = (c: StoreContact): ContactDraft => ({
   instagram: c.instagram ? `@${c.instagram}` : "",
   x: c.x ? `@${c.x}` : "",
   tiktok: c.tiktok ? `@${c.tiktok}` : "",
+  youtube: c.youtube ? `@${c.youtube}` : "",
   facebook: c.facebook ?? "",
 });

@@ -358,6 +358,7 @@ model StoreSettings {
   instagram        String?
   x                String?
   tiktok           String?
+  youtube          String?
   facebook         String?
   updatedAt        DateTime @default(now()) @updatedAt @map("updated_at")
   byUserId         String?  @map("by_user_id")

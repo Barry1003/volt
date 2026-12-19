@@ -25,7 +25,7 @@ export function ContactClient() {
           <FadeIn className="max-w-[600px]">
             <span className="text-[12px] font-bold uppercase tracking-[0.15em] text-white/40">Contact</span>
             <h1 className="mt-3 font-display text-[36px] font-bold leading-[1.1] tracking-[-0.03em] text-white md:text-[52px]">
-              Walk in, call, or message — we're here
+              Walk in, call, or message — we&apos;re here
             </h1>
             <p className="mt-5 text-[16px] leading-relaxed text-white/55 md:text-[18px]">
               Whether you want to pick up an order, drop off a repair, or ask a question before buying — reach out however works best for you.
@@ -146,11 +146,11 @@ export function ContactClient() {
                     <Icon name="wrench" size={18} className="text-muted" />
                     <span className="flex flex-col">
                       <span className="text-[14px] font-semibold">Book a repair</span>
-                      <span className="text-[13px] text-muted">Pick a time, we'll handle the rest</span>
+                      <span className="text-[13px] text-muted">Pick a time, we&apos;ll handle the rest</span>
                     </span>
                   </Link>
                   {socials.length > 0 && (
-                    <div className="flex gap-2 pt-2">
+                    <div className="flex flex-wrap gap-2 pt-2">
                       {socials.map((s) => (
                         <a
                           key={s.key}
