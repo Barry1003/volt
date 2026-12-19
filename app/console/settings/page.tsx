@@ -6,13 +6,17 @@ import { hourLabel, hoursLabel, warrantyText } from "@/lib/shop-settings";
 import { staffState } from "@/lib/staff";
 import { getStoreInfo } from "@/lib/store-server";
 import { whatsappEnabled } from "@/lib/whatsapp";
+import { shopProducts } from "@/lib/catalogue";
+import { getHeroSlides } from "@/lib/hero-server";
 
 /** Settings home: every section with what it's set to now. On phones this is the way in to each one. */
 export default async function SettingsHome() {
   if ((await staffState()).state !== "staff") return null;
   const s = await getStoreInfo();
+  const hero = await getHeroSlides(await shopProducts());
   const pay = [s.payments.card && "Card", s.payments.transfer && "Transfer", s.payments.cod && "Pay on delivery"].filter(Boolean).join(", ");
   const now: Record<string, string> = {
+    homepage: `${hero.length} featured ${hero.length === 1 ? "device" : "devices"}`,
     store: `${capital(hoursLabel(s.hours))}${s.pickup ? "" : ". No pickup"}`,
     contact: s.contact.whatsapp ? "WhatsApp is set" : "No WhatsApp number yet",
     whatsapp: whatsappEnabled ? "Connected" : "Not connected yet",

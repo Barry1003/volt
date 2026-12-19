@@ -382,6 +382,8 @@ model StoreSettings {
   repairs          Json?
   /// WhatsApp messages to send and where alerts go (NotifySettings in lib/complaints.ts); null = the defaults
   notify           Json?
+  /// Homepage carousel choices and their callout pins (HeroSelection[]); null = built-in choices.
+  heroSlides       Json?    @map("hero_slides")
   updatedAt        DateTime @default(now()) @updatedAt @map("updated_at")
   byUserId         String?  @map("by_user_id")
   by               User?    @relation(fields: [byUserId], references: [id], onDelete: SetNull, map: "store_settings_by_user_id_user_id_fk")

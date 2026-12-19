@@ -2,6 +2,7 @@ import type { IconName } from "@/components/icons";
 
 /** The parts of Settings, in the order the list shows them. Each has its own page at /console/settings/<slug>. */
 export const SETTINGS_SECTIONS: { slug: string; label: string; sub: string; icon: IconName }[] = [
+  { slug: "homepage", label: "Homepage", sub: "Featured devices, images and labels", icon: "grid" },
   { slug: "store", label: "Store", sub: "Address, opening hours, pickup", icon: "store" },
   { slug: "contact", label: "Contact", sub: "WhatsApp, phone, email, socials", icon: "chat" },
   { slug: "whatsapp", label: "WhatsApp", sub: "Order updates and complaint alerts", icon: "bell" },

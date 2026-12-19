@@ -22,6 +22,8 @@ import {
 } from "@/lib/shop-settings";
 import { checkContact, type ContactDraft, type ContactErrors } from "@/lib/store";
 import { checkNotify, type NotifyDraft } from "@/lib/complaints";
+import { checkHeroSelections, type HeroErrors } from "@/lib/hero-config";
+import { shopProducts } from "@/lib/catalogue";
 import { requireStaff } from "@/lib/staff";
 import { isEmail, isNigerianPhone, localPhone, toE164 } from "@/lib/validate";
 import type { ActionResult } from "./actions";
@@ -119,6 +121,15 @@ export async function saveNotify(d: NotifyDraft): Promise<Saved<ReturnType<typeo
   const { errors, clean } = checkNotify(d);
   if (has(errors)) return { ok: false, errors };
   await save(staff.id, { notify: clean });
+  return { ok: true };
+}
+
+/** Homepage slides, artwork and pointer positions. Staff choose only products currently on sale. */
+export async function saveHeroSlides(input: unknown): Promise<Saved<HeroErrors>> {
+  const staff = await requireStaff();
+  const checked = checkHeroSelections(input, await shopProducts());
+  if (!checked.selections) return { ok: false, errors: checked.errors };
+  await save(staff.id, { heroSlides: checked.selections as unknown as Prisma.InputJsonValue });
   return { ok: true };
 }
 

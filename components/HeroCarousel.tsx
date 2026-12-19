@@ -1,25 +1,28 @@
 "use client";
 
 import Image from "next/image";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useCart } from "@/lib/cart";
-import { defaultGrade, heroSlides, naira, type Product } from "@/lib/data";
+import { defaultGrade, naira, type Product } from "@/lib/data";
+import type { HeroSlideView } from "@/lib/hero-config";
 import { useReducedMotion } from "@/lib/persisted";
 import { Icon } from "./icons";
+import { HeroFeatureLeaders } from "./HeroFeatureLeaders";
+import { PhotoStudioView } from "./PhotoStudioView";
 
-const SLIDE_MS = 4500;
-/** Device width on desktop per slide, so the spec lines can reach the device edge. */
-const deviceW: Record<string, number> = { "macbook-pro-14-m3": 560, "iphone-15-pro-max": 340, "galaxy-s24-ultra": 440 };
-const stagger = [0, 22, 0, 44];
+const HeroDeviceView = dynamic(() => import("./3d/HeroDeviceView").then((m) => m.HeroDeviceView), { ssr: false });
 
-/** products: what is on sale; a slide whose product is off sale is left out. */
-export function HeroCarousel({ products }: { products: Product[] }) {
+const SLIDE_MS = 7000;
+
+/** Products determine live price and availability; settings choose the hero artwork and labels. */
+export function HeroCarousel({ products, slides }: { products: Product[]; slides: HeroSlideView[] }) {
   const getProduct = (slug: string) => products.find((p) => p.slug === slug);
-  const slides = heroSlides.filter((s) => getProduct(s.slug));
   const [i, setI] = useState(0);
   const [paused, setPaused] = useState(false);
+  const [visualMode, setVisualMode] = useState<"mobile" | "tablet" | "desktop">("mobile");
   // Autoplay stops for good once someone picks a slide, and never runs with reduced motion.
   const [stopped, setStopped] = useState(false);
   const reduced = useReducedMotion();
@@ -30,7 +33,14 @@ export function HeroCarousel({ products }: { products: Product[] }) {
   const n = slides.length;
 
   useEffect(() => {
-    if (!lit || paused || stopped || reduced) return;
+    const update = () => setVisualMode(window.innerWidth >= 1280 ? "desktop" : window.innerWidth >= 768 ? "tablet" : "mobile");
+    update();
+    window.addEventListener("resize", update);
+    return () => window.removeEventListener("resize", update);
+  }, []);
+
+  useEffect(() => {
+    if (!n || !lit || paused || stopped || reduced) return;
     const t = setTimeout(() => setI((v) => (v + 1) % n), SLIDE_MS);
     return () => clearTimeout(t);
   }, [lit, paused, stopped, reduced, i, n]);
@@ -80,11 +90,11 @@ export function HeroCarousel({ products }: { products: Product[] }) {
         if (Math.abs(dx) > 40) go(dx < 0 ? 1 : -1);
         touchX.current = null;
       }}
-      className="relative h-[560px] overflow-hidden rounded-[24px] border border-line bg-surface lg:h-[600px]"
+      className="relative h-[560px] overflow-hidden rounded-[24px] border border-line bg-surface md:h-[620px] xl:h-[600px]"
     >
       {slides.map((s, idx) => {
         const on = lit && idx === i;
-        const w = deviceW[s.slug] ?? 440;
+        const w = s.kind === "laptop" ? 560 : 440;
         return (
           <div
             key={s.slug}
@@ -93,39 +103,18 @@ export function HeroCarousel({ products }: { products: Product[] }) {
             className={`absolute inset-0 transition-opacity duration-700 ${on ? "opacity-100" : "pointer-events-none opacity-0"}`}
           >
             {/* ---------- Desktop layout ---------- */}
-            <div className="hidden lg:block">
+            <div className="hidden xl:block">
               <div
                 className="absolute top-[70px] h-[430px] transition-[transform,opacity] duration-[420ms] ease-[cubic-bezier(.2,.8,.2,1)]"
                 style={{ left: `calc(45% - ${w / 2}px)`, width: w, transform: on ? "none" : "translateX(24px)", opacity: on ? 1 : 0 }}
               >
-                <Image src={s.image} alt={s.name} fill priority={idx === 0} sizes="560px" className="object-contain drop-shadow-[0_24px_30px_rgba(0,0,0,0.14)]" />
+                {s.presentation === "studio" ? (
+                  <PhotoStudioView image={s.image} name={s.name} priority={idx === 0} />
+                ) : on && visualMode === "desktop" ? (
+                  <HeroDeviceView slug={s.slug} image={s.image} name={s.name} priority={idx === 0} className="h-full w-full" />
+                ) : null}
               </div>
-
-              <ul className="absolute top-[110px] flex flex-col gap-9" style={{ left: 48, width: `calc(45% - ${w / 2}px - 48px + 56px)` }}>
-                {s.specs.map(([k, v], si) => (
-                  <li
-                    key={k}
-                    className="flex items-center gap-3 transition-[transform,opacity] duration-[280ms] ease-[cubic-bezier(.2,.8,.2,1)]"
-                    style={{
-                      paddingLeft: stagger[si],
-                      transform: on ? "none" : "translateX(-12px)",
-                      opacity: on ? 1 : 0,
-                      transitionDelay: on ? `${200 + si * 30}ms` : "0ms",
-                    }}
-                  >
-                    <div className="shrink-0 rounded-[10px] border border-line bg-surface px-3.5 py-2.5">
-                      <p className="text-xs font-semibold text-muted-2">{k}</p>
-                      <p className="text-[15px] font-semibold">{v}</p>
-                    </div>
-                    {/* the leader line draws from the label to the device */}
-                    <span
-                      className="h-px flex-1 origin-left bg-ink/30 transition-transform duration-[420ms] ease-[cubic-bezier(.2,.8,.2,1)]"
-                      style={{ transform: on ? "scaleX(1)" : "scaleX(0)", transitionDelay: on ? `${300 + si * 30}ms` : "0ms" }}
-                    />
-                    <span className="h-2 w-2 shrink-0 rounded-full bg-ink ring-4 ring-surface" />
-                  </li>
-                ))}
-              </ul>
+              <HeroFeatureLeaders features={s.features} viewportWidth={w} active={on} />
 
               <div
                 className="absolute right-16 top-1/2 flex w-[340px] flex-col gap-[18px] transition-[transform,opacity] duration-[420ms] ease-[cubic-bezier(.2,.8,.2,1)]"
@@ -154,23 +143,28 @@ export function HeroCarousel({ products }: { products: Product[] }) {
             </div>
 
             {/* ---------- Mobile layout ---------- */}
-            <div className="flex h-full flex-col px-4 pb-10 pt-4 lg:hidden">
+            <div className="flex h-full flex-col px-4 pb-10 pt-4 xl:hidden">
               <span className="label">{s.eyebrow.split(" · ")[0]}</span>
               <div
-                className="relative mx-auto mt-2 h-[190px] w-full transition-[transform,opacity] duration-[420ms] ease-[cubic-bezier(.2,.8,.2,1)]"
+                className="relative mx-auto mt-2 h-[190px] w-full transition-[transform,opacity] duration-[420ms] ease-[cubic-bezier(.2,.8,.2,1)] md:h-[250px]"
                 style={{ transform: on ? "none" : "translateX(24px)", opacity: on ? 1 : 0 }}
               >
-                <Image src={s.image} alt={s.name} fill priority={idx === 0} sizes="90vw" className="object-contain drop-shadow-[0_16px_22px_rgba(0,0,0,0.14)]" />
+                <div className="relative h-full w-full md:hidden">
+                  <Image src={s.image} alt={s.name} fill loading={idx === 0 ? "eager" : "lazy"} sizes="90vw" className="object-contain drop-shadow-[0_16px_22px_rgba(0,0,0,0.14)]" />
+                </div>
+                <div className="hidden h-full w-full md:block">
+                  {s.presentation === "studio" ? <PhotoStudioView image={s.image} name={s.name} /> : on && visualMode === "tablet" ? <HeroDeviceView slug={s.slug} image={s.image} name={s.name} tablet /> : null}
+                </div>
               </div>
               <ul className="mt-4 grid grid-cols-2 gap-2">
-                {s.specs.map(([k, v], si) => (
+                {s.features.map(({ label, value }, si) => (
                   <li
-                    key={k}
+                    key={`${label}-${si}`}
                     className="rounded-[10px] border border-line bg-surface px-3 py-2 transition-[transform,opacity] duration-[280ms]"
                     style={{ opacity: on ? 1 : 0, transform: on ? "none" : "translateY(8px)", transitionDelay: on ? `${150 + si * 30}ms` : "0ms" }}
                   >
-                    <p className="text-xs font-semibold text-muted-2">{k}</p>
-                    <p className="line-clamp-2 text-[12.5px] font-semibold leading-[16px]">{v}</p>
+                    <p className="text-xs font-semibold text-muted-2">{label}</p>
+                    <p className="line-clamp-2 text-[12.5px] font-semibold leading-[16px]">{value}</p>
                   </li>
                 ))}
               </ul>
@@ -187,7 +181,7 @@ export function HeroCarousel({ products }: { products: Product[] }) {
       })}
 
       {/* Controls */}
-      <div className={`absolute bottom-6 left-12 hidden items-center gap-5 transition-opacity duration-700 lg:flex ${lit ? "opacity-100" : "opacity-30"}`}>
+      <div className={`absolute bottom-6 left-12 hidden items-center gap-5 transition-opacity duration-700 xl:flex ${lit ? "opacity-100" : "opacity-30"}`}>
         {slides.map((s, idx) => (
           <button key={s.slug} onClick={() => show(idx)} className="flex min-h-11 w-[150px] flex-col justify-center gap-2 text-left" aria-label={`Show ${s.name}`} aria-current={idx === i}>
             <span className="relative h-0.5 w-full overflow-hidden rounded bg-black/10">
@@ -206,7 +200,7 @@ export function HeroCarousel({ products }: { products: Product[] }) {
           </button>
         ))}
       </div>
-      <div className={`absolute bottom-5 right-12 hidden gap-2.5 transition-opacity lg:flex ${lit ? "opacity-100" : "opacity-30"}`}>
+      <div className={`absolute bottom-5 right-12 hidden gap-2.5 transition-opacity xl:flex ${lit ? "opacity-100" : "opacity-30"}`}>
         <button onClick={() => go(-1)} aria-label="Previous" className="grid h-11 w-11 place-items-center rounded-[10px] border border-line bg-surface transition-colors duration-150 hover:border-black/25">
           <Icon name="left" size={18} strokeWidth={2} />
         </button>
@@ -214,7 +208,7 @@ export function HeroCarousel({ products }: { products: Product[] }) {
           <Icon name="right" size={18} strokeWidth={2} />
         </button>
       </div>
-      <div className="absolute bottom-0 left-2 flex lg:hidden">
+      <div className="absolute bottom-0 left-2 flex xl:hidden">
         {slides.map((s, idx) => (
           <button key={s.slug} onClick={() => show(idx)} aria-label={`Show ${s.name}`} aria-current={idx === i} className="grid h-11 w-11 place-items-center">
             <span className="h-1 w-8 overflow-hidden rounded-full bg-black/15">

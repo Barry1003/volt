@@ -8,6 +8,7 @@ import { conditionLabel, Condition, naira, nairaShort, Product } from "@/lib/dat
 import { useWishlist } from "@/lib/wishlist";
 import { Footer, MobileTabBar, SEARCH_EVENT, SiteHeader } from "./chrome";
 import { HeroCarousel } from "./HeroCarousel";
+import type { HeroSlideView } from "@/lib/hero-config";
 import { Icon, IconName } from "./icons";
 import { ProductCard } from "./ProductCard";
 
@@ -46,7 +47,7 @@ type Filters = {
 const emptyFilters: Filters = { brands: [], min: PRICE_MIN, max: PRICE_MAX, condition: null, storage: [] };
 
 /** products: what is on sale, built in and added in the console, with their uploaded photos (lib/catalogue.ts). */
-export function Explore({ products }: { products: Product[] }) {
+export function Explore({ products, heroSlides }: { products: Product[]; heroSlides: HeroSlideView[] }) {
   const params = useSearchParams();
   const router = useRouter();
   const cat = params.get("cat") ?? "all";
@@ -133,7 +134,7 @@ export function Explore({ products }: { products: Product[] }) {
           </button>
         </label>
 
-        <HeroCarousel products={products} />
+        <HeroCarousel products={products} slides={heroSlides} />
 
         {/* Shop header */}
         <section className="flex flex-col gap-4 md:gap-5">
