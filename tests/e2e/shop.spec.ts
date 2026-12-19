@@ -1,11 +1,12 @@
 import { expect, Page, test } from "@playwright/test";
 
 const visible = (page: Page, name: RegExp) => page.getByRole("button", { name }).filter({ visible: true }).first();
-const choosePhone = (page: Page) => page.getByRole("button", { name: "Phone", exact: true }).click();
+const choosePhone = (page: Page) => page.getByRole("link", { name: "use your phone" }).click();
+const verifySignIn = async (page: Page) => { await page.getByLabel("6-digit code").fill("123456"); await page.getByRole("button", { name: "Verify and sign in" }).click(); };
 const cart = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem("volt.cart.v1") ?? "[]") as { grade: string; qty: number }[]);
 
 test("the same phone added from a card and its page becomes one cart line", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/shop");
   await page.getByRole("button", { name: "Add Galaxy S24 Ultra to cart" }).click();
   await expect(page.getByRole("dialog", { name: "Added to your cart" })).toBeVisible();
   await page.keyboard.press("Escape");
@@ -21,7 +22,7 @@ test("the same phone added from a card and its page becomes one cart line", asyn
 });
 
 test("search takes focus from the header link on any screen size", async ({ page }) => {
-  await page.goto("/?focus=search");
+  await page.goto("/shop?focus=search");
   const focused = page.locator("input:focus");
   await expect(focused).toBeVisible();
 });
@@ -33,9 +34,9 @@ test("hidden hero slides cannot be reached with the keyboard", async ({ page }) 
 });
 
 test("saved items are kept and listed", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/shop");
   await page.getByRole("button", { name: "Save Galaxy S24 Ultra" }).first().click();
-  await page.goto("/?cat=saved");
+  await page.goto("/shop?cat=saved");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Saved");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("1 product");
 });
@@ -79,62 +80,80 @@ test("a repair booking needs a name and phone, and is saved", async ({ page }) =
   await expect(page.getByRole("heading", { name: "Repair booked" })).toBeVisible();
 });
 
-test("password sign-up requires email verification before password sign-in", async ({ page }, info) => {
+test("password sign-up verifies email, then signs in with two fields", async ({ page }, info) => {
   const email = `codex-password-${Date.now()}-${info.project.name}@example.com`;
   const password = "TestPassword4917!";
   await page.goto("/sign-up");
-  await page.getByRole("button", { name: "Password", exact: true }).click();
   await page.getByLabel("Full name").fill("Kemi Adeyemi");
   await page.getByLabel("Email address").fill(email);
   await page.getByLabel("Password", { exact: true }).fill(password);
-  await page.getByLabel("Confirm password").fill(password);
   await page.getByRole("button", { name: "Create account" }).click();
-  await expect(page.getByRole("heading", { name: "Verify your email" })).toBeVisible();
+  await expect(page).toHaveURL(/\/verify\?flow=signup/);
   const unverified = await page.request.post("/api/auth/sign-in/email", { data: { email, password }, headers: { origin: new URL(page.url()).origin } });
   expect(unverified.status()).toBe(403);
   expect((await unverified.json()).code).toBe("EMAIL_NOT_VERIFIED");
-  await expect(page.getByText("Email delivery isn’t switched on locally.")).toBeVisible();
+  await expect(page.getByText("Local preview code: 123456")).toBeVisible();
   await page.getByLabel("6-digit code").fill("000000");
-  await expect(page.locator("#f-err")).toContainText("isn’t right");
+  await page.getByRole("button", { name: "Verify email" }).click();
+  await expect(page.locator("#auth-error")).toContainText("isn’t right");
   await page.getByLabel("6-digit code").fill("123456");
-  await expect(page).toHaveURL(/\/account$/);
-  await expect(page.getByText(email)).toBeVisible();
-  await page.getByRole("button", { name: "Sign out" }).click();
-  await page.goto("/sign-in");
-  await page.getByRole("button", { name: "Password", exact: true }).click();
-  await page.getByLabel("Email address").fill(email);
+  await page.getByRole("button", { name: "Verify email" }).click();
+  await expect(page).toHaveURL(/\/sign-in\?.*verified=1/);
+  await expect(page.locator("form input")).toHaveCount(2);
   await page.getByLabel("Password", { exact: true }).fill("wrong-password");
-  await page.getByRole("button", { name: "Sign in with password" }).click();
-  await expect(page.locator("#f-err")).toContainText("isn’t right");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page.locator("#auth-error")).toContainText("isn’t right");
   await page.getByLabel("Password", { exact: true }).fill(password);
-  await page.getByRole("button", { name: "Sign in with password" }).click();
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page).toHaveURL(/\/account$/);
   await expect(page.getByText(email)).toBeVisible();
 });
 
-test("email sign-up verifies the address and signs in again", async ({ page }, info) => {
-  const email = `codex-email-${Date.now()}-${info.project.name}@example.com`;
+test("forgot password sends a code and accepts a new password", async ({ page }, info) => {
+  const email = `codex-reset-${Date.now()}-${info.project.name}@example.com`;
   await page.goto("/sign-up");
-  await expect(page.getByRole("heading", { name: "Create your account" })).toBeVisible();
-  await page.getByLabel("Full name").fill("Adaeze Okafor");
+  await page.getByLabel("Full name").fill("Kemi Adeyemi");
+  await page.getByLabel("Email address").fill(email);
+  await page.getByLabel("Password", { exact: true }).fill("FirstPassword4917!");
+  await page.getByRole("button", { name: "Create account" }).click();
+  await page.getByLabel("6-digit code").fill("123456");
+  await page.getByRole("button", { name: "Verify email" }).click();
+  await page.getByRole("link", { name: "Forgot password?" }).click();
+  await expect(page).toHaveURL(/\/forgot-password/);
+  await page.getByLabel("Email address").fill(email);
+  await page.getByRole("button", { name: "Send reset code" }).click();
+  await expect(page).toHaveURL(/\/verify\?flow=reset/);
+  await page.getByLabel("6-digit code").fill("123456");
+  await page.getByLabel("New password", { exact: true }).fill("NewPassword4917!");
+  await page.getByLabel("Confirm new password").fill("NewPassword4917!");
+  await page.getByRole("button", { name: "Reset password" }).click();
+  await expect(page.getByText("Password updated. Sign in with your new password.")).toBeVisible();
+  await page.getByLabel("Password", { exact: true }).fill("NewPassword4917!");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page).toHaveURL(/\/account$/);
+});
+
+test("email code verifies the address and signs in again", async ({ page }, info) => {
+  const email = `codex-email-${Date.now()}-${info.project.name}@example.com`;
+  await page.goto("/sign-in/code");
   await page.getByLabel("Email address").fill(email);
   await page.getByRole("button", { name: "Email me a code" }).click();
-  await expect(page.getByText("Email delivery isn’t switched on locally.")).toBeVisible();
+  await expect(page).toHaveURL(/\/verify\?flow=email/);
+  await expect(page.getByText("Local preview code: 123456")).toBeVisible();
   await page.getByLabel("6-digit code").fill("000000");
-  await expect(page.locator("#f-err")).toContainText("isn’t right");
-  await page.getByLabel("6-digit code").fill("123456");
+  await page.getByRole("button", { name: "Verify and sign in" }).click();
+  await expect(page.locator("#auth-error")).toContainText("isn’t right");
+  await verifySignIn(page);
+  await page.getByLabel("Full name").fill("Adaeze Okafor");
+  await page.getByRole("button", { name: "Save and continue" }).click();
   await expect(page).toHaveURL(/\/account$/);
-  await expect(page.getByRole("heading", { name: "Adaeze Okafor" })).toBeVisible();
-  await expect(page.getByText(email)).toBeVisible();
-  await page.reload();
   await expect(page.getByText(email)).toBeVisible();
   await page.getByRole("button", { name: "Sign out" }).click();
-  await page.goto("/sign-in");
+  await page.goto("/sign-in/code");
   await page.getByLabel("Email address").fill(email);
   await page.getByRole("button", { name: "Email me a code" }).click();
-  await page.getByLabel("6-digit code").fill("123456");
+  await verifySignIn(page);
   await expect(page).toHaveURL(/\/account$/);
-  await expect(page.getByText(email)).toBeVisible();
 });
 
 test("signing in with a phone code opens the account page", async ({ page }, info) => {
@@ -144,12 +163,13 @@ test("signing in with a phone code opens the account page", async ({ page }, inf
   await page.goto("/sign-in");
   await choosePhone(page);
   await page.getByRole("button", { name: "Text me a code" }).click();
-  await expect(page.locator("#f-err")).toContainText("11-digit");
+  await expect(page.locator("#auth-error")).toContainText("11-digit");
   await page.getByLabel("Phone number").fill(phone);
   await page.getByRole("button", { name: "Text me a code" }).click();
   await page.getByLabel("6-digit code").fill("000000");
-  await expect(page.locator("#f-err")).toContainText("isn’t right");
-  await page.getByLabel("6-digit code").fill("123456");
+  await page.getByRole("button", { name: "Verify and sign in" }).click();
+  await expect(page.locator("#auth-error")).toContainText("isn’t right");
+  await verifySignIn(page);
   await page.getByLabel("Full name").fill(sameName);
   await page.getByRole("button", { name: "Save and continue" }).click();
   await expect(page).toHaveURL(/\/account$/);
@@ -165,7 +185,7 @@ test("signing in with a phone code opens the account page", async ({ page }, inf
   await choosePhone(page);
   await page.getByLabel("Phone number").fill(phone);
   await page.getByRole("button", { name: "Text me a code" }).click();
-  await page.getByLabel("6-digit code").fill("123456");
+  await verifySignIn(page);
   await expect(page).toHaveURL(/\/account$/);
   await expect(name).toHaveText(sameName);
 });
@@ -177,7 +197,7 @@ test("orders and saved items follow the account to another device", async ({ bro
     await choosePhone(page);
     await page.getByLabel("Phone number").fill(phone);
     await page.getByRole("button", { name: "Text me a code" }).click();
-    await page.getByLabel("6-digit code").fill("123456");
+    await verifySignIn(page);
     if (name) {
       await page.getByLabel("Full name").fill(name);
       await page.getByRole("button", { name: "Save and continue" }).click();
@@ -189,6 +209,7 @@ test("orders and saved items follow the account to another device", async ({ bro
   // Device one: sign in, save a phone, place an order.
   const one = await (await browser.newContext({ ...info.project.use, baseURL })).newPage();
   await signIn(one, "Chidi Eze");
+  await one.goto("/shop");
   await one.getByRole("button", { name: "Save Pixel 8 Pro" }).first().click();
   await one.goto("/product/iphone-13");
   await visible(one, /^Add to cart/).click();
@@ -222,7 +243,7 @@ test("staff move an order through the console; customers can't open it", async (
   await choosePhone(page);
   await page.getByLabel("Phone number").fill(customer);
   await page.getByRole("button", { name: "Text me a code" }).click();
-  await page.getByLabel("6-digit code").fill("123456");
+  await verifySignIn(page);
   await page.getByLabel("Full name").fill("Ola Customer");
   await page.getByRole("button", { name: "Save and continue" }).click();
   await page.goto("/console");
@@ -235,7 +256,7 @@ test("staff move an order through the console; customers can't open it", async (
   await choosePhone(page);
   await page.getByLabel("Phone number").fill("0800 000 0000");
   await page.getByRole("button", { name: "Text me a code" }).click();
-  await page.getByLabel("6-digit code").fill("123456");
+  await verifySignIn(page);
   const name = page.getByLabel("Full name");
   if (await name.waitFor({ timeout: 3000 }).then(() => true).catch(() => false)) {
     await name.fill("Sola Adebayo");
@@ -275,7 +296,7 @@ const signInStaff = async (page: Page, next: string) => {
   await choosePhone(page);
   await page.getByLabel("Phone number").fill("0800 000 0000");
   await page.getByRole("button", { name: "Text me a code" }).click();
-  await page.getByLabel("6-digit code").fill("123456");
+  await verifySignIn(page);
   const name = page.getByLabel("Full name");
   if (await name.waitFor({ timeout: 3000 }).then(() => true).catch(() => false)) {
     await name.fill("Sola Adebayo");
@@ -283,6 +304,31 @@ const signInStaff = async (page: Page, next: string) => {
   }
   await page.waitForURL((u) => u.pathname === next);
 };
+
+test("staff choose and order the shop showcase in Settings", async ({ page }) => {
+  await signInStaff(page, "/console/settings");
+  const section = page.getByRole("region", { name: "Shop featured items" });
+  await section.getByRole("button", { name: "Remove MacBook Pro" }).click();
+  await section.getByRole("button", { name: "Remove iPhone 15 Pro Max" }).click();
+  await section.getByRole("button", { name: "Remove Galaxy S24 Ultra" }).click();
+  await section.getByLabel("Add a product").selectOption("dell-xps-13-plus");
+  await section.getByRole("button", { name: "Add product" }).click();
+  await section.getByRole("button", { name: "Save featured items" }).click();
+  await expect(section.getByRole("status")).toContainText("Saved");
+  await page.goto("/shop");
+  await expect(page.getByRole("button", { name: "Show XPS 13 Plus" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Show iPhone 15 Pro Max" })).toHaveCount(0);
+  await page.goto("/console/settings");
+  const again = page.getByRole("region", { name: "Shop featured items" });
+  await again.getByLabel("Add a product").selectOption("macbook-pro-14-m3");
+  await again.getByRole("button", { name: "Add product" }).click();
+  await again.getByLabel("Add a product").selectOption("iphone-15-pro-max");
+  await again.getByRole("button", { name: "Add product" }).click();
+  await again.getByLabel("Add a product").selectOption("galaxy-s24-ultra");
+  await again.getByRole("button", { name: "Add product" }).click();
+  await again.getByRole("button", { name: "Remove XPS 13 Plus" }).click();
+  await again.getByRole("button", { name: "Save featured items" }).click();
+});
 
 test("a unit passes the lab check before it goes on sale", async ({ page }, info) => {
   await signInStaff(page, "/console/units");
@@ -411,7 +457,7 @@ test("staff check delivery fees and add and remove someone from the team", async
   await choosePhone(them);
   await them.getByLabel("Phone number").fill(phone);
   await them.getByRole("button", { name: "Text me a code" }).click();
-  await them.getByLabel("6-digit code").fill("123456");
+  await verifySignIn(them);
   await them.getByLabel("Full name").fill("Tunde Bello");
   await them.getByRole("button", { name: "Save and continue" }).click();
   await expect(them).toHaveURL(/\/account$/);

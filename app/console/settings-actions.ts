@@ -5,6 +5,8 @@ import { getDb } from "@/db";
 import type { Fees } from "@/lib/cart-math";
 import { checkFees, type FeeErrors } from "@/lib/settings";
 import { checkContact, type ContactDraft, type ContactErrors } from "@/lib/store";
+import { shopProducts } from "@/lib/catalogue";
+import { MAX_SHOP_HERO_ITEMS } from "@/lib/shop-hero";
 import { requireStaff } from "@/lib/staff";
 import { isEmail, isNigerianPhone, localPhone, toE164 } from "@/lib/validate";
 import type { ActionResult } from "./actions";
@@ -29,6 +31,20 @@ export async function saveContact(d: ContactDraft): Promise<{ ok: true } | { ok:
   const db = await getDb();
   const data = { ...contact, byUserId: staff.id };
   await db.storeSettings.upsert({ where: { id: 1 }, create: { id: 1, ...data }, update: data });
+  refresh();
+  return { ok: true };
+}
+
+/** The ordered list shown in the shop carousel. Only products currently on sale can be featured. */
+export async function saveShopHero(slugs: string[]): Promise<{ ok: true } | { ok: false; error: string }> {
+  const staff = await requireStaff();
+  if (!Array.isArray(slugs) || slugs.length < 1 || slugs.length > MAX_SHOP_HERO_ITEMS || slugs.some((s) => typeof s !== "string") || new Set(slugs).size !== slugs.length)
+    return { ok: false, error: `Choose 1 to ${MAX_SHOP_HERO_ITEMS} different products.` };
+  const available = new Set((await shopProducts()).map((product) => product.slug));
+  if (slugs.some((slug) => !available.has(slug)))
+    return { ok: false, error: "One of these products is no longer on sale. Refresh and choose another." };
+  const db = await getDb();
+  await db.storeSettings.upsert({ where: { id: 1 }, create: { id: 1, shopHeroSlugs: slugs, byUserId: staff.id }, update: { shopHeroSlugs: slugs, byUserId: staff.id } });
   refresh();
   return { ok: true };
 }

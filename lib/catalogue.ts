@@ -68,7 +68,7 @@ export const getCatalogue = cache(async (): Promise<CatalogueEntry[]> => {
     async () => {
       const db = await getDb();
       const [listings, rows] = await Promise.all([
-        db.listing.findMany({ select: { slug: true, published: true, photos: true } }),
+        db.listing.findMany({ select: { slug: true, published: true, photos: true, price: true, oldPrice: true } }),
         db.product.findMany({ orderBy: { createdAt: "desc" } }),
       ]);
       const by = new Map(listings.map((l) => [l.slug, l]));
@@ -76,13 +76,14 @@ export const getCatalogue = cache(async (): Promise<CatalogueEntry[]> => {
       const urls = (slug: string) => (by.get(slug)?.photos ?? []).map(photoUrl);
       const published = (slug: string) => by.get(slug)?.published ?? true;
       // A built-in product edited in the console is read from its row, keeping its own photo until one is uploaded.
+      const withListingPrice = (p: Product): Product => ({ ...p, price: by.get(p.slug)?.price ?? p.price, old: by.get(p.slug)?.oldPrice ?? p.old });
       const built = builtIn.map((p): CatalogueEntry => {
         const r = saved.get(p.slug);
         const u = urls(p.slug);
         const base = r ? { ...fromRow(r, u), custom: false } : p;
-        return { ...base, image: u[0] ?? p.image, photos: u.length ? u : undefined, published: published(p.slug) };
+        return { ...withListingPrice(base), image: u[0] ?? p.image, photos: u.length ? u : undefined, published: published(p.slug) };
       });
-      const added = rows.filter((r) => !builtInSlugs.has(r.slug)).map((r) => ({ ...fromRow(r, urls(r.slug)), published: published(r.slug) }));
+      const added = rows.filter((r) => !builtInSlugs.has(r.slug)).map((r) => ({ ...withListingPrice(fromRow(r, urls(r.slug))), published: published(r.slug) }));
       // Newest first: what staff just added leads the shop.
       return [...added, ...built];
     },

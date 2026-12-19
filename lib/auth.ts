@@ -64,6 +64,17 @@ export async function signInWithPassword(email: string, password: string): Promi
   return error ? { ok: false, error: message(error, "The email or password isn’t right. Try again, or sign in with a code.") } : { ok: true };
 }
 
+/** Always report the same next step for an unknown address, so recovery does not reveal accounts. */
+export async function requestPasswordReset(email: string): Promise<Result> {
+  const { error } = await authClient.emailOtp.requestPasswordReset({ email: email.trim().toLowerCase() });
+  return error ? { ok: false, error: message(error, "We couldn’t start password recovery. Please try again.") } : { ok: true };
+}
+
+export async function resetPasswordWithCode(email: string, otp: string, password: string): Promise<Result> {
+  const { error } = await authClient.emailOtp.resetPassword({ email: email.trim().toLowerCase(), otp, password });
+  return error ? { ok: false, error: message(error, "That code isn’t right or has expired. Check your email and try again.") } : { ok: true };
+}
+
 /**
  * Leaves for Google's account picker; Google sends the person back to `next` once signed in.
  * mode "neon": through Neon Auth (app/api/google); "own": Better Auth's own Google provider.

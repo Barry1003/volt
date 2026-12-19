@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import { Explore } from "@/components/Explore";
 import { accountsEnabled } from "@/db";
 import { shopProducts } from "@/lib/catalogue";
+import { getStoreInfo } from "@/lib/store-server";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -12,10 +13,10 @@ export const metadata: Metadata = {
 
 export default async function ShopPage() {
   if (accountsEnabled) await connection();
-  const products = await shopProducts();
+  const [products, store] = await Promise.all([shopProducts(), getStoreInfo()]);
   return (
     <Suspense fallback={<div className="min-h-screen bg-ground" />}>
-      <Explore products={products} />
+      <Explore products={products} shopHeroSlugs={store.shopHeroSlugs} />
     </Suspense>
   );
 }

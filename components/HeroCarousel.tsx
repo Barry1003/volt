@@ -5,7 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useCart } from "@/lib/cart";
-import { defaultGrade, heroSlides, naira, type Product } from "@/lib/data";
+import { defaultGrade, naira, type Product } from "@/lib/data";
+import { shopHeroSlides } from "@/lib/shop-hero";
 import { useReducedMotion } from "@/lib/persisted";
 import { Icon } from "./icons";
 
@@ -15,9 +16,9 @@ const deviceW: Record<string, number> = { "macbook-pro-14-m3": 560, "iphone-15-p
 const stagger = [0, 22, 0, 44];
 
 /** products: what is on sale; a slide whose product is off sale is left out. */
-export function HeroCarousel({ products }: { products: Product[] }) {
+export function HeroCarousel({ products, chosen }: { products: Product[]; chosen: string[] }) {
   const getProduct = (slug: string) => products.find((p) => p.slug === slug);
-  const slides = heroSlides.filter((s) => getProduct(s.slug));
+  const slides = shopHeroSlides(products, chosen);
   const [i, setI] = useState(0);
   const [paused, setPaused] = useState(false);
   // Autoplay stops for good once someone picks a slide, and never runs with reduced motion.
@@ -30,7 +31,7 @@ export function HeroCarousel({ products }: { products: Product[] }) {
   const n = slides.length;
 
   useEffect(() => {
-    if (!lit || paused || stopped || reduced) return;
+    if (!n || !lit || paused || stopped || reduced) return;
     const t = setTimeout(() => setI((v) => (v + 1) % n), SLIDE_MS);
     return () => clearTimeout(t);
   }, [lit, paused, stopped, reduced, i, n]);
@@ -84,7 +85,7 @@ export function HeroCarousel({ products }: { products: Product[] }) {
     >
       {slides.map((s, idx) => {
         const on = lit && idx === i;
-        const w = deviceW[s.slug] ?? 440;
+        const w = deviceW[s.slug] ?? (getProduct(s.slug)?.kind === "laptop" ? 560 : 400);
         return (
           <div
             key={s.slug}
@@ -117,12 +118,7 @@ export function HeroCarousel({ products }: { products: Product[] }) {
                       <p className="text-xs font-semibold text-muted-2">{k}</p>
                       <p className="text-[15px] font-semibold">{v}</p>
                     </div>
-                    {/* the leader line draws from the label to the device */}
-                    <span
-                      className="h-px flex-1 origin-left bg-ink/30 transition-transform duration-[420ms] ease-[cubic-bezier(.2,.8,.2,1)]"
-                      style={{ transform: on ? "scaleX(1)" : "scaleX(0)", transitionDelay: on ? `${300 + si * 30}ms` : "0ms" }}
-                    />
-                    <span className="h-2 w-2 shrink-0 rounded-full bg-ink ring-4 ring-surface" />
+                    {/* Specs stay accurate for any chosen photo; no pointer claims an unverified physical location. */}
                   </li>
                 ))}
               </ul>
@@ -140,7 +136,7 @@ export function HeroCarousel({ products }: { products: Product[] }) {
                 </p>
                 <p className="flex items-baseline gap-3">
                   <span className="num font-display text-[34px] font-bold">{naira(s.price)}</span>
-                  <span className="num text-[15px] font-medium text-faint line-through">{naira(s.old)}</span>
+                  {s.old > s.price && <span className="num text-[15px] font-medium text-faint line-through">{naira(s.old)}</span>}
                 </p>
                 <div className="flex gap-3">
                   <button onClick={() => buyNow(s.slug)} className="btn btn-primary px-6 py-[15px] text-[15px]">

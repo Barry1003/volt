@@ -360,6 +360,8 @@ model StoreSettings {
   tiktok           String?
   youtube          String?
   facebook         String?
+  /// Ordered product slugs featured in the shop carousel. Empty uses the launch selection.
+  shopHeroSlugs    String[] @default([]) @map("shop_hero_slugs")
   updatedAt        DateTime @default(now()) @updatedAt @map("updated_at")
   byUserId         String?  @map("by_user_id")
   by               User?    @relation(fields: [byUserId], references: [id], onDelete: SetNull, map: "store_settings_by_user_id_user_id_fk")
