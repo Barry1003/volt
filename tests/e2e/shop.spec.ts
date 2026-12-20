@@ -28,9 +28,16 @@ test("search takes focus from the header link on any screen size", async ({ page
 });
 
 test("hidden hero slides cannot be reached with the keyboard", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/shop");
   const reachable = await page.locator('section[aria-roledescription="carousel"] [aria-hidden="true"]:not([inert]) :is(a, button)').count();
   expect(reachable).toBe(0);
+});
+
+test("shop logo opens the landing page", async ({ page }) => {
+  await page.goto("/shop?cat=phones");
+  await page.getByRole("link", { name: "volt. home" }).first().click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole("heading", { name: /Upgrade smarter\. Save bigger\./ })).toBeVisible();
 });
 
 test("saved items are kept and listed", async ({ page }) => {

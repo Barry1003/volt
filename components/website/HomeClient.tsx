@@ -27,13 +27,6 @@ type FeaturedProduct = {
   kind?: Kind;
 };
 
-type MiniProduct = {
-  slug: string;
-  name: string;
-  price: number;
-  image: string;
-};
-
 const conditionLabel: Record<Condition, string> = {
   NEW: "New",
   "UK USED": "UK used",
@@ -861,12 +854,8 @@ function ServicesSection() {
 
 export function HomeClient({
   featured,
-  phones,
-  laptops,
 }: {
   featured: FeaturedProduct[];
-  phones: MiniProduct[];
-  laptops: MiniProduct[];
 }) {
   const anatomyDevices = featured.slice(0, 4);
 
