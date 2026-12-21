@@ -11,6 +11,7 @@ import {
 } from "react";
 import { Icon } from "@/components/icons";
 import { FadeIn } from "./FadeIn";
+import { RevealHeading } from "./RevealHeading";
 import { naira, type Condition, type Kind } from "@/lib/data";
 
 /* ---------- Types ---------- */
@@ -154,7 +155,6 @@ const DEVICE_SPECS: Record<
 function HeroCarousel({ products }: { products: FeaturedProduct[] }) {
   const [active, setActive] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
-  const [direction, setDirection] = useState(1);
   const timerRef = useRef<ReturnType<typeof setInterval>>(undefined);
   const reducedMotion =
     typeof window !== "undefined" &&
@@ -163,15 +163,14 @@ function HeroCarousel({ products }: { products: FeaturedProduct[] }) {
   const count = products.length;
 
   const goTo = useCallback(
-    (idx: number, dir?: number) => {
-      setDirection(dir ?? (idx > active ? 1 : -1));
+    (idx: number) => {
       setActive(((idx % count) + count) % count);
     },
-    [active, count],
+    [count],
   );
 
-  const next = useCallback(() => goTo(active + 1, 1), [active, goTo]);
-  const prev = useCallback(() => goTo(active - 1, -1), [active, goTo]);
+  const next = useCallback(() => goTo(active + 1), [active, goTo]);
+  const prev = useCallback(() => goTo(active - 1), [active, goTo]);
 
   useEffect(() => {
     if (isPaused || reducedMotion || count <= 1) return;
@@ -202,7 +201,7 @@ function HeroCarousel({ products }: { products: FeaturedProduct[] }) {
       <div className="absolute inset-0 bg-gradient-to-t from-[#050607] via-transparent to-[#050607]/60" />
 
       {/* Content */}
-      <div className="relative mx-auto flex h-[100svh] max-w-[1400px] items-center px-5 pt-20 md:px-8 md:pt-0">
+      <div className="relative mx-auto flex min-h-[100svh] max-w-[1400px] items-center px-5 pb-36 pt-32 md:h-[100svh] md:px-8 md:py-0">
         <div className="grid w-full grid-cols-1 items-center gap-4 md:grid-cols-2 md:gap-8">
           {/* Left — text */}
           <div className="relative z-10 flex flex-col gap-5 md:gap-8">
@@ -276,7 +275,7 @@ function HeroCarousel({ products }: { products: FeaturedProduct[] }) {
           <div className="relative flex items-center justify-center">
             <div
               key={`img-${p.slug}`}
-              className="relative h-[380px] w-[380px] animate-fade-up sm:h-[440px] sm:w-[440px] md:h-[520px] md:w-[520px]"
+              className="relative h-[88vw] w-[88vw] max-h-[380px] max-w-[380px] animate-fade-up sm:h-[440px] sm:w-[440px] sm:max-h-none sm:max-w-none md:h-[520px] md:w-[520px]"
             >
               {/* Glow behind product */}
               <div className="absolute inset-0 rounded-full bg-gradient-radial from-white/[0.03] to-transparent blur-2xl" />
@@ -364,7 +363,7 @@ function HeroCarousel({ products }: { products: FeaturedProduct[] }) {
       </div>
 
       {/* Scroll indicator */}
-      <div className="absolute bottom-28 left-1/2 -translate-x-1/2 flex flex-col items-center gap-3 md:bottom-8 md:right-8 md:left-auto md:translate-x-0">
+      <div className="absolute bottom-28 left-1/2 hidden -translate-x-1/2 flex-col items-center gap-3 md:bottom-8 md:right-8 md:left-auto md:flex md:translate-x-0">
         <span className="text-[9px] font-bold uppercase tracking-[0.3em] text-white/20">
           Scroll to explore
         </span>
@@ -399,7 +398,11 @@ function ProductAnatomySection({
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      const frame = requestAnimationFrame(() => setScrollProgress(0.65 / Math.max(devices.length, 1)));
+      return () => cancelAnimationFrame(frame);
+    }
+    if (!window.matchMedia("(min-width: 1024px)").matches) return;
 
     let ticking = false;
     const update = () => {
@@ -421,7 +424,7 @@ function ProductAnatomySection({
     update();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
-  }, []);
+  }, [devices.length]);
 
   const deviceCount = devices.length;
 
@@ -458,10 +461,71 @@ function ProductAnatomySection({
   const imageRotY = state.enterProgress * 8 - state.exitProgress * 12;
   const imageOpacity = state.enterProgress * (1 - state.exitProgress);
 
+  if (!deviceCount) return null;
+
   return (
-    <div
+    <>
+      <section className="bg-[#050607] px-5 py-20 text-white lg:hidden" aria-labelledby="anatomy-mobile-title">
+        <div className="mx-auto max-w-[640px]">
+          <div className="flex items-center gap-3">
+            <span className="h-px w-6 bg-action/50" />
+            <span className="text-[10px] font-bold uppercase tracking-[0.25em] text-action/70">Product Anatomy</span>
+          </div>
+          <RevealHeading
+            id="anatomy-mobile-title"
+            text="Inside every device"
+            className="mt-4 font-display text-[clamp(30px,8vw,44px)] font-bold leading-[1.05] tracking-[-0.045em]"
+          />
+          <p className="mt-4 max-w-[470px] text-[14px] leading-relaxed text-white/50">
+            Explore the details that make each device exceptional. Every unit tested in our lab.
+          </p>
+
+          <div className="mt-10 grid gap-5 sm:grid-cols-2">
+            {devices.map((device, index) => (
+              <FadeIn key={device.slug} as="article" delay={index * 70}>
+                <div className="overflow-hidden rounded-[24px] border border-white/10 bg-white/[0.035]">
+                  <div className="relative aspect-[4/3] overflow-hidden bg-[radial-gradient(circle_at_center,rgba(200,245,66,0.08),transparent_65%)]">
+                    <Image
+                      src={device.image}
+                      alt={device.name}
+                      fill
+                      sizes="(max-width: 640px) calc(100vw - 42px), 300px"
+                      className="object-contain p-5 drop-shadow-[0_18px_30px_rgba(0,0,0,0.45)]"
+                    />
+                  </div>
+                  <div className="p-5 pt-2">
+                    <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-action/80">{device.brand}</span>
+                    <h3 className="mt-2 font-display text-[22px] font-bold leading-tight">{device.name}</h3>
+                    <p className="mt-1 text-[12px] leading-relaxed text-white/50">{device.specs}</p>
+                    <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+                      <span className="num text-[20px] font-bold text-action">{naira(device.price)}</span>
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-action/20 bg-action/10 px-2.5 py-1.5 text-[10px] font-bold text-action">
+                        <Icon name="shield" size={12} /> Volt Lab Verified
+                      </span>
+                    </div>
+                    {(DEVICE_SPECS[device.slug] || []).length > 0 && (
+                      <ul className="mt-5 grid gap-3 border-t border-white/10 pt-5">
+                        {DEVICE_SPECS[device.slug].slice(0, 3).map((spec) => (
+                          <li key={spec.label} className="flex items-start gap-3 text-[12px] leading-snug">
+                            <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-action" />
+                            <span><strong className="font-semibold text-white/85">{spec.label}</strong><span className="text-white/45"> · {spec.spec}</span></span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    <Link href={`/product/${device.slug}`} className="mt-5 inline-flex min-h-11 items-center gap-2 text-[13px] font-bold text-action">
+                      View device <Icon name="arrow" size={13} />
+                    </Link>
+                  </div>
+                </div>
+              </FadeIn>
+            ))}
+          </div>
+        </div>
+      </section>
+      <div
       ref={sectionRef}
-      className="relative bg-[#050607]"
+      className="relative hidden bg-[#050607] lg:block"
       style={{ height: `${scrollHeightVh}vh` }}
     >
       {/* Pinned viewport */}
@@ -486,9 +550,7 @@ function ProductAnatomySection({
                 Product Anatomy
               </span>
             </div>
-            <h2 className="mt-3 font-display text-[28px] font-bold tracking-[-0.04em] text-white/90 md:text-[40px]">
-              Inside every device
-            </h2>
+            <RevealHeading text="Inside every device" className="mt-3 font-display text-[28px] font-bold tracking-[-0.04em] text-white/90 md:text-[40px]" />
             <p className="mt-2 max-w-[360px] text-[14px] leading-relaxed text-white/35">
               Scroll to explore the components that make each device exceptional.
               Every unit tested in our lab.
@@ -530,7 +592,7 @@ function ProductAnatomySection({
 
             {/* Center — product image with 3D perspective transforms */}
             <div
-              className="relative flex items-center justify-center order-1 md:order-2"
+              className="relative order-1 flex h-[min(40vw,440px)] items-center justify-center md:order-2"
               style={{ perspective: "1200px" }}
             >
               {devices.map((d, i) => {
@@ -550,7 +612,7 @@ function ProductAnatomySection({
                       pointerEvents: isActive ? "auto" : "none",
                     }}
                   >
-                    <div className="relative h-[320px] w-[320px] sm:h-[380px] sm:w-[380px] md:h-[440px] md:w-[440px]">
+                    <div className="relative aspect-square w-full max-w-[440px]">
                       {/* Glow behind product */}
                       <div
                         className="absolute inset-[-20%] rounded-full blur-[80px] transition-opacity duration-700"
@@ -658,6 +720,7 @@ function ProductAnatomySection({
         />
       </div>
     </div>
+    </>
   );
 }
 
@@ -677,9 +740,7 @@ function CtaSection() {
               <span className="grid h-14 w-14 place-items-center rounded-[14px] bg-action text-on-action">
                 <Icon name="bolt" size={24} />
               </span>
-              <h2 className="font-display text-[28px] font-bold tracking-[-0.04em] text-white md:text-[44px] leading-[1.1]">
-                Ready to upgrade?
-              </h2>
+              <RevealHeading text="Ready to upgrade?" className="font-display text-[28px] font-bold tracking-[-0.04em] text-white md:text-[44px] leading-[1.1]" />
               <p className="max-w-[420px] text-[16px] leading-relaxed text-white/50">
                 Browse phones and laptops tested in our lab, or book a repair
                 for your current device.
@@ -784,9 +845,7 @@ function ServicesSection() {
                   Services
                 </span>
               </div>
-              <h2 className="mt-3 font-display text-[32px] font-bold tracking-[-0.04em] leading-[1.1] text-white md:text-[44px]">
-                More than a store
-              </h2>
+              <RevealHeading text="More than a store" className="mt-3 font-display text-[32px] font-bold tracking-[-0.04em] leading-[1.1] text-white md:text-[44px]" />
             </div>
             <Link
               href="/services"

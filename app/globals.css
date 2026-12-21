@@ -382,6 +382,23 @@ body {
   animation: scroll-line 1.8s var(--ease-out-soft) infinite;
 }
 
+/* Staggered word reveal for homepage headings. The heading keeps its final layout throughout. */
+.reveal-word {
+  display: inline-block;
+  opacity: 0;
+  transform: translateY(0.65em) scale(0.97);
+  filter: blur(7px);
+  transition: opacity 600ms cubic-bezier(.2,.8,.2,1), transform 700ms cubic-bezier(.2,.8,.2,1), filter 650ms ease;
+}
+.reveal-heading[data-visible="true"] .reveal-word {
+  opacity: 1;
+  transform: none;
+  filter: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .reveal-word { opacity: 1; transform: none; filter: none; }
+}
+
 @keyframes carousel-progress {
   from { width: 0; }
   to { width: 100%; }
