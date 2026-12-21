@@ -395,8 +395,20 @@ body {
   transform: none;
   filter: none;
 }
+@keyframes anatomy-stage-enter {
+  from { opacity: 0; transform: translateY(25px) scale(.94); filter: blur(10px); }
+  55% { opacity: 1; filter: blur(1px); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+@keyframes anatomy-product-enter {
+  from { transform: translateY(20px) rotate(-4deg) scale(.82); }
+  to { transform: none; }
+}
+.anatomy-stage-in { animation: anatomy-stage-enter 760ms cubic-bezier(.16,1,.3,1) both; }
+.anatomy-stage-in .anatomy-product-image { animation: anatomy-product-enter 900ms cubic-bezier(.16,1,.3,1) both; }
 @media (prefers-reduced-motion: reduce) {
   .reveal-word { opacity: 1; transform: none; filter: none; }
+  .anatomy-stage-in, .anatomy-stage-in .anatomy-product-image { animation: none; opacity: 1; transform: none; filter: none; }
 }
 
 @keyframes carousel-progress {

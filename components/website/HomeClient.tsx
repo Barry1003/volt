@@ -388,6 +388,128 @@ function smoothstep(edge0: number, edge1: number, x: number) {
   return t * t * (3 - 2 * t);
 }
 
+function MobileAnatomyStory({ devices }: { devices: FeaturedProduct[] }) {
+  const sectionRef = useRef<HTMLElement>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
+  const [stage, setStage] = useState(0);
+  const [cardEntered, setCardEntered] = useState(false);
+  const activeIndex = Math.min(Math.floor(stage + 0.18), devices.length - 1);
+  const device = devices[activeIndex];
+  const deviceSpecs = device ? DEVICE_SPECS[device.slug] || [] : [];
+
+  useEffect(() => {
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      if (!sectionRef.current || !window.matchMedia("(max-width: 1023px)").matches) return;
+      const top = sectionRef.current.getBoundingClientRect().top;
+      setStage(clamp(-top / window.innerHeight, 0, devices.length));
+    };
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(update);
+    };
+
+    schedule();
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
+    };
+  }, [devices.length]);
+
+  useEffect(() => {
+    const card = cardRef.current;
+    if (!card) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) {
+        setCardEntered(true);
+        observer.disconnect();
+      }
+    }, { threshold: 0.2 });
+    observer.observe(card);
+    return () => observer.disconnect();
+  }, []);
+
+  if (!device) return null;
+
+  return (
+    <section
+      ref={sectionRef}
+      className="relative bg-[#050607] text-white lg:hidden"
+      style={{ height: `${(devices.length + 1) * 100}svh` }}
+      aria-labelledby="anatomy-mobile-title"
+      data-testid="mobile-anatomy-story"
+      data-active-device={activeIndex}
+    >
+      <div className="sticky top-0 flex h-[100svh] flex-col justify-center overflow-hidden px-5 pb-5 pt-20">
+        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_55%,rgba(200,245,66,0.055),transparent_62%)]" />
+        <div className="relative mx-auto flex w-full max-w-[540px] flex-col gap-4">
+          <div>
+            <div className="flex items-center gap-3">
+              <span className="h-px w-6 bg-action/50" />
+              <span className="text-[10px] font-bold uppercase tracking-[0.25em] text-action/70">Product Anatomy</span>
+            </div>
+            <RevealHeading
+              id="anatomy-mobile-title"
+              text="Inside every device"
+              className="mt-2 font-display text-[clamp(27px,7vw,38px)] font-bold leading-[1.05] tracking-[-0.045em]"
+            />
+          </div>
+
+          <div ref={cardRef} className="relative h-[min(64svh,560px)] min-h-[350px] overflow-hidden rounded-[26px] border border-white/10 bg-[#101310] shadow-[0_30px_80px_rgba(0,0,0,0.35)]" data-testid="anatomy-card">
+            <article key={`${device.slug}-${cardEntered}`} className="anatomy-stage-in absolute inset-0 flex flex-col bg-[#101310]">
+                  <div className="relative h-[43%] shrink-0 overflow-hidden bg-[radial-gradient(circle_at_center,rgba(200,245,66,0.14),transparent_67%)]">
+                    <span className="absolute left-4 top-4 z-10 text-[10px] font-bold tracking-[0.22em] text-white/35">
+                      {String(activeIndex + 1).padStart(2, "0")} / {String(devices.length).padStart(2, "0")}
+                    </span>
+                    <Image
+                      src={device.image}
+                      alt={device.name}
+                      fill
+                      sizes="(max-width: 640px) calc(100vw - 42px), 540px"
+                      className="anatomy-product-image object-contain p-3 drop-shadow-[0_18px_28px_rgba(0,0,0,0.5)]"
+                    />
+                  </div>
+                  <div className="flex min-h-0 flex-1 flex-col px-5 pb-4 pt-3 sm:px-7">
+                    <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-action/75">{device.brand}</span>
+                    <h3 className="mt-1 font-display text-[19px] font-bold leading-tight sm:text-[23px]" aria-live="polite">{device.name}</h3>
+                    <p className="mt-1 truncate text-[11px] text-white/45">{device.specs}</p>
+                    <div className="mt-3 flex flex-wrap gap-1.5">
+                      {deviceSpecs.slice(0, 2).map((spec) => (
+                        <span key={spec.label} className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[10px] font-medium text-white/65">
+                          {spec.label}
+                        </span>
+                      ))}
+                    </div>
+                    <div className="mt-auto flex items-end justify-between gap-3 border-t border-white/10 pt-3">
+                      <div>
+                        <span className="flex items-center gap-1.5 text-[10px] font-semibold text-action/70"><Icon name="shield" size={11} /> Volt Lab Verified</span>
+                        <span className="num mt-1 block text-[20px] font-bold leading-none text-action">{naira(device.price)}</span>
+                      </div>
+                      <Link href={`/product/${device.slug}`} className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full bg-action px-4 text-[12px] font-bold text-on-action">
+                        View device <Icon name="arrow" size={12} />
+                      </Link>
+                    </div>
+                  </div>
+            </article>
+          </div>
+
+          <div className="flex items-center justify-between gap-4 text-[10px] font-bold uppercase tracking-[0.18em] text-white/40">
+            <span aria-live="polite">{activeIndex === devices.length - 1 ? "Keep scrolling to explore more" : "Swipe down for next device"}</span>
+            <div className="flex shrink-0 gap-1.5" aria-label={`Device ${activeIndex + 1} of ${devices.length}`}>
+              {devices.map((device, index) => (
+                <span key={device.slug} className={`h-1 rounded-full transition-all duration-300 ${index === activeIndex ? "w-6 bg-action" : "w-2 bg-white/20"}`} />
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function ProductAnatomySection({
   devices,
 }: {
@@ -465,64 +587,7 @@ function ProductAnatomySection({
 
   return (
     <>
-      <section className="bg-[#050607] px-5 py-20 text-white lg:hidden" aria-labelledby="anatomy-mobile-title">
-        <div className="mx-auto max-w-[640px]">
-          <div className="flex items-center gap-3">
-            <span className="h-px w-6 bg-action/50" />
-            <span className="text-[10px] font-bold uppercase tracking-[0.25em] text-action/70">Product Anatomy</span>
-          </div>
-          <RevealHeading
-            id="anatomy-mobile-title"
-            text="Inside every device"
-            className="mt-4 font-display text-[clamp(30px,8vw,44px)] font-bold leading-[1.05] tracking-[-0.045em]"
-          />
-          <p className="mt-4 max-w-[470px] text-[14px] leading-relaxed text-white/50">
-            Explore the details that make each device exceptional. Every unit tested in our lab.
-          </p>
-
-          <div className="mt-10 grid gap-5 sm:grid-cols-2">
-            {devices.map((device, index) => (
-              <FadeIn key={device.slug} as="article" delay={index * 70}>
-                <div className="overflow-hidden rounded-[24px] border border-white/10 bg-white/[0.035]">
-                  <div className="relative aspect-[4/3] overflow-hidden bg-[radial-gradient(circle_at_center,rgba(200,245,66,0.08),transparent_65%)]">
-                    <Image
-                      src={device.image}
-                      alt={device.name}
-                      fill
-                      sizes="(max-width: 640px) calc(100vw - 42px), 300px"
-                      className="object-contain p-5 drop-shadow-[0_18px_30px_rgba(0,0,0,0.45)]"
-                    />
-                  </div>
-                  <div className="p-5 pt-2">
-                    <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-action/80">{device.brand}</span>
-                    <h3 className="mt-2 font-display text-[22px] font-bold leading-tight">{device.name}</h3>
-                    <p className="mt-1 text-[12px] leading-relaxed text-white/50">{device.specs}</p>
-                    <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-                      <span className="num text-[20px] font-bold text-action">{naira(device.price)}</span>
-                      <span className="inline-flex items-center gap-1.5 rounded-full border border-action/20 bg-action/10 px-2.5 py-1.5 text-[10px] font-bold text-action">
-                        <Icon name="shield" size={12} /> Volt Lab Verified
-                      </span>
-                    </div>
-                    {(DEVICE_SPECS[device.slug] || []).length > 0 && (
-                      <ul className="mt-5 grid gap-3 border-t border-white/10 pt-5">
-                        {DEVICE_SPECS[device.slug].slice(0, 3).map((spec) => (
-                          <li key={spec.label} className="flex items-start gap-3 text-[12px] leading-snug">
-                            <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-action" />
-                            <span><strong className="font-semibold text-white/85">{spec.label}</strong><span className="text-white/45"> · {spec.spec}</span></span>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                    <Link href={`/product/${device.slug}`} className="mt-5 inline-flex min-h-11 items-center gap-2 text-[13px] font-bold text-action">
-                      View device <Icon name="arrow" size={13} />
-                    </Link>
-                  </div>
-                </div>
-              </FadeIn>
-            ))}
-          </div>
-        </div>
-      </section>
+      <MobileAnatomyStory devices={devices} />
       <div
       ref={sectionRef}
       className="relative hidden bg-[#050607] lg:block"
